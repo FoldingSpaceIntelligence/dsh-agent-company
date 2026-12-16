@@ -1264,6 +1264,10 @@ window.__ModuleLoader__.load({
         }
       }, [])
       const wait = ms => new Promise(resolve => { timers.current.push(setTimeout(resolve, ms)) })
+      const fetchTimed = (url, options = {}, timeoutMs = 20000) => {
+        const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(timeoutMs) : undefined
+        return fetch(url, signal ? { ...options, signal } : options)
+      }
       const reasonText = payload => {
         const key = `update.reason.${payload?.reasonCode || 'unknown'}`
         const translated = t(key)
@@ -1273,7 +1277,7 @@ window.__ModuleLoader__.load({
         setPhase('checking')
         setMessage('')
         try {
-          const response = await fetch('company/update-check', { headers: { accept: 'application/json' }, cache: 'no-store' })
+          const response = await fetchTimed('company/update-check', { headers: { accept: 'application/json' }, cache: 'no-store' }, 30000)
           const payload = await response.json().catch(() => null)
           if (!alive.current) return
           if (!response.ok || !payload || payload.ok !== true) throw new Error(payload?.error || `HTTP ${response.status}`)
@@ -1287,16 +1291,19 @@ window.__ModuleLoader__.load({
           setMessage(String(error?.message || error))
         }
       }
+      const isInstalled = async target => {
+        try {
+          const response = await fetchTimed('company/state', { headers: { accept: 'application/json' }, cache: 'no-store' }, 5000)
+          const payload = await response.json().catch(() => null)
+          return response.ok && payload?.ok === true && payload.pluginVersion === target
+        } catch { return false }
+      }
       const waitForInstalled = async target => {
         const deadline = Date.now() + 150000
         while (alive.current && Date.now() < deadline) {
           await wait(1500)
           if (!alive.current) return false
-          try {
-            const response = await fetch('company/state', { headers: { accept: 'application/json' }, cache: 'no-store' })
-            const payload = await response.json().catch(() => null)
-            if (response.ok && payload?.ok === true && payload.pluginVersion === target) return true
-          } catch { /* the Host is recombining while plugins swap */ }
+          if (await isInstalled(target)) return true
         }
         return false
       }
@@ -1314,15 +1321,17 @@ window.__ModuleLoader__.load({
         let result = null
         let transportError = null
         try {
-          response = await fetch('company/update', {
+          response = await fetchTimed('company/update', {
             method: 'POST',
             headers: { 'content-type': 'application/json', accept: 'application/json' },
             body: JSON.stringify({ version: target }),
-          })
+          }, 180000)
           result = await response.json().catch(() => null)
         } catch (error) { transportError = error }
         if (!alive.current) return
         if (result && result.ok === false) {
+          if (await isInstalled(target)) { finish(); return }
+          if (!alive.current) return
           setPhase('error')
           setMessage(String(result.error || result.message || t('update.failed')))
           return

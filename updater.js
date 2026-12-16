@@ -14,7 +14,10 @@ import path from 'node:path'
 export const DEFAULT_UPDATE_INDEX_URL = 'https://api.github.com/repos/MootingMozart/dsh-agent-company/contents/index.json?ref=main'
 export const UPDATE_STATUS_SCHEMA = 1
 const MAX_INDEX_BYTES = 512 * 1024
-const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/
+const NUMERIC = '(?:0|[1-9]\\d*)'
+const NON_NUMERIC = '\\d*[A-Za-z-][0-9A-Za-z-]*'
+const PRERELEASE_ID = `(?:${NUMERIC}|${NON_NUMERIC})`
+const VERSION = new RegExp(`^(${NUMERIC})\\.(${NUMERIC})\\.(${NUMERIC})(?:-(${PRERELEASE_ID}(?:\\.${PRERELEASE_ID})*))?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$`)
 
 export class UpdateError extends Error {
   constructor(message, code = 'update-error') {
@@ -33,7 +36,7 @@ export function parseVersion(value) {
   const match = VERSION.exec(String(value || '').trim())
   if (!match) return null
   return {
-    major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]),
+    major: BigInt(match[1]), minor: BigInt(match[2]), patch: BigInt(match[3]),
     prerelease: match[4] ? match[4].split('.') : [],
   }
 }
@@ -46,8 +49,10 @@ function comparePrerelease(left, right) {
     const a = left[i], b = right[i]
     const aNumber = /^\d+$/.test(a), bNumber = /^\d+$/.test(b)
     if (aNumber && bNumber) {
-      const difference = Number(a) - Number(b)
-      if (difference !== 0) return difference < 0 ? -1 : 1
+      // SemVer numeric identifiers have no leading zeros, so length then
+      // lexical order compares arbitrarily large numbers exactly.
+      if (a.length !== b.length) return a.length < b.length ? -1 : 1
+      if (a !== b) return a < b ? -1 : 1
     } else if (aNumber !== bNumber) {
       return aNumber ? -1 : 1
     } else if (a !== b) {
@@ -96,8 +101,13 @@ export function selectUpdateTarget(index, name, currentVersion) {
   }
   const plugin = index.plugins.find(entry => entry && entry.name === name)
   if (!plugin) throw new UpdateError('更新索引里没有本插件', 'plugin-missing')
-  const versions = Array.isArray(plugin.versions) ? plugin.versions.filter(entry => entry && parseVersion(entry.version)) : []
+  const versions = Array.isArray(plugin.versions) ? plugin.versions : []
   if (versions.length === 0) throw new UpdateError('更新索引没有列出本插件的版本', 'versions-missing')
+  for (const entry of versions) {
+    if (!entry || !parseVersion(entry.version)) {
+      throw new UpdateError(`更新索引包含无效版本号：${String(entry?.version)}`, 'invalid-index')
+    }
+  }
   const target = [...versions].sort((left, right) => compareVersions(right.version, left.version))[0]
   return { target, latestVersion: target.version, hasUpdate: compareVersions(target.version, currentVersion) > 0 }
 }
@@ -121,8 +131,10 @@ export async function fetchUpdateIndex(indexUrl, { fetchImpl = globalThis.fetch,
       signal: controller.signal,
     })
     if (!response || !response.ok) throw new UpdateError(`读取更新索引失败（HTTP ${response?.status ?? '?'}）`, 'index-http')
+    const declaredLength = Number(response.headers?.get?.('content-length'))
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_INDEX_BYTES) throw new UpdateError('更新索引文件过大', 'index-too-large')
     const text = await response.text()
-    if (text.length > MAX_INDEX_BYTES) throw new UpdateError('更新索引文件过大', 'index-too-large')
+    if (Buffer.byteLength(text, 'utf8') > MAX_INDEX_BYTES) throw new UpdateError('更新索引文件过大', 'index-too-large')
     let parsed
     try { parsed = JSON.parse(text) } catch { throw new UpdateError('更新索引不是有效的 JSON', 'invalid-index') }
     // GitHub's contents API wraps a file as base64 JSON. Accept that wrapper as
@@ -166,8 +178,6 @@ export function writeUpdateStatus(file, value) {
  */
 export async function checkForUpdate({ name, currentVersion, options, manager, fetchImpl }) {
   const index = await fetchUpdateIndex(options.indexUrl, { fetchImpl, timeoutMs: options.timeoutMs })
-  const selected = selectUpdateTarget(index, name, currentVersion)
-  const target = selected.target
   let bundle = null
   let managerError = ''
   if (!manager || typeof manager.listBundles !== 'function' || typeof manager.updateBundle !== 'function') {
@@ -178,6 +188,11 @@ export async function checkForUpdate({ name, currentVersion, options, manager, f
       bundle = Array.isArray(list) ? list.find(entry => entry && entry.name === name) || null : null
     } catch (error) { managerError = errorMessage(error) }
   }
+  // The profile's installed version is authoritative. After a restart-required
+  // update this differs from the old manifest still loaded in the process.
+  const installedVersion = typeof bundle?.version === 'string' && parseVersion(bundle.version) ? bundle.version : currentVersion
+  const selected = selectUpdateTarget(index, name, installedVersion)
+  const target = selected.target
   const installKind = bundle?.update || null
   let canUpdate = false
   let reasonCode = 'up-to-date'
@@ -195,7 +210,8 @@ export async function checkForUpdate({ name, currentVersion, options, manager, f
   return {
     ok: true,
     name,
-    current: currentVersion,
+    current: installedVersion,
+    runningVersion: currentVersion,
     latest: selected.latestVersion,
     hasUpdate: selected.hasUpdate,
     canUpdate,

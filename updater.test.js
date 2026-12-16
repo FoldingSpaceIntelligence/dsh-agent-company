@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {
-  checkForUpdate, compareVersions, fetchUpdateIndex, installSpecFor, readUpdateStatus,
+  checkForUpdate, compareVersions, fetchUpdateIndex, installSpecFor, parseVersion, readUpdateStatus,
   resolveUpdateOptions, selectUpdateTarget, summarizeUpdateResult, writeUpdateStatus,
 } from './updater.js'
 
@@ -26,6 +26,9 @@ test('version comparison follows SemVer precedence and rejects malformed version
   assert.equal(compareVersions('1.5.0-beta.2', '1.5.0-beta.10'), -1)
   assert.equal(compareVersions('1.5.0-1', '1.5.0-alpha'), -1)
   assert.throws(() => compareVersions('1.5', '1.5.0'), /无法比较版本/)
+  for (const bad of ['01.5.0', '1.5.0-01', '1.5.0-alpha..1', 'v1.5.0', '1.5.0-']) {
+    assert.equal(parseVersion(bad), null, bad)
+  }
 })
 
 test('the newest listed version is chosen regardless of index order', () => {
@@ -42,6 +45,8 @@ test('the newest listed version is chosen regardless of index order', () => {
   assert.equal(selectUpdateTarget(index, NAME, '1.7.0').hasUpdate, false)
   assert.throws(() => selectUpdateTarget({ format: 2 }, NAME, '1.5.0'), /format-1/)
   assert.throws(() => selectUpdateTarget({ format: 1, plugins: [] }, NAME, '1.5.0'), /没有本插件/)
+  const malformed = { format: 1, plugins: [{ name: NAME, versions: [{ ...NEXT, version: '01.6.0' }] }] }
+  assert.throws(() => selectUpdateTarget(malformed, NAME, '1.5.0'), /无效版本号/)
 })
 
 test('install specs are pinned to the full commit and mirror the DSH market format', () => {
@@ -62,6 +67,8 @@ test('index fetch reports HTTP, JSON, size and network failures without throwing
   await assert.rejects(fetchUpdateIndex('https://example.test/index.json', { fetchImpl: async () => reply('not json') }), /有效的 JSON/)
   await assert.rejects(fetchUpdateIndex('https://example.test/index.json', { fetchImpl: async () => { throw new Error('offline') } }), /offline/)
   await assert.rejects(fetchUpdateIndex('not a url', { fetchImpl: async () => reply(INDEX) }), /地址无效/)
+  const oversized = { ok: true, status: 200, headers: { get: () => String(600 * 1024) }, text: async () => '' }
+  await assert.rejects(fetchUpdateIndex('https://example.test/index.json', { fetchImpl: async () => oversized }), /文件过大/)
 })
 
 test('index fetch also accepts a GitHub contents API base64 wrapper', async () => {
@@ -96,11 +103,30 @@ test('checkForUpdate reports an available Git update and the exact DSH install s
     assert.equal(result.latest, '1.6.0')
     assert.equal(result.spec, installSpecFor(NEXT))
     assert.equal(result.lastUpdate, null)
+    assert.equal(result.current, '1.5.0')
+    assert.equal(result.runningVersion, '1.5.0')
 
     writeUpdateStatus(path.join(dir, 'update-status.json'), { phase: 'updated', from: '1.3.0', to: '1.5.0' })
     const persisted = readUpdateStatus(path.join(dir, 'update-status.json'))
     assert.equal(persisted.phase, 'updated')
     assert.equal(persisted.to, '1.5.0')
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('the profile installed version is authoritative after a restart-required update', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-company-updater-'))
+  try {
+    // The old process still runs the 1.5.0 manifest while the profile already
+    // has 1.6.0 installed and waiting for a restart.
+    const manager = { listBundles: async () => [{ name: NAME, version: '1.6.0', update: 'git' }], updateBundle: async () => ({}) }
+    const result = await checkForUpdate({
+      name: NAME, currentVersion: '1.5.0', options: options(dir), manager, fetchImpl: async () => reply(INDEX),
+    })
+    assert.equal(result.current, '1.6.0')
+    assert.equal(result.runningVersion, '1.5.0')
+    assert.equal(result.latest, '1.6.0')
+    assert.equal(result.hasUpdate, false)
+    assert.equal(result.reasonCode, 'up-to-date')
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
 

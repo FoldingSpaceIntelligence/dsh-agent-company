@@ -1574,13 +1574,14 @@ export function apply(ctx, config) {
       if (request.method !== 'POST') return sendJson(response, 405, { ok: false, error: 'method not allowed' })
       if (updateInFlight) return sendJson(response, 409, { ok: false, error: '更新正在进行中，请稍候。' })
       updateInFlight = true
-      const from = manifest.version
+      let from = manifest.version
       let target = ''
       try {
         const body = await readJsonBody(request)
         const requested = typeof body?.version === 'string' ? body.version.trim() : ''
         const manager = ctx.get('pluginManager')
         const checked = await checkForUpdate({ name: manifest.name, currentVersion: manifest.version, options: updateOptions, manager })
+        from = checked.current
         target = checked.latest
         if (!checked.hasUpdate) return sendJson(response, 200, { ok: true, upToDate: true, current: from, latest: checked.latest })
         if (!checked.canUpdate) return sendJson(response, 409, { ok: false, error: '当前安装方式不支持内置更新。', reasonCode: checked.reasonCode, detail: checked.detail || '' })

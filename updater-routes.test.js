@@ -98,8 +98,12 @@ test('update routes: check, apply through the DSH manager, persist result and re
   assert.equal(status.from, manifest.version)
   assert.equal(status.to, '9.8.7')
   assert.equal(status.application, 'applied')
+  manager.listBundles = async () => [{ name: manifest.name, version: '9.8.7', update: 'git' }]
   const after = await h.invoke('/company/update-check')
   assert.equal(after.body.lastUpdate.phase, 'updated')
+  assert.equal(after.body.current, '9.8.7')
+  assert.equal(after.body.runningVersion, manifest.version)
+  assert.equal(after.body.hasUpdate, false)
 })
 
 test('update routes: explain unavailable installs, keep profile unchanged and surface manager failures', async t => {
