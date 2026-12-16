@@ -624,6 +624,44 @@ export function apply(ctx, config) {
     }
   }
 
+  async function setFeishuBridge(action, sessionId) {
+    const configPath = resolveLiveConfigPath()
+    let existing = null
+    try { existing = JSON.parse(fs.readFileSync(configPath, 'utf8')) } catch { /* first setup */ }
+    if (action === 'feishu_disable') {
+      if (existing) {
+        existing.enabled = false
+        existing.updated_at = nowIso()
+        saveLiveConfig(existing, configPath)
+      }
+      feishuRuntime?.refresh()
+      return { ok: true, runtime: feishuRuntime?.status() || null }
+    }
+    if (existing?.enabled === true && existing.target_session_id && existing.target_session_id !== sessionId) {
+      return { ok: false, status: 409, error: '飞书实时桥当前正在服务另一个会话。请先到对应公司的「飞书通信」标签关闭实时桥，再为本公司开启，避免消息投递到错误的合伙人。' }
+    }
+    const cli = findLarkCli(existing?.lark_cli || '')
+    if (!cli) return { ok: false, status: 409, error: '未找到飞书的 lark-cli。请先在 DSH「插件 → 飞书」完成用户登录，并在「插件 → 机器人」接入飞书 / Lark 机器人。' }
+    const auth = await getFeishuAuthStatus(cli)
+    if (!auth.authorized) return { ok: false, status: 409, error: '请先在 DSH「插件 → 飞书」完成用户登录授权，再点击开启实时桥。' }
+    if (!auth.botReady) return { ok: false, status: 409, error: '飞书机器人尚未就绪。请在 DSH「插件 → 机器人」添加飞书 / Lark 机器人并完成扫码创建。' }
+    if (!/^session-[\w-]+$/.test(sessionId || '')) return { ok: false, status: 409, error: '公司还没有绑定可唤醒的合伙人会话，无法开启飞书实时桥。' }
+    const baseDir = path.dirname(configPath)
+    const next = {
+      version: 1, enabled: true, lark_cli: cli, target_session_id: sessionId,
+      allowed_group_chat_ids: Array.isArray(existing?.allowed_group_chat_ids) ? existing.allowed_group_chat_ids : [],
+      allow_p2p: existing?.allow_p2p !== false, self_user_id: auth.userOpenId || existing?.self_user_id || '',
+      prompt_mode: existing?.prompt_mode || 'queue', max_text_chars: existing?.max_text_chars || 8000,
+      state_file: existing?.state_file || path.join(baseDir, 'feishu-live-state.json'),
+      log_file: existing?.log_file || path.join(baseDir, 'feishu-live.log'),
+      updated_at: nowIso(),
+    }
+    saveLiveConfig(next, configPath)
+    feishuRuntime?.refresh()
+    await new Promise(resolve => setTimeout(resolve, 1200))
+    return { ok: true, runtime: feishuRuntime?.status() || null }
+  }
+
   function companyOwnedSchedule(item) {
     return [AUTO_TITLE_PREFIX, ALARM_TITLE_PREFIX].some(prefix => text(item?.title).startsWith(prefix))
   }
@@ -1995,6 +2033,13 @@ export function apply(ctx, config) {
           writeCompanyAt(dir, company)
           const delivery = await notifyAskOwner(company, ask)
           return sendJson(response, 200, { ok: true, dir, company, ask, delivery })
+        } else if (action === 'feishu_enable' || action === 'feishu_disable') {
+          if (action === 'feishu_enable' && (company.paused || company.needsHandoff || !company.autoContinue)) {
+            return sendJson(response, 409, { ok: false, error: '公司已暂停或正在交接，请先恢复运行，再开启飞书实时桥。' })
+          }
+          const result = await setFeishuBridge(action, company.partner?.sessionId)
+          if (!result.ok) return sendJson(response, result.status || 409, { ok: false, error: result.error || '飞书实时桥操作失败' })
+          return sendJson(response, 200, { ok: true, dir, runtime: result.runtime })
         } else {
           return sendJson(response, 400, { ok: false, error: 'unknown action' })
         }

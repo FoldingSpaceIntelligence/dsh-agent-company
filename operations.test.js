@@ -756,3 +756,47 @@ test('concurrent position creation merges into the latest ledger without losing 
   assert.equal(created.length, 2)
   assert.equal(f.prompts.length, 2)
 })
+
+test('Feishu panel switch refuses enable while paused and can disable while preserving routing config', async t => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'company-feishu-')))
+  const file = path.join(dir, 'feishu-live.json')
+  const old = process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG
+  fs.writeFileSync(file, JSON.stringify({ version: 1, enabled: true, lark_cli: path.join(dir, 'not-installed-lark-cli'), target_session_id: 'boss', allowed_group_chat_ids: ['oc-allowed'] }))
+  process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG = file
+  t.after(() => {
+    if (old === undefined) delete process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG
+    else process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG = old
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+  const f = fixture(t, { paused: true })
+  const denied = await f.api({ action: 'feishu_enable' })
+  assert.equal(denied.status, 409)
+  assert.match(denied.data.error, /暂停/)
+  const off = await f.api({ action: 'feishu_disable' })
+  assert.equal(off.status, 200)
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(saved.enabled, false)
+  assert.equal(saved.target_session_id, 'boss')
+  assert.deepEqual(saved.allowed_group_chat_ids, ['oc-allowed'])
+  assert.equal((await f.api({ action: 'feishu_disable' }, 'guest')).status, 403)
+})
+
+test('Feishu panel refuses to steal the live bridge from another company', async t => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'company-feishu-scope-')))
+  const file = path.join(dir, 'feishu-live.json')
+  const old = process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG
+  fs.writeFileSync(file, JSON.stringify({ version: 1, enabled: true, lark_cli: path.join(dir, 'not-installed-lark-cli'), target_session_id: 'other-company-partner', allowed_group_chat_ids: [] }))
+  process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG = file
+  t.after(() => {
+    if (old === undefined) delete process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG
+    else process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG = old
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+  const f = fixture(t, { paused: false, autoContinue: true })
+  const conflict = await f.api({ action: 'feishu_enable' })
+  assert.equal(conflict.status, 409)
+  assert.match(conflict.data.error, /另一个会话/)
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(saved.enabled, true)
+  assert.equal(saved.target_session_id, 'other-company-partner')
+})

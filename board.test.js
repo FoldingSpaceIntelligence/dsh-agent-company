@@ -10,6 +10,7 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
     },
     useEffect() {},
     useRef: current => ({ current }),
+    useCallback: fn => fn,
     createElement: (tag, props, ...children) => ({ tag, props, children }),
   }
   const t = key => zh[key]
@@ -58,6 +59,11 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   assert.ok(!JSON.stringify(gantt).includes('横轴是日期'), 'instruction paragraph is removed')
   const planDetails = gantt.find(node => node.tag === 'details' && hasClass(node, 'ac-plan-details'))
   assert.ok(planDetails && JSON.stringify(planDetails).includes('按日期真实绘制'), 'plan summary stays available below the chart without repeating above it')
+  const plotScroll = gantt.find(node => hasClass(node, 'ac-gantt-plot-scroll'))
+  assert.ok(plotScroll && plotScroll.props.role === 'region' && plotScroll.children.length === 1, 'Gantt plot has its own horizontally scrollable viewport')
+  assert.equal(gantt.filter(node => node.tag === 'button' && hasClass(node, 'ac-gantt-label')).length, 3, 'task labels stay in the fixed left column')
+  assert.ok(gantt.filter(node => node.tag === 'text' && hasClass(node, 'ac-chart-tick')).length > 7, 'Gantt shows a finer time scale than seven labels')
+  assert.ok(gantt.find(node => node.tag === 'button' && hasClass(node, 'ac-today-btn')), 'Gantt has its own button back to today')
   assert.equal(gantt.filter(node => hasClass(node, 'ac-bar')).length, 2, 'two scheduled bars')
   assert.equal(gantt.filter(node => hasClass(node, 'ac-record-seg')).length, 1, 'one dashed unscheduled record')
   assert.equal(gantt.filter(node => hasClass(node, 'ac-ms-dot')).length, 2, 'milestone diamonds')
@@ -130,4 +136,29 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   ]
   const blockedPlan = textOf(nodes(duty.tag(duty.props)))
   assert.ok(blockedPlan.includes('等待账号配置') && blockedPlan.includes('里程碑阻塞') && !blockedPlan.includes('后续计划'), 'earliest blocked milestone is shown as the current step, ahead of later planned work')
+
+  view = undefined
+  const contextMap = find(page, 'CompanyMap')
+  const contextRoot = contextMap.tag(contextMap.props)
+  const tabs = nodes(contextRoot).filter(node => node.tag === 'button' && node.props?.role === 'tab')
+  assert.equal(textOf(tabs[0]), '飞书通信')
+  assert.match(textOf(tabs[1]), /^文档章节/)
+  assert.match(textOf(tabs[2]), /^资源库/)
+  assert.equal(tabs[0].props['aria-selected'], true)
+  assert.equal(tabs[0].props['aria-controls'], 'ac-context-feishu')
+  const logo = tabs[0].children[0]
+  assert.equal(logo.tag.name, 'FeishuLogo')
+  const logoNode = logo.tag(logo.props)
+  assert.equal(logoNode.tag, 'svg')
+  assert.ok(hasClass(logoNode, 'ac-feishu-logo') && nodes(logoNode).filter(node => node.tag === 'path').length === 5, 'Feishu mark is rendered inside the first tab')
+  const feishuPanel = find(contextRoot, 'FeishuPanel')
+  assert.ok(feishuPanel, 'Feishu communications tab is the default visible panel')
+  const feishuText = textOf(feishuPanel.tag(feishuPanel.props))
+  assert.ok(feishuText.includes('接入飞书') && feishuText.includes('扫码创建') && feishuText.includes('刷新状态') && feishuText.includes('开启实时桥'), 'Feishu tab contains connection steps, refresh and the live bridge control')
+
+  company.plan.endAt = iso(now + 25 * 86400000)
+  const wideGantt = nodes(board('gantt'))
+  const wideChart = wideGantt.find(node => node.tag === 'svg' && hasClass(node, 'ac-gantt-chart'))
+  assert.ok(parseFloat(wideChart.props.style.width) > 1500, 'a multi-week plan gets a wider scrollable time axis')
+  assert.ok(wideGantt.filter(node => node.tag === 'text' && hasClass(node, 'ac-chart-tick')).length >= 20, 'daily ticks replace the coarse fixed seven-label scale')
 })

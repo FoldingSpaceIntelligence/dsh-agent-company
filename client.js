@@ -4,6 +4,18 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const NS = 'agent-company'
+    // Feishu/Lark mark from Semi Design's feishu_logo.svg; shown only as the service brand icon.
+    const FEISHU_PATHS = [
+      'M6.13732 3.80654C8.76716 5.98777 11.0232 8.49408 12.7428 11.4327L14.4397 9.75535C15.2458 8.96545 16.2113 8.34129 17.258 7.93496C16.7802 6.31936 16.0033 4.98005 14.9403 3.65376C14.8135 3.49449 14.6185 3.40346 14.4137 3.40346L6.28362 3.40021C6.06906 3.40021 5.9748 3.67001 6.13732 3.80654Z',
+      'M20.5703 14.1922L20.58 14.1793L20.6155 14.1146C20.6026 14.1372 20.5864 14.1631 20.5703 14.1922Z',
+      'M11.0361 14.5567C12.2714 15.0833 13.3766 15.5287 14.6899 15.883C17.0207 16.5136 19.2311 15.5709 20.3234 13.4872L21.6432 10.8541C21.939 10.2105 22.3128 9.6156 22.7647 9.07273C21.9715 8.78016 21.3149 8.63064 20.4534 8.63064C18.5518 8.63064 16.7606 9.36205 15.4018 10.6948L13.3831 12.6875C12.6647 13.3929 11.878 14.0203 11.0361 14.5567Z',
+      'M20.7945 13.7752L20.8039 13.7566L20.8101 13.7473C20.8039 13.7535 20.8007 13.7659 20.7945 13.7752Z',
+      'M1.62519 9.74885C1.47889 9.60906 1.23511 9.70983 1.23511 9.91463L1.23834 17.8724C1.23834 18.1 1.34887 18.3112 1.53416 18.4348C3.66663 19.8521 6.15343 20.5998 8.72151 20.5998C11.166 20.5998 13.5488 19.9171 15.6098 18.6266C16.3867 18.139 16.9979 17.7099 17.6512 17.0792C16.6013 17.388 15.4472 17.4075 14.2835 17.0922C9.37815 15.7594 5.20097 13.2044 1.62519 9.74885Z',
+    ]
+    function FeishuLogo({ size = 16 }) {
+      return h('svg', { className: 'ac-feishu-logo', width: size, height: size, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true', focusable: 'false' },
+        FEISHU_PATHS.map((d, i) => h('path', { key: i, d, fill: 'currentColor' })))
+    }
 
     const zh = {
       panel: '智能公司',
@@ -19,7 +31,7 @@ window.__ModuleLoader__.load({
       'action.openPartner': '打开合伙人会话',
       'action.create': '创建 AI 公司',
       'action.newCompany': '新建公司',
-      'action.import': '导入公司包', 'im.title': '飞书连接', 'im.intro': '连接飞书，让机器人实时收发消息；沟通群和文档入口统一在这里。', 'im.refresh': '刷新状态', 'im.loading': '正在检查飞书连接…', 'im.guide': '设置机器人（插件方式）：在 DSH 插件页的「机器人」添加机器人，选「飞书 / Lark」→ 选择「扫码创建（推荐）」，用手机飞书扫码；一次申请消息、事件、回调及所需权限。也可在插件页「飞书」一次登录飞书用户。完成后刷新本页。', 'im.user': '用户账号', 'im.authorized': '已授权用户', 'im.bot': '机器人', 'im.bridge': '实时桥', 'im.chat': '已允许的群', 'im.docs': '文档资源', 'im.ready': '就绪', 'im.not': '未就绪', 'im.prefix': '设置机器人插件：DSH「插件 → 机器人 → 添加机器人 → 飞书/Lark → 扫码创建」，一次申请权限。', 'import.ask': '为新公司起个名字（不能与已有公司重名）',
+      'action.import': '导入公司包', 'im.title': '飞书通信', 'im.intro': '接入飞书账号和机器人，在会话中实时收发消息；群协作与文档入口也在这里。', 'im.howto': '接入飞书', 'im.stepUser': '在 DSH「插件 → 飞书」登录并授权你的飞书用户账号。', 'im.stepBot': '在「插件 → 机器人」添加飞书 / Lark 机器人，选择「扫码创建」，一次批准消息、事件及所需权限。', 'im.stepCheck': '完成后点「刷新状态」。机器人就绪后开启实时桥，接收即时消息并唤醒相关会话。', 'im.enable': '开启实时桥', 'im.disable': '关闭实时桥', 'im.inUse': '其他会话占用中', 'im.other': '由其他会话使用', 'im.bridgeOther': '实时桥目前绑定其他会话，请先到对应公司的面板关闭。', 'im.starting': '正在启动…', 'im.working': '正在处理…', 'im.bridgeOn': '飞书实时桥已开启，私聊或群内 @ 机器人会唤醒合伙人。', 'im.bridgeOff': '飞书实时桥已关闭，已有授权保留。', 'im.pausedHint': '公司暂停中，恢复运行后可开启实时桥。', 'im.refresh': '刷新状态', 'im.loading': '正在检查飞书连接…', 'im.guide': '设置机器人（插件方式）：在 DSH 插件页的「机器人」添加机器人，选「飞书 / Lark」→ 选择「扫码创建（推荐）」，用手机飞书扫码；一次申请消息、事件、回调及所需权限。也可在插件页「飞书」一次登录飞书用户。完成后刷新本页。', 'im.user': '用户账号', 'im.authorized': '已授权用户', 'im.bot': '机器人', 'im.bridge': '实时桥', 'im.chat': '已允许的群', 'im.docs': '文档资源', 'im.ready': '就绪', 'im.not': '未就绪', 'im.prefix': '设置机器人插件：DSH「插件 → 机器人 → 添加机器人 → 飞书/Lark → 扫码创建」，一次申请权限。', 'import.ask': '为新公司起个名字（不能与已有公司重名）',
       'action.openPosition': '打开岗位会话',
       'action.spawnPosition': '新建岗位会话',
       'action.refresh': '刷新',
@@ -132,7 +144,7 @@ window.__ModuleLoader__.load({
       'action.openPartner': 'Open partner session',
       'action.create': 'Create AI company',
       'action.newCompany': 'New company',
-      'action.import': 'Import company pack', 'im.title': 'Feishu connection', 'im.intro': 'Connect Feishu so the bot can receive and answer instantly. Group and document resources live here.', 'im.refresh': 'Refresh status', 'im.loading': 'Checking Feishu connection…', 'im.guide': 'Set up a bot (plugin route): open Plugins → Bots → Add bot → Feishu / Lark → Scan to create (recommended). Scan with the Feishu mobile app to request message, event and callback permissions once. You can also sign in with your Feishu user once from Plugins → Feishu. Then refresh this tab.', 'im.user': 'User account', 'im.authorized': 'Authorized user', 'im.bot': 'Bot', 'im.bridge': 'Live bridge', 'im.chat': 'Allowed groups', 'im.docs': 'Document resources', 'im.ready': 'ready', 'im.not': 'not ready', 'im.prefix': 'Bot plugin setup: Plugins → Bots → Add bot → Feishu/Lark → Scan to create. Permissions are requested once.', 'import.ask': 'Name the new company (must not already exist)',
+      'action.import': 'Import company pack', 'im.title': 'Feishu communications', 'im.intro': 'Connect a Feishu account and bot to exchange messages in real time. Group collaboration and document resources are here too.', 'im.howto': 'Connect Feishu', 'im.stepUser': 'Open Plugins → Feishu in DSH and sign in to authorize your Feishu user account.', 'im.stepBot': 'Open Plugins → Bots and add a Feishu / Lark bot using Scan to create. Approve message, event and required permissions once.', 'im.stepCheck': 'Click Refresh status. When the bot is ready, enable the live bridge to receive messages and wake the relevant sessions.', 'im.enable': 'Enable live bridge', 'im.disable': 'Disable live bridge', 'im.inUse': 'Used by another session', 'im.other': 'Used by another session', 'im.bridgeOther': 'The live bridge belongs to another session. Disable it in that company’s panel first.', 'im.starting': 'Starting…', 'im.working': 'Working…', 'im.bridgeOn': 'The Feishu live bridge is on. Private messages and group mentions will wake the partner.', 'im.bridgeOff': 'The Feishu live bridge is off. Existing authorization is kept.', 'im.pausedHint': 'Company is paused. Resume it before enabling the live bridge.', 'im.refresh': 'Refresh status', 'im.loading': 'Checking Feishu connection…', 'im.guide': 'Set up a bot (plugin route): open Plugins → Bots → Add bot → Feishu / Lark → Scan to create (recommended). Scan with the Feishu mobile app to request message, event and callback permissions once. You can also sign in with your Feishu user once from Plugins → Feishu. Then refresh this tab.', 'im.user': 'User account', 'im.authorized': 'Authorized user', 'im.bot': 'Bot', 'im.bridge': 'Live bridge', 'im.chat': 'Allowed groups', 'im.docs': 'Document resources', 'im.ready': 'ready', 'im.not': 'not ready', 'im.prefix': 'Bot plugin setup: Plugins → Bots → Add bot → Feishu/Lark → Scan to create. Permissions are requested once.', 'import.ask': 'Name the new company (must not already exist)',
       'action.openPosition': 'Open position session',
       'action.spawnPosition': 'New position session',
       'action.refresh': 'Refresh',
@@ -512,6 +524,18 @@ window.__ModuleLoader__.load({
 .ac-actual-dot { fill:var(--dsw-alias-bg-layer-1); stroke:var(--dsw-alias-label-primary); stroke-width:1.5 }
 .ac-today-line { stroke:var(--dsw-alias-state-warn-primary); stroke-width:1.5; stroke-dasharray:4 3 }
 .ac-today-dot { fill:var(--dsw-alias-state-warn-primary) }
+.ac-gantt-board { display:grid; grid-template-columns:minmax(220px,272px) minmax(0,1fr); margin-top:10px; overflow:hidden; border:1px solid var(--dsw-alias-border-l1); border-radius:12px; background:var(--dsw-alias-bg-layer-1) }
+.ac-gantt-labels { display:flex; flex-direction:column; min-width:0; border-right:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-layer-1) }
+.ac-gantt-label-head { display:flex; align-items:center; box-sizing:border-box; height:38px; padding:0 12px; border-bottom:1px solid var(--dsw-alias-border-l1); color:var(--dsw-alias-label-secondary); font-size:11px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.ac-gantt-label { display:flex; flex-direction:column; justify-content:center; gap:2px; box-sizing:border-box; height:46px; min-width:0; padding:0 12px; overflow:hidden; border:0; border-bottom:1px solid var(--dsw-alias-border-l1); background:transparent; color:inherit; font:inherit; text-align:left }
+button.ac-gantt-label { cursor:pointer }
+button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:var(--dsw-alias-bg-layer-2); outline:none }
+.ac-gantt-label b { font-size:12px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.ac-gantt-label small { font-size:10.5px; font-weight:400; color:var(--dsw-alias-label-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.ac-gantt-plot-scroll { min-width:0; overflow-x:auto; overflow-y:hidden; overscroll-behavior-inline:contain }
+.ac-gantt-plot-scroll:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:-2px }
+.ac-chart.ac-gantt-chart { width:auto; min-width:0; max-width:none }
+@container (max-width:640px) { .ac-gantt-board { grid-template-columns:minmax(160px,190px) minmax(0,1fr) } .ac-gantt-label,.ac-gantt-label-head { padding:0 8px } }
 .ac-tl-axis { stroke:var(--dsw-alias-border-l2); stroke-width:2 }
 .ac-tl-link { stroke:var(--dsw-alias-border-l2); stroke-width:1.5 }
 .ac-tl-dot { fill:var(--dsw-alias-brand-primary); stroke:var(--dsw-alias-bg-layer-1); stroke-width:2 }
@@ -574,8 +598,29 @@ window.__ModuleLoader__.load({
 .ac-library { margin-bottom:16px; font-size:13px; line-height:1.55; overflow-wrap:anywhere }
 .ac-context-head { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
 .ac-context-head h2 { margin:0 auto 0 0; font-size:15px }
+.ac-context-tabs { display:flex; align-items:center; flex-wrap:wrap; gap:6px }
 .ac-context-head button { display:inline-flex; gap:7px; align-items:center; padding:6px 10px; font-size:13px }
 .ac-context-head button[aria-expanded=true],.ac-library button[aria-pressed=true] { color:var(--dsw-alias-brand-primary); border-color:currentColor; background:color-mix(in srgb,currentColor 6%,transparent) }
+.ac-feishu-logo { display:block; flex:none; color:#3370FF }
+.ac-im-panel { display:grid; gap:12px; min-width:0 }
+.ac-im-brand { display:flex; align-items:center; gap:12px; min-width:0 }
+.ac-im-mark { display:inline-flex; align-items:center; justify-content:center; width:46px; height:46px; border-radius:12px; flex:none; color:#3370FF; background:color-mix(in srgb,#3370FF 9%,var(--dsw-alias-bg-layer-1)); border:1px solid color-mix(in srgb,#3370FF 22%,var(--dsw-alias-border-l1)) }
+.ac-im-brand-name { display:block; font-size:15px; font-weight:650; line-height:1.35 }
+.ac-im-brand p { margin:2px 0 0 }
+.ac-im-status { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
+.ac-im-status-card { min-width:0; padding:10px 12px; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background:var(--dsw-alias-bg-layer-2) }
+.ac-im-status-card > b { font-size:12px; font-weight:600 }
+.ac-im-status-card .ac-row-sub { margin-top:3px }
+.ac-im-setup { padding:12px 14px; border:1px solid var(--dsw-alias-border-l1); border-radius:12px; background:var(--dsw-alias-bg-layer-2) }
+.ac-im-setup-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 12px }
+.ac-im-setup-head > b { font-size:13px; font-weight:650 }
+.ac-im-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+.ac-im-notice { padding:8px 10px; border-left:3px solid var(--dsw-alias-brand-primary); border-radius:8px; background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-secondary); font-size:12px }
+.ac-im-steps { margin:8px 0 0; padding-left:20px; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:1.7 }
+.ac-im-steps li { padding-left:2px }
+.ac-im-resources { font-size:12px }
+.ac-im-resources > b { display:block; margin-bottom:4px }
+@container (max-width:640px) { .ac-context-tabs { width:100% } .ac-im-status { grid-template-columns:minmax(0,1fr) } }
 .ac-library > :not(header):not([hidden]) { margin-top:12px }
 .ac-library .ac-refs { margin-top:8px }
 .ac-library .ac-brain { margin-block:12px }
@@ -741,7 +786,7 @@ window.__ModuleLoader__.load({
         }))
     }
 
-    const clientVersion='1.12.0'
+    const clientVersion='1.13.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1072,32 +1117,61 @@ window.__ModuleLoader__.load({
             h('div',{className:'ac-row-sub'},`${t('lib.next')} · ${r.next}`),h('div',{className:'ac-row-sub'},`${r.category} · ${r.owner} · ${t('lib.checked')} ${r.date}`)))))
     }
 
-    function FeishuPanel({ t }) {
+    function FeishuPanel({ t, company }) {
       const [info, setInfo] = React.useState(null)
       const [error, setError] = React.useState('')
+      const [busy, setBusy] = React.useState('')
+      const [notice, setNotice] = React.useState('')
       const load = React.useCallback(() => {
         setError('')
-        fetch('company/im-status', { headers: { accept: 'application/json' } }).then(async response => {
+        return fetch('company/im-status', { headers: { accept: 'application/json' } }).then(async response => {
           const payload = await response.json().catch(() => null)
           if (!response.ok || !payload || payload.ok !== true) throw new Error(payload?.error || `HTTP ${response.status}`)
           setInfo(payload)
         }).catch(e => setError(String(e?.message || e)))
       }, [])
       React.useEffect(load, [load])
+      const toggleBridge = async () => {
+        const action = active ? 'feishu_disable' : 'feishu_enable'
+        setBusy(action); setError(''); setNotice('')
+        try {
+          const response = await fetch('company/action', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ action, dir: company?.dir }) })
+          const payload = await response.json().catch(() => null)
+          if (!response.ok || !payload?.ok) throw new Error(payload?.error || `HTTP ${response.status}`)
+          setInfo(previous => previous ? { ...previous, runtime: payload.runtime } : previous)
+          setNotice(t(action === 'feishu_disable' ? 'im.bridgeOff' : 'im.bridgeOn'))
+        } catch (e) { setError(String(e?.message || e)) } finally { setBusy('') }
+      }
       const auth = info?.auth || {}, rt = info?.runtime || {}
+      const foreign = Boolean(rt.targetSessionId && company?.partner?.sessionId && rt.targetSessionId !== company.partner.sessionId)
+      const active = Boolean(!foreign && rt.running && rt.ready)
+      const starting = Boolean(!foreign && rt.running && !rt.ready)
+      const blocked = !info || !auth.authorized || !auth.botReady || !company?.partner?.sessionId || company?.paused || company?.needsHandoff
       const mark = on => on ? `✓ ${t('im.ready')}` : `— ${t('im.not')}`
-      return h('div', null,
-        h('p', { className: 'ac-row-sub' }, t('im.intro')),
-        h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: '8px', margin: '10px 0' } },
-          h('div', { className: 'ac-card', style: { padding: '10px 12px' } }, h('b', null, t('im.user')), h('div', { className: 'ac-row-sub' }, auth.authorized ? `${auth.userName || t('im.authorized')} · ${mark(auth.userReady)}` : t('im.not'))),
-          h('div', { className: 'ac-card', style: { padding: '10px 12px' } }, h('b', null, t('im.bot')), h('div', { className: 'ac-row-sub' }, auth.botReady ? `${auth.botName || t('im.bot')} · ${mark(auth.botReady)}` : t('im.not'))),
-          h('div', { className: 'ac-card', style: { padding: '10px 12px' } }, h('b', null, t('im.bridge')), h('div', { className: 'ac-row-sub' }, rt.configured ? `${rt.running && rt.ready ? mark(true) : t('im.not')}${rt.pid ? ` · pid ${rt.pid}` : ''}` : t('im.not')))),
-        h('p', { className: 'ac-full-text' }, t('im.guide')),
-        info?.groups?.length > 0 && h('div', null, h('b', null, t('im.chat')), h('div', { className: 'ac-refs' }, info.groups.map((g, i) => h('span', { key: i, className: 'ac-chip' }, g.name, ` · ${g.mode || ''}${g.external ? ' · external' : ''}`)))),
-        info?.docs?.length > 0 && h('div', null, h('b', null, t('im.docs')), h('ul', { className: 'ac-full-text' }, info.docs.map((d, i) => h('li', { key: i }, `${d.name} — ${d.path}`)))),
-        h('button', { type: 'button', className: 'ac-btn', onClick: load, style: { marginTop: '10px' } }, t('im.refresh')),
-        !info && !error && h('div', { className: 'ac-row-sub' }, t('im.loading')),
-        error && h('div', { role: 'alert', className: 'ac-error' }, error))
+      const statusCard = (label, value) => h('div', { className: 'ac-im-status-card' }, h('b', null, label), h('div', { className: 'ac-row-sub' }, value))
+      return h('div', { className: 'ac-im-panel' },
+        h('div', { className: 'ac-im-brand' },
+          h('span', { className: 'ac-im-mark', 'aria-hidden': 'true' }, h(FeishuLogo, { size: 28 })),
+          h('div', null, h('b', { className: 'ac-im-brand-name' }, t('im.title')), h('p', { className: 'ac-row-sub' }, t('im.intro')))),
+        h('div', { className: 'ac-im-status' },
+          statusCard(t('im.user'), auth.authorized ? `${auth.userName || t('im.authorized')} · ${mark(auth.userReady)}` : t('im.not')),
+          statusCard(t('im.bot'), auth.botReady ? `${auth.botName || t('im.bot')} · ${mark(auth.botReady)}` : t('im.not')),
+          statusCard(t('im.bridge'), foreign ? `${t('im.other')} · ${t('im.not')}` : rt.configured ? `${rt.running && rt.ready ? mark(true) : t('im.not')}${rt.pid ? ` · pid ${rt.pid}` : ''}` : t('im.not'))),
+        h('div', { className: 'ac-im-setup' },
+          h('div', { className: 'ac-im-setup-head' }, h('b', null, t('im.howto')),
+            h('div', {className:'ac-im-actions'},
+              h('button', { type: 'button', className: 'ac-btn' + (active || foreign ? '' : ' primary'), onClick: toggleBridge, disabled: !!busy || starting || foreign || (!active && blocked),
+                title: foreign ? t('im.bridgeOther') : !active && blocked ? (company?.paused ? t('im.pausedHint') : t('im.stepCheck')) : undefined },
+                busy ? t('im.working') : foreign ? t('im.inUse') : starting ? t('im.starting') : active ? t('im.disable') : t('im.enable')),
+              h('button', { type: 'button', className: 'ac-btn', onClick: load, disabled: !!busy }, t('im.refresh')))),
+          h('ol', { className: 'ac-im-steps' }, [t('im.stepUser'), t('im.stepBot'), t('im.stepCheck')].map((step, i) => h('li', { key: i }, step)))),
+        !info && !error && h('div', { className: 'ac-row-sub', role: 'status' }, t('im.loading')),
+        foreign && h('div', { role:'status', className:'ac-im-notice' }, t('im.bridgeOther')),
+        error && h('div', { role: 'alert', className: 'ac-error', style: { marginTop: '10px' } }, error),
+        notice && h('div', { className: 'ac-im-notice', role: 'status' }, notice),
+        info?.groups?.length > 0 && h('div', { className: 'ac-im-resources' }, h('b', null, t('im.chat')), h('div', { className: 'ac-refs' }, info.groups.map((g, i) => h('span', { key: i, className: 'ac-chip' }, g.name, ` · ${g.mode || ''}${g.external ? ' · external' : ''}`)))),
+        info?.docs?.length > 0 && h('div', { className: 'ac-im-resources' }, h('b', null, t('im.docs')), h('ul', { className: 'ac-full-text' }, info.docs.map((d, i) => h('li', { key: i }, `${d.name} — ${d.path}`)))))
     }
 
     function CompanyMap({ entry, t, openSession, exportPack, busy, download, refresh }) {
@@ -1105,7 +1179,7 @@ window.__ModuleLoader__.load({
       const [view, switchView] = React.useState('map')
       const [focus, select] = React.useState(null)
       const [page, show] = React.useState(null)
-      const [pane, setPane] = React.useState(null)
+      const [pane, setPane] = React.useState('feishu')
       const contextRef = React.useRef(null)
       const [archive, setArchive] = React.useState(false)
       const request = React.useRef(0)
@@ -1227,12 +1301,13 @@ window.__ModuleLoader__.load({
         records(role,job,c.decisions).slice(-4).reverse().map((d,i) => h('div', { key: i }, field(`${t('plan.evidence')} · ${formatDateTime(d.at)}`, `${d.reason} → ${d.evidence}`))),
         relatedSections.length > 0 && h('div', null, h('small', null, t('lib.related')), chips(relatedSections)),
         role.sessionId && h('div', null, h('button', { type: 'button', className: 'ac-doclink', onClick: () => openSession(role.sessionId) }, t(role.id === 'partner' ? 'action.openPartner' : 'action.openPosition'))))
-      const toggle = (id,label,count) => h('button', {type:'button', className:'ac-doclink', 'aria-controls':`ac-context-${id}`, 'aria-expanded':pane === id,
-        onClick:() => { clear(); setPane(pane === id ? null : id) } }, t(label), count !== '' && h('span',{className:'ac-count'},count),pane === id ? '▴' : '▾')
+      const tab = (id,label,count,icon) => h('button', {type:'button', role:'tab', id:`ac-context-tab-${id}`, className:'ac-doclink', 'aria-controls':`ac-context-${id}`, 'aria-selected':pane === id, 'aria-expanded':pane === id,
+        onClick:() => { clear(); setPane(id) } }, icon, t(label), count !== '' && h('span',{className:'ac-count'},count))
       const context = !doc ? h('div',{className:'ac-row-sub'},t('map.reload')) : h('section', {className:'ac-card ac-library', ref:contextRef,'aria-label':t('map.context')},
         h('header',{className:'ac-context-head'}, h('h2',null,t('map.context')),
-          toggle('sections','lib.sections',sections.length), doc.resources && toggle('resources','lib.title',doc.resources.rows.length), toggle('feishu','im.title','')),
-        h('div',{id:'ac-context-sections',hidden:pane !== 'sections'},
+          h('div',{className:'ac-context-tabs',role:'tablist','aria-label':t('map.context')},
+            tab('feishu','im.title','',h(FeishuLogo,{size:16})), tab('sections','lib.sections',sections.length), doc.resources && tab('resources','lib.title',doc.resources.rows.length))),
+        h('div',{id:'ac-context-sections',role:'tabpanel','aria-labelledby':'ac-context-tab-sections',hidden:pane !== 'sections'},
           h('div',{className:'ac-row-sub'},doc.error || (doc.at ? `${formatDateTime(doc.at)} · ${t('map.doc')}` : t('map.missing'))),chips(sections),
           viewed && h('div', { className: 'ac-map-detail', ref: sectionRef, key: viewed.line },
             h('header', null, h('b', null, `${page.title} · L${page.line}`), h('button', { type: 'button', className: 'ac-doclink', onClick: clear }, t('map.closePage'))),
@@ -1240,8 +1315,8 @@ window.__ModuleLoader__.load({
               roles.filter(r => viewed.roles.includes(r.id)).map(r => h('button', { key:r.id, type:'button', className:'ac-doclink', onClick: () => choose(r) }, r.name)),
               viewed.jobs.map(id => byId.get(id)).filter(Boolean).map(jump)),
             h('div', { className: 'ac-section-body', tabIndex: 0 }, page.loading ? '…' : page.error || page.body || '—'))),
-        h('div',{id:'ac-context-resources',hidden:pane !== 'resources'}, h(ResourceLibrary,{lib:doc.resources,t})),
-        h('div',{id:'ac-context-feishu',hidden:pane !== 'feishu'}, pane === 'feishu' && h(FeishuPanel,{t})))
+        h('div',{id:'ac-context-resources',role:'tabpanel','aria-labelledby':'ac-context-tab-resources',hidden:pane !== 'resources'}, h(ResourceLibrary,{lib:doc.resources,t})),
+        h('div',{id:'ac-context-feishu',role:'tabpanel','aria-labelledby':'ac-context-tab-feishu',hidden:pane !== 'feishu'}, pane === 'feishu' && h(FeishuPanel,{t,company:c})))
       return h(React.Fragment,null,context,h('section', { className: 'ac-card ac-map' },
         h('nav', {className:'ac-refs', style:{marginBottom:14}, 'aria-label':t('map.title')},
           [['map',t('map.title')],['gantt',t('board.gantt')],['timeline',t('board.timeline')]].map(([id,label]) =>
@@ -1612,7 +1687,7 @@ window.__ModuleLoader__.load({
         else box.scrollLeft=Math.max(0,target)
       }
       React.useEffect(()=>{
-        if(view!=='timeline') return
+        if(view!=='timeline'&&view!=='gantt') return
         goToday(false)
       },[view])
       const rows=jobs.map(j=>{
@@ -1625,7 +1700,7 @@ window.__ModuleLoader__.load({
         h('div',{className:'ac-board-head'},h('b',null,view==='timeline'?t('board.timeline'):t('board.gantt')),
           h('span',{className:'ac-row-sub'},l('委托完成 ','Tasks done '),jobs.filter(j=>j.status==='done').length,'/',jobs.length,' · ',l('逾期 ','Overdue '),rows.filter(r=>r.late).length),
           h('div',{className:'ac-board-actions'},
-            view==='timeline'&&h('button',{type:'button',className:'ac-doclink ac-today-btn',onClick:()=>goToday(true),title:l('定位到今天','Go to today')},'◎ '+l('今天','Today')),
+            view!=='map'&&h('button',{type:'button',className:'ac-doclink ac-today-btn',onClick:()=>goToday(true),title:l('定位到今天','Go to today')},'◎ '+l('今天','Today')),
             h('button',{type:'button',className:'ac-doclink',onClick:onRefresh,title:l('立即刷新台账与排期','Reload ledger and schedule now')},'↻ '+l('刷新','Refresh')))))
       const legend=items=>h('div',{className:'ac-legend ac-chart-legend'},items.map(([cls,text])=>h('span',{key:text,className:'ac-legend-item'},h('i',{className:'ac-swatch '+cls}),text)))
       if(view==='timeline') {
@@ -1683,23 +1758,38 @@ window.__ModuleLoader__.load({
         return h('div',null,header,
           h('div',{className:'ac-board-scroll ac-timeline-scroll',ref:scrollBox},events.length?chart:l('暂无时间线事件','No timeline events')))
       }
+      const DAY=86400000
       const dates=[now,...(planned?[planStart,planEnd]:[]),...rows.flatMap(r=>[r.start,r.end]),...ms.map(m=>Date.parse(m.dueAt))].filter(Number.isFinite)
-      const lo=Math.min(...dates), hi=Math.max(...dates,lo+86400000), span=hi-lo
-      const plotX=240, plotW=608, width=880
-      const x=n=>plotX+(n-lo)/span*plotW
-      const ticks=Array.from({length:7},(_,i)=>lo+span*i/6)
-      const axisLabel=n=>span<4*86400000?`${day(n).slice(5)} ${clock(n)}`:day(n)
-      const rowH=44, top=46, height=top+rows.length*rowH+ms.length*rowH+26
+      let lo=Math.min(...dates), hi=Math.max(...dates)
+      if(hi<=lo) hi=lo+DAY
+      const padTime=Math.max((hi-lo)*.025,15*60000)
+      lo-=padTime; hi+=padTime
+      const span=hi-lo, spanHours=span/3600000
+      const width=Math.max(900,Math.min(24000,Math.ceil(spanHours*3)))
+      const padX=28, plotW=width-padX*2
+      const x=n=>padX+(n-lo)/span*plotW
+      const tickSteps=[15*60000,30*60000,3600000,2*3600000,3*3600000,6*3600000,12*3600000,DAY,2*DAY,3*DAY,7*DAY,14*DAY,30*DAY,90*DAY,180*DAY,365*DAY]
+      const tickStep=tickSteps.find(step=>step/span*plotW>=56)||tickSteps[tickSteps.length-1]
+      const ticks=[]
+      if(tickStep>=DAY){
+        const cursor=new Date(lo); cursor.setHours(0,0,0,0); if(cursor.getTime()<lo) cursor.setDate(cursor.getDate()+1)
+        const dayStep=Math.max(1,Math.round(tickStep/DAY))
+        while(cursor.getTime()<=hi&&ticks.length<500){ticks.push(cursor.getTime()); cursor.setDate(cursor.getDate()+dayStep)}
+      }else{
+        let cursor=Math.ceil(lo/tickStep)*tickStep
+        while(cursor<=hi&&ticks.length<500){ticks.push(cursor); cursor+=tickStep}
+      }
+      if(!ticks.length) ticks.push(lo,hi)
+      const axisLabel=n=>tickStep<DAY||span<4*DAY?`${day(n).slice(5)} ${clock(n)}`:span>180*DAY?day(n):day(n).slice(5)
+      const rowH=46, top=38, height=top+(rows.length+ms.length)*rowH
       const rowClass=(r)=>r.late||r.j.status==='blocked'?'ac-bar-error':r.j.status==='done'?'ac-bar-success':r.j.status==='paused'?'ac-bar-muted':'ac-bar-brand'
       const renderRow=(key,y,job)=>{const cy=y+rowH/2; return job&&h('g',{
         key:key,className:'ac-chart-row',role:'button',tabIndex:0,style:{cursor:'pointer'},
-        'aria-label':`${job.j.title} · ${roleFor(job.j).name} · ${t('map.'+job.j.status)} · ${Number.isFinite(job.start)?day(job.start):l('未排期','Unscheduled')} → ${Number.isFinite(job.due)?day(job.due):l('未排期','Unscheduled')}`,
+        'aria-label':`${job.j.title} · ${roleFor(job.j).name} · ${t('map.'+job.j.status)} · ${Number.isFinite(job.start)?day(job.start)+' '+clock(job.start):l('未排期','Unscheduled')} → ${Number.isFinite(job.due)?day(job.due)+' '+clock(job.due):l('未排期','Unscheduled')}`,
         onClick:()=>onSelect&&onSelect(job.j),onKeyDown:ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();onSelect&&onSelect(job.j)}},
       },
-        h('title',null,`${job.j.title} · ${roleFor(job.j).name} · ${t('map.'+job.j.status)} · ${l('开始','Start')} ${Number.isFinite(job.start)?day(job.start):l('未排期','Unscheduled')} · ${l('截止','Due')} ${Number.isFinite(job.due)?day(job.due):l('未排期','Unscheduled')}${job.late?' · '+l('已逾期','Overdue'):''}${job.j.progress?' · '+job.j.progress:''}`),
+        h('title',null,`${job.j.title} · ${roleFor(job.j).name} · ${t('map.'+job.j.status)} · ${l('开始','Start')} ${Number.isFinite(job.start)?day(job.start)+' '+clock(job.start):l('未排期','Unscheduled')} · ${l('截止','Due')} ${Number.isFinite(job.due)?day(job.due)+' '+clock(job.due):l('未排期','Unscheduled')}${job.late?' · '+l('已逾期','Overdue'):''}`),
         h('rect',{x:0,y,width,height:rowH,className:'ac-chart-hit'}),
-        h('text',{x:12,y:cy-1,className:'ac-chart-title'},clip(job.j.title,18)),
-        h('text',{x:12,y:cy+13,className:'ac-chart-meta'},clip(`${roleFor(job.j).name} · ${t('map.'+job.j.status)}${job.late?' · '+l('逾期','Late'):''} · ${Number.isFinite(job.due)?l('截止 ','Due ')+day(job.due).slice(5)+' '+clock(job.due):l('未排期','Unscheduled')}`,42)),
         Number.isFinite(job.start)&&Number.isFinite(job.end)&&(Number.isFinite(job.due)
           ? h('rect',{x:Math.min(x(job.start),x(job.due)),y:cy-7,width:Math.max(4,Math.abs(x(job.due)-x(job.start))),height:14,rx:4,className:'ac-bar '+rowClass(job)})
           : h('line',{x1:x(Math.min(job.start,job.end)),x2:x(Math.max(job.start,job.end)),y1:cy,y2:cy,className:'ac-record-seg '+rowClass(job)})),
@@ -1708,24 +1798,35 @@ window.__ModuleLoader__.load({
       const marks=ms.map((m,i)=>{
         const y=top+rows.length*rowH+i*rowH, cy=y+rowH/2, due=Date.parse(m.dueAt), state=m.status==='done'?'ac-ms-success':m.status==='blocked'?'ac-ms-error':'ac-ms-plan'
         return h('g',{key:'ms-'+m.id,className:'ac-chart-row'},
-          h('title',null,`${m.title} · ${roleFor(m).name} · ${m.status==='planned'?l('计划中','Planned'):t('map.'+m.status)} · ${Number.isFinite(due)?day(due):l('未排期','Unscheduled')}${m.note?' · '+m.note:''}`),
+          h('title',null,`${m.title} · ${roleFor(m).name} · ${m.status==='planned'?l('计划中','Planned'):t('map.'+m.status)} · ${Number.isFinite(due)?day(due)+' '+clock(due):l('未排期','Unscheduled')}${m.note?' · '+m.note:''}`),
           h('rect',{x:0,y,width,height:rowH,className:'ac-chart-hit'}),
-          h('text',{x:12,y:cy-1,className:'ac-chart-title'},'◆ '+clip(m.title,16)),
-          h('text',{x:12,y:cy+13,className:'ac-chart-meta'},clip(`${roleFor(m).name} · ${m.status==='planned'?l('计划中','Planned'):t('map.'+m.status)} · ${Number.isFinite(due)?day(due).slice(5)+' '+clock(due):l('未排期','Unscheduled')}`,42)),
           Number.isFinite(due)&&h('path',{d:`M ${x(due)} ${cy-7} L ${x(due)+7} ${cy} L ${x(due)} ${cy+7} L ${x(due)-7} ${cy} Z`,className:'ac-ms-dot '+state}),
           h('line',{x1:0,y1:y+rowH,x2:width,y2:y+rowH,className:'ac-chart-line'}))
       })
-      const chart=h('svg',{className:'ac-chart ac-gantt-chart',viewBox:`0 0 ${width} ${height}`,role:'group','aria-label':t('board.gantt')},
-        planned&&Number.isFinite(planStart)&&Number.isFinite(planEnd)&&x(planEnd)>x(planStart)&&h('rect',{x:x(planStart),y:28,width:x(planEnd)-x(planStart),height:height-40,className:'ac-plan-span'},h('title',null,`${l('计划区间','Plan range')} ${day(planStart)} ${clock(planStart)} → ${day(planEnd)} ${clock(planEnd)}`)),
-        ticks.map((tick,i)=>h('g',{key:tick+'i'+i},h('line',{x1:x(tick),y1:28,x2:x(tick),y2:height-12,className:'ac-chart-grid'}),h('text',{x:x(tick),y:18,textAnchor:i===0?'start':i===6?'end':'middle',className:'ac-chart-tick'},axisLabel(tick)))),
-        h('line',{x1:plotX,y1:28,x2:plotX+plotW,y2:28,className:'ac-chart-axis'}),
+      const chart=h('svg',{className:'ac-chart ac-gantt-chart',viewBox:`0 0 ${width} ${height}`,style:{width:width+'px',height:height+'px'},role:'group','aria-label':t('board.gantt')},
+        planned&&Number.isFinite(planStart)&&Number.isFinite(planEnd)&&x(planEnd)>x(planStart)&&h('rect',{x:x(planStart),y:30,width:x(planEnd)-x(planStart),height:height-38,className:'ac-plan-span'},h('title',null,`${l('计划区间','Plan range')} ${day(planStart)} ${clock(planStart)} → ${day(planEnd)} ${clock(planEnd)}`)),
+        ticks.map((tick,i)=>h('g',{key:tick+'i'+i},h('line',{x1:x(tick),y1:30,x2:x(tick),y2:height,className:'ac-chart-grid'}),h('text',{x:x(tick),y:20,textAnchor:'middle',className:'ac-chart-tick'},axisLabel(tick)))),
+        h('line',{x1:padX,y1:30,x2:width-padX,y2:30,className:'ac-chart-axis'}),
         rows.map((job,i)=>renderRow(job.j.id,top+i*rowH,job)),
         marks,
-        h('line',{x1:x(now),y1:28,x2:x(now),y2:height-12,className:'ac-today-line'},h('title',null,`${l('今天','Today')} ${day(now)}`)),
-        h('circle',{cx:x(now),cy:28,r:3.5,className:'ac-today-dot'},h('title',null,`${l('今天','Today')} ${day(now)}`)))
+        h('line',{x1:x(now),y1:30,x2:x(now),y2:height,className:'ac-today-line'},h('title',null,`${l('今天','Today')} ${day(now)} ${clock(now)}`)),
+        h('circle',{ref:nowMark,cx:x(now),cy:30,r:3.5,className:'ac-today-dot'},h('title',null,`${l('今天','Today')} ${day(now)} ${clock(now)}`)))
+      const taskMeta=job=>`${roleFor(job.j).name} · ${t('map.'+job.j.status)}${job.late?' · '+l('逾期','Late'):''} · ${Number.isFinite(job.due)?l('截止 ','Due ')+day(job.due).slice(5)+' '+clock(job.due):l('未排期','Unscheduled')}`
+      const taskLabels=rows.map(job=>{
+        const label=`${job.j.title} · ${taskMeta(job)}`
+        return h('button',{key:'label-'+job.j.id,type:'button',className:'ac-gantt-label',title:label,'aria-label':label,onClick:()=>onSelect&&onSelect(job.j)},h('b',null,job.j.title),h('small',null,taskMeta(job)))
+      })
+      const milestoneLabels=ms.map(m=>{
+        const due=Date.parse(m.dueAt), meta=`${roleFor(m).name} · ${m.status==='planned'?l('计划中','Planned'):t('map.'+m.status)} · ${Number.isFinite(due)?day(due).slice(5)+' '+clock(due):l('未排期','Unscheduled')}`, label=`${m.title} · ${meta}`
+        return h('div',{key:'mslabel-'+m.id,className:'ac-gantt-label ac-gantt-milestone-label',title:label},h('b',null,'◆ '+m.title),h('small',null,meta))
+      })
+      const board=h('div',{className:'ac-gantt-board'},
+        h('div',{className:'ac-gantt-labels'},
+          h('div',{className:'ac-gantt-label-head'},l('任务 / 里程碑','Tasks / milestones')),
+          taskLabels,milestoneLabels),
+        h('div',{className:'ac-gantt-plot-scroll',ref:scrollBox,tabIndex:0,role:'region','aria-label':l('甘特图时间轴，可左右滑动','Gantt timeline, scroll horizontally')},chart))
       return h('div',null,header,
-        !rows.length&&!ms.length?h('div',{className:'ac-row-sub'},l('暂无任务或里程碑','No tasks or milestones')):
-          h('div',{className:'ac-board-scroll'},chart),
+        !rows.length&&!ms.length?h('div',{className:'ac-row-sub'},l('暂无任务或里程碑','No tasks or milestones')):board,
         legend([['bar-brand',l('排期','Scheduled')],['dashed',l('未排期记录','Unscheduled record')],['milestone',l('里程碑','Milestone')],['error',l('逾期 / 阻塞','Overdue / blocked')],['today',l('今天','Today')]]),
         planned&&h('details',{className:'ac-plan-details'},
           h('summary',null,l('查看总计划','View plan summary')),
