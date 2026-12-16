@@ -96,6 +96,17 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
 
   const page = slots.main({ t, openSession() {}, startPosition() {} })
   const pageNodes = nodes(page)
+  const pageHead = pageNodes.find(node => hasClass(node, 'ac-head'))
+  assert.ok(pageHead && !textOf(pageHead).includes('打开合伙人会话'), 'top header no longer has the partner-session button')
+  const positionsWork = find(page, 'CompanyWork'); assert.ok(positionsWork)
+  const opened = []
+  const workTree = nodes(positionsWork.tag({ ...positionsWork.props, openSession: id => opened.push(id) }))
+  assert.equal(textOf(workTree.find(node => node.tag === 'h3' && textOf(node).startsWith('岗位'))), '岗位 2')
+  const roleButtons = workTree.filter(node => node.tag === 'button').map(node => textOf(node))
+  assert.deepEqual(roleButtons, ['打开合伙人会话', '打开岗位会话'], 'partner is first in positions and its action lives there')
+  assert.ok(textOf(workTree.find(node => node.tag === 'details')).includes('合伙人'), 'partner position is explicitly labelled')
+  workTree.find(node => node.tag === 'button' && textOf(node) === '打开合伙人会话').props.onClick()
+  assert.deepEqual(opened, ['boss'], 'moved button still opens the partner session')
   assert.ok(pageNodes.findIndex(node => typeof node.tag === 'function' && node.tag.name === 'CompanyWork') < pageNodes.findIndex(node => typeof node.tag === 'function' && node.tag.name === 'Duty'), 'commissions come before partner duty')
   assert.ok(pageNodes.findIndex(node => typeof node.tag === 'function' && node.tag.name === 'Duty') < pageNodes.findIndex(node => typeof node.tag === 'function' && node.tag.name === 'CompanyMap'), 'duty stays with company overview before the map')
   assert.ok(!pageNodes.some(node => typeof node.tag === 'function' && node.tag.name === 'PlanCard'), 'rule management is no longer a separate card below the page')

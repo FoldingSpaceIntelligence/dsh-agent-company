@@ -105,6 +105,7 @@ window.__ModuleLoader__.load({
       'ask.placeholder': '或输入自定义回复…',
       'commission.empty': '还没有委托。让合伙人在会话里调用 company_add_commission 添加一条。',
       'position.empty': '还没有岗位。可以点击“打开合伙人会话”，让它用 company_add_position 建岗位并启动会话。',
+      'position.partnerRole': '最高运营决策者 · 统筹计划、分工、验收和持续运行。',
       'history.empty': '暂无动态',
       'empty.title': '还没有公司',
       'empty.body': '创建独立工作区、合伙人和三个常驻岗位。先核对目标与规则，确认后各岗独立续跑。',
@@ -218,6 +219,7 @@ window.__ModuleLoader__.load({
       'ask.placeholder': 'Or type a custom reply…',
       'commission.empty': 'No commissions yet. Ask the partner to call company_add_commission.',
       'position.empty': 'No positions yet. Open the partner session and call company_add_position to create and start the role.',
+      'position.partnerRole': 'Top operating decision-maker · Owns plans, assignments, acceptance and continuous progress.',
       'history.empty': 'No activity yet',
       'empty.title': 'No company yet',
       'empty.body': 'Create a dedicated workspace with a partner and three roles. Review the goal before starting independent wakes.',
@@ -790,7 +792,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.14.0'
+    const clientVersion='1.15.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -927,6 +929,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
 
     function CompanyWork({ entry, t, openSession, startPosition }) {
       const { commissions, positions } = entry.company
+      const members = [{ ...(entry.company.partner || {}), id: 'partner', name: entry.company.partner?.name || t('meta.partner') }, ...positions]
       const names = new Map(positions.map(p => [p.id, p.name]))
       names.set('partner', t('meta.partner'))
       const blocked = commissions.filter(c => c.status === 'blocked')
@@ -941,14 +944,17 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           (blocked.length + active.length > 0) && h('ul', {className:'ac-list'}, [...blocked, ...active].map(row)),
           archive.length > 0 && h(LedgerLog, {title:t('map.archived'), count:archive.length, rows:() => archive.map(row)})),
         h('section', null,
-          h('h3', null, t('section.positions'), h('span', {className:'ac-count'}, positions.length)),
-          !positions.length ? h('div', {className:'ac-empty'}, t('position.empty')) : h('ul', {className:'ac-list'}, positions.map(p =>
-            h('li', {key:p.id, className:'ac-role-line'},
-              h('details', {className:'ac-brief'}, h('summary', null, h('strong', null, p.name)),
-                h('div', {className:'ac-brief-body'}, h('div', null, p.id), p.responsibility)),
-              (p.sessionId || entry.workspaceId) && h('button', {type:'button', className:'ac-doclink',
+          h('h3', null, t('section.positions'), h('span', {className:'ac-count'}, members.length)),
+          h('ul', {className:'ac-list'}, members.map(p => {
+            const isPartner = p.id === 'partner'
+            const available = isPartner ? Boolean(p.sessionId) : Boolean(p.sessionId || entry.workspaceId)
+            return h('li', {key:p.id, className:'ac-role-line'},
+              h('details', {className:'ac-brief'}, h('summary', null, h('strong', null, p.name), isPartner && h('small', null, t('meta.partner'))),
+                h('div', {className:'ac-brief-body'}, h('div', null, p.id), isPartner ? t('position.partnerRole') : p.responsibility)),
+              available && h('button', {type:'button', className:'ac-doclink',
                 onClick:() => p.sessionId ? openSession(p.sessionId) : startPosition(entry.workspaceId, p.id, p.name)},
-                t(p.sessionId ? 'action.openPosition' : 'action.spawnPosition')))))))
+                isPartner ? t('action.openPartner') : t(p.sessionId ? 'action.openPosition' : 'action.spawnPosition')))
+          }))))
     }
 
     function AskItem({ ask, t, busy, paused, onAnswer }) {
@@ -2008,10 +2014,6 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             disabled: Boolean(busy),
             onClick: () => runAction(selected.company.paused ? 'resume' : 'pause'),
           }, selected.company.paused ? t('action.resume') : t('action.pause')),
-          selected && selected.company.partner && selected.company.partner.sessionId && h('button', {
-            type: 'button', className: 'ac-btn',
-            onClick: () => props.openSession(selected.company.partner.sessionId),
-          }, t('action.openPartner')),
           h('button', {
             type: 'button', className: 'ac-btn' + (selected ? '' : ' primary'),
             onClick: () => { setCreating(true); setCreateError('') },
