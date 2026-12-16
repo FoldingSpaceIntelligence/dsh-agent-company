@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
       'action.openPartner': '打开合伙人会话',
       'action.create': '创建 AI 公司',
       'action.newCompany': '新建公司',
-      'action.import': '导入公司', 'im.title': '飞书连接', 'im.intro': '连接飞书，让机器人实时收发消息；沟通群和文档入口统一在这里。', 'im.refresh': '刷新状态', 'im.loading': '正在检查飞书连接…', 'im.guide': '设置机器人（插件方式）：在 DSH 插件页的「机器人」添加机器人，选「飞书 / Lark」→ 选择「扫码创建（推荐）」，用手机飞书扫码；一次申请消息、事件、回调及所需权限。也可在插件页「飞书」一次登录飞书用户。完成后刷新本页。', 'im.user': '用户账号', 'im.authorized': '已授权用户', 'im.bot': '机器人', 'im.bridge': '实时桥', 'im.chat': '已允许的群', 'im.docs': '文档资源', 'im.ready': '就绪', 'im.not': '未就绪', 'im.prefix': '设置机器人插件：DSH「插件 → 机器人 → 添加机器人 → 飞书/Lark → 扫码创建」，一次申请权限。', 'import.ask': '为新公司起个名字（不能与已有公司重名）',
+      'action.import': '导入公司包', 'im.title': '飞书连接', 'im.intro': '连接飞书，让机器人实时收发消息；沟通群和文档入口统一在这里。', 'im.refresh': '刷新状态', 'im.loading': '正在检查飞书连接…', 'im.guide': '设置机器人（插件方式）：在 DSH 插件页的「机器人」添加机器人，选「飞书 / Lark」→ 选择「扫码创建（推荐）」，用手机飞书扫码；一次申请消息、事件、回调及所需权限。也可在插件页「飞书」一次登录飞书用户。完成后刷新本页。', 'im.user': '用户账号', 'im.authorized': '已授权用户', 'im.bot': '机器人', 'im.bridge': '实时桥', 'im.chat': '已允许的群', 'im.docs': '文档资源', 'im.ready': '就绪', 'im.not': '未就绪', 'im.prefix': '设置机器人插件：DSH「插件 → 机器人 → 添加机器人 → 飞书/Lark → 扫码创建」，一次申请权限。', 'import.ask': '为新公司起个名字（不能与已有公司重名）',
       'action.openPosition': '打开岗位会话',
       'action.spawnPosition': '新建岗位会话',
       'action.refresh': '刷新',
@@ -132,7 +132,7 @@ window.__ModuleLoader__.load({
       'action.openPartner': 'Open partner session',
       'action.create': 'Create AI company',
       'action.newCompany': 'New company',
-      'action.import': 'Import company', 'im.title': 'Feishu connection', 'im.intro': 'Connect Feishu so the bot can receive and answer instantly. Group and document resources live here.', 'im.refresh': 'Refresh status', 'im.loading': 'Checking Feishu connection…', 'im.guide': 'Set up a bot (plugin route): open Plugins → Bots → Add bot → Feishu / Lark → Scan to create (recommended). Scan with the Feishu mobile app to request message, event and callback permissions once. You can also sign in with your Feishu user once from Plugins → Feishu. Then refresh this tab.', 'im.user': 'User account', 'im.authorized': 'Authorized user', 'im.bot': 'Bot', 'im.bridge': 'Live bridge', 'im.chat': 'Allowed groups', 'im.docs': 'Document resources', 'im.ready': 'ready', 'im.not': 'not ready', 'im.prefix': 'Bot plugin setup: Plugins → Bots → Add bot → Feishu/Lark → Scan to create. Permissions are requested once.', 'import.ask': 'Name the new company (must not already exist)',
+      'action.import': 'Import company pack', 'im.title': 'Feishu connection', 'im.intro': 'Connect Feishu so the bot can receive and answer instantly. Group and document resources live here.', 'im.refresh': 'Refresh status', 'im.loading': 'Checking Feishu connection…', 'im.guide': 'Set up a bot (plugin route): open Plugins → Bots → Add bot → Feishu / Lark → Scan to create (recommended). Scan with the Feishu mobile app to request message, event and callback permissions once. You can also sign in with your Feishu user once from Plugins → Feishu. Then refresh this tab.', 'im.user': 'User account', 'im.authorized': 'Authorized user', 'im.bot': 'Bot', 'im.bridge': 'Live bridge', 'im.chat': 'Allowed groups', 'im.docs': 'Document resources', 'im.ready': 'ready', 'im.not': 'not ready', 'im.prefix': 'Bot plugin setup: Plugins → Bots → Add bot → Feishu/Lark → Scan to create. Permissions are requested once.', 'import.ask': 'Name the new company (must not already exist)',
       'action.openPosition': 'Open position session',
       'action.spawnPosition': 'New position session',
       'action.refresh': 'Refresh',
@@ -314,6 +314,7 @@ window.__ModuleLoader__.load({
 .ac-head { display: flex; gap: 24px; align-items: flex-start; justify-content: space-between; margin-bottom: 22px; }
 .ac-kicker { font-size: 11px; letter-spacing: 0.14em; font-weight: 600; color: var(--dsw-alias-label-secondary); margin-bottom: 8px; }
 .ac-title { margin: 0; font-size: 30px; line-height: 1.15; font-weight: 600; }
+.ac-titlebar { display:flex; align-items:center; flex-wrap:wrap; gap:8px 10px; }
 .ac-version { display:inline-block; border:1px solid var(--dsw-alias-border-l1); border-radius:7px; font-size:13px; line-height:1.5; vertical-align:middle; padding:1px 7px; margin-left:10px; font-variant-numeric:tabular-nums }
 .ac-lab { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:10px; margin:10px 0; overflow-wrap:anywhere }
 .ac-lab .ac-eff-factor b { font-size:23px }
@@ -325,8 +326,8 @@ window.__ModuleLoader__.load({
 .ac-lab-row small { display:block; margin-top:5px; white-space:pre-wrap }
 .ac-sub { margin: 10px 0 0; font-size: 14px; line-height: 1.55; color: var(--dsw-alias-label-secondary); max-width: 640px; }
 .ac-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-.ac-update { display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
-.ac-update-status { max-width:340px; font-size:12px; line-height:1.45; text-align:right; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere }
+.ac-update { display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px 8px; }
+.ac-update-status { max-width:340px; font-size:12px; line-height:1.45; text-align:left; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere }
 .ac-update-status.error { color:var(--dsw-alias-state-error-primary) }
 .ac-update-status.warn { color:var(--dsw-alias-state-warn-primary) }
 .ac-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
@@ -631,7 +632,7 @@ window.__ModuleLoader__.load({
         }))
     }
 
-    const clientVersion='1.5.3'
+    const clientVersion='1.5.4'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1532,7 +1533,7 @@ window.__ModuleLoader__.load({
       const header = h('div', { className: 'ac-head' },
         h('div', null,
           h('div', { className: 'ac-kicker' }, t('kicker')),
-          h('h1', { className: 'ac-title' }, t('title'),h('span',{className:'ac-version'},`v${clientVersion}`)),
+          h('div', { className: 'ac-titlebar' }, h('h1', { className: 'ac-title' }, t('title'), h('span',{className:'ac-version'},`v${clientVersion}`)), h(UpdateControl, { t })),
           data && data.pluginVersion!==clientVersion && h('small',{className:'ac-warn'},`Host ${data.pluginVersion||'—'} · `,t('section.efficiency')==='Efficiency Lab'?'Reload plugin':'前后端版本未对齐，请重载插件'),
           h('p', { className: 'ac-sub' }, t('subtitle')),
         ),
@@ -1546,14 +1547,12 @@ window.__ModuleLoader__.load({
             type: 'button', className: 'ac-btn',
             onClick: () => props.openSession(selected.company.partner.sessionId),
           }, t('action.openPartner')),
-          h('button', { type: 'button', className: 'ac-btn', onClick: () => document.getElementById('ac-import-file')?.click() }, t('action.import')),
-          h('input', { id: 'ac-import-file', type: 'file', accept: '.json,application/json', style: { display: 'none' }, onChange: importCompany }),
           h('button', {
             type: 'button', className: 'ac-btn' + (selected ? '' : ' primary'),
             onClick: () => { setCreating(true); setCreateError('') },
           }, selected ? t('action.newCompany') : t('action.create')),
-          h('button', { type: 'button', className: 'ac-btn', onClick: reload }, t('action.refresh')),
-          h(UpdateControl, { t }),
+          h('button', { type: 'button', className: 'ac-btn', onClick: () => document.getElementById('ac-import-file')?.click() }, t('action.import')),
+          h('input', { id: 'ac-import-file', type: 'file', accept: '.json,application/json', style: { display: 'none' }, onChange: importCompany }),
         ),
       )
 
