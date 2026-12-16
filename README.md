@@ -19,7 +19,7 @@
    ```
 
    DSH 会通过 Git 读取仓库根目录的 `index.json`。（备用直接 JSON 地址：`https://cdn.jsdelivr.net/gh/FoldingSpaceIntelligence/dsh-agent-company@main/index.json`；镜像有分支缓存，可能滞后；浏览器访问 raw.githubusercontent.com 在部分网络不可用。）
-3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.19.0`。
+3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.20.0`。
 4. **以后更新**：打开「智能公司」→ 点 **检查更新** → 看到 `发现新版本 vX.Y.Z` 后点 **更新到 vX.Y.Z**。DSH 插件管理器会从 GitHub 拉取固定提交并替换代码，随后 HMR 自动重载插件与面板（页面可能回到会话页，再点一次「智能公司」即可）。不需要下载或传任何压缩包，也不需要到社区目录找插件。
 5. 已是最新时显示 `已是最新 vX.Y.Z`。
 
@@ -32,7 +32,7 @@
 这通常是**旧版和新版同时启用**，不是新版没装上。旧版（v1.4.x）的描述是“让合伙人会话持续运行…”、没有「检查更新」按钮；新版描述含“手动检查版本与一键更新”，作者是 FoldingSpace Intelligence。旧版会继续占用同一套「智能公司」面板和工具，所以界面可能停在 `v1.4.1`。
 
 - 在 **插件 → 已安装** 里关闭或移除旧的那一项（旧包名可能是 `@local/dsh-agent-company` 或 `@mootingmozart/dsh-agent-company`），只保留 `@foldingspaceintelligence/dsh-agent-company`；
-- 刷新或重新打开 DSH，再打开「智能公司」，应看到新版版本号和标题旁的「检查更新」。
+- 关闭或卸载旧插件后，**完全退出并重新打开 DSH**（不是只关窗口或只刷新页面）；旧的 `@local` 宿主进程可能仍在内存中，导致标题下显示 `Host 1.4.1` 且新版客户端报 `agent-company` locale 重复注册。重新打开「智能公司」，应看到新版版本号、没有 Host 旧版本提示，再重试导入。
 
 关闭或卸载旧插件只移除插件包，**不会**删除 `~/Documents/AgentCompanies/` 里的公司目录和台账。
 

@@ -41,7 +41,7 @@ window.__ModuleLoader__.load({
       'update.updatingHint': '正在从 GitHub 安装新版，插件会短暂重载，请稍候。',
       'update.installed': 'v{version} 已安装，正在刷新…', 'update.restartRequired': 'v{version} 已安装，重启 DSH 后生效。',
       'update.failed': '检查更新失败', 'update.failedShort': '操作失败：{message}',
-      'update.networkRetry': '连接中断，正在核对新版是否已安装…', 'update.verifyFailed': '未能确认新版已生效，请刷新页面或到「插件」页查看。', 'update.timeout': '等待新版生效超时，请刷新页面或到「插件」页查看。',
+      'update.networkRetry': '连接中断，正在核对新版是否已安装…', 'update.verifyFailed': '未能确认新版已生效。请完全退出并重新打开 DSH；若仍显示 Host 旧版本，到「插件」页只保留新版 @foldingspaceintelligence/dsh-agent-company，禁用或移除旧的 @local/dsh-agent-company。', 'update.timeout': '等待新版生效超时。请完全退出并重新打开 DSH，并在「插件」页确认只剩新版智能公司插件。', 'version.mismatch': '前后端版本未对齐：页面 v{client}，宿主 v{host}。请完全退出并重新打开 DSH；若仍不一致，到「插件」页只保留新版 @foldingspaceintelligence/dsh-agent-company，禁用或移除旧的 @local/dsh-agent-company。',
       'update.reason.registry': '当前为 npm 安装，请到 DSH 的插件页检查版本并更新。',
       'update.reason.not-git': '当前不是固定提交的 Git 安装，无法使用站内一键更新；请按文档从插件索引重新安装。',
       'update.reason.not-installed': 'DSH 没有把本插件列为当前 profile 的安装，无法自动更新。',
@@ -155,7 +155,7 @@ window.__ModuleLoader__.load({
       'update.updatingHint': 'Installing the new release from GitHub. The plugin reloads briefly.',
       'update.installed': 'v{version} installed. Refreshing…', 'update.restartRequired': 'v{version} installed. Restart DSH to apply it.',
       'update.failed': 'Update check failed', 'update.failedShort': 'Action failed: {message}',
-      'update.networkRetry': 'The connection dropped. Checking whether the new version is installed…', 'update.verifyFailed': 'Could not confirm the new version. Refresh this page or check Plugins.', 'update.timeout': 'Timed out waiting for the new version. Refresh this page or check Plugins.',
+      'update.networkRetry': 'The connection dropped. Checking whether the new version is installed…', 'update.verifyFailed': 'Could not confirm the new version. Quit and reopen DSH completely. If the old Host still appears, keep only @foldingspaceintelligence/dsh-agent-company in Plugins and disable or remove the old @local/dsh-agent-company.', 'update.timeout': 'Timed out waiting for the new version. Quit and reopen DSH completely, then confirm in Plugins that only the new Agent Company plugin remains.', 'version.mismatch': 'Frontend and Host versions differ: page v{client}, Host v{host}. Quit and reopen DSH completely. If it still differs, keep only @foldingspaceintelligence/dsh-agent-company in Plugins and disable or remove the old @local/dsh-agent-company.',
       'update.reason.registry': 'This is an npm installation. Check and update it from the DSH Plugins page.',
       'update.reason.not-git': 'This is not a commit-pinned Git install, so the in-plugin updater cannot replace it. Reinstall from the plugin index as documented.',
       'update.reason.not-installed': 'DSH does not list this plugin as installed in the current profile.',
@@ -792,7 +792,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.19.0'
+    const clientVersion='1.20.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -2054,7 +2054,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         h('div', null,
           h('div', { className: 'ac-kicker' }, t('kicker')),
           h('div', { className: 'ac-titlebar' }, h('h1', { className: 'ac-title' }, t('title')), h(UpdateControl, { t })),
-          data && data.pluginVersion!==clientVersion && h('small',{className:'ac-warn'},`Host ${data.pluginVersion||'—'} · `,t('section.efficiency')==='Efficiency Lab'?'Reload plugin':'前后端版本未对齐，请重载插件'),
+          data && data.pluginVersion!==clientVersion && h('small',{className:'ac-warn'}, t('version.mismatch').replace('{client}',clientVersion).replace('{host}',data.pluginVersion||'—')),
           h('p', { className: 'ac-sub' }, t('subtitle')),
         ),
         h('div', { className: 'ac-actions' },
