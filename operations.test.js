@@ -573,3 +573,27 @@ test('a delivery failure never undoes a saved answer or risks duplicate submissi
   assert.equal((await f.state()).asks[0].answer, body.answer)
   assert.deepEqual(f.events, ['answered'])
 })
+
+test('partner reviews acknowledge only the current feedback, never grant approval',async t=>{
+  const f=fixture(t,{paused:true}), body={action:'partner_feedback',revision:0,message:'优先验收'}
+  assert.equal((await f.api(body,'guest')).status,403)
+  assert.equal((await f.api(body)).status,200)
+  assert.equal((await f.api(body)).status,409)
+  assert.equal(f.wakes.length,0)
+  assert.match(await f.call('status',{},'boss'),/优先验收/)
+  const review={revision:1,result:'已核验',gap:'缺材料',next:'补齐'}
+  await assert.rejects(f.call('plan_update',{review}),/合伙人/)
+  await assert.rejects(f.call('plan_update',{review:{...review,revision:0}},'boss'),/反馈/)
+  await f.call('plan_update',{review},'boss')
+  const c=await f.state();assert.equal(c.partnerReview.revision,1);assert.equal(c.reviewLog.length,1);assert.equal(c.asks.length,0)
+})
+test('assignment and completion wake the respective owner once; reject reversed schedule',async t=>{
+  const f=fixture(t,{paused:false,autoContinue:true})
+  await f.call('add_commission',{title:'验收',owner:'pos-a',startAt:'2030-01-01',dueAt:'2030-01-02'},'boss')
+  const [j]=(await f.state()).commissions
+  assert.match(j.dueAt,/2030-01-02/)
+  await assert.rejects(f.call('update_commission',{id:j.id,dueAt:'2029-12-31'}),/截止/)
+  await f.call('update_commission',{id:j.id,status:'done',evidence:'sample'})
+  await f.api({action:'partner_feedback',revision:0,message:'复核'})
+  assert.deepEqual(f.wakes.map(w=>w.target.sessionId),['role','boss'])
+})

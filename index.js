@@ -141,6 +141,17 @@ function newCompany(companyName, wakeSeconds, dir) {
   }
 }
 
+function setSchedule(job,args) {
+  if (args.startAt === undefined && args.dueAt === undefined) return
+  for (const key of ['startAt','dueAt']) {
+    if (args[key] === undefined) continue
+    if (args[key] === '') { delete job[key]; continue }
+    if (!Number.isFinite(Date.parse(args[key]))) throw new Error('排期须使用 ISO 日期时间')
+    job[key]=new Date(args[key]).toISOString()
+  }
+  if (Date.parse(job.dueAt)<Date.parse(job.startAt||job.createdAt)) throw new Error('截止不能早于任务开始')
+}
+
 function normalizePlan(raw) {
   const now = nowIso()
   const date = value => { const t = Date.parse(String(value || '')); return Number.isFinite(t) ? new Date(t).toISOString() : null }
@@ -344,6 +355,8 @@ export function apply(ctx, config) {
       `并行成员会话 ${memberSessionIds(company).length} 个（合伙人 + ${company.positions.filter(position => position.sessionId).length}/${company.positions.length} 个岗位）`,
       `待你拍板 ${openAsks.length} 条`,
       ...operatingBrief(company),
+      `老板反馈版本 ${company.ownerFeedback?.revision||0}（不是审批或授权）：${company.ownerFeedback?.message||'暂无'}；最近回应版本 ${company.partnerReview?.revision||0}`,
+      ...company.commissions.filter(j=>j.status==='active').map(j=>`排期 ${j.id}：${j.startAt||j.createdAt} → ${j.dueAt||'未排期'}`),
     ]
     for (const position of company.positions) {
       lines.push(`- 岗位 ${position.id} ${position.name}${position.sessionId ? `（会话 ${position.sessionId}）` : '（未绑定会话）'}：${position.responsibility || '（无描述）'}`)
@@ -473,7 +486,7 @@ export function apply(ctx, config) {
     const requestedSeconds = Number(options.seconds)
     const waiting = !company.commissions.some(c => c.status === 'active') && (company.commissions.some(c => c.status === 'blocked') || company.asks.some(a => a.status === 'open'))
     const fallback = company.partner.sessionId === sessionId && !options.seconds ? (Number(company.plan?.reviewEverySeconds) || 600) : (Number(company.wakeAfterSeconds) || defaultWakeSeconds)
-    const seconds = Math.max(waiting && !options.seconds ? 3600 : 60, Math.round(Number.isFinite(requestedSeconds) ? requestedSeconds : fallback))
+    const seconds = Math.max(waiting && sessionId!==company.partner.sessionId && !options.seconds ? 3600 : 60, Math.round(Number.isFinite(requestedSeconds) ? requestedSeconds : fallback))
     try {
       const scheduled = await schedule.create({
         title: text(options.title) || `${AUTO_TITLE_PREFIX} ${company.name}`,
@@ -960,6 +973,8 @@ export function apply(ctx, config) {
         detail: { type: 'string', description: '验收标准、背景或限制。' },
         owner: { type: 'string', description: '负责方：岗位 id，或 partner，默认当前成员。' },
         ...flowFields,
+        startAt:{type:'string',description:'计划开始 ISO 日期时间，空串清除'},
+        dueAt:{type:'string',description:'计划截止 ISO 日期时间，空串清除'},
       },
       required: ['title'],
     },
@@ -980,9 +995,12 @@ export function apply(ctx, config) {
         throw new Error(`找不到岗位 ${owner}：owner 必须是 partner 或已有岗位 id`)
       }
       const commission = addCommission(company, title, owner, args?.detail)
+      setSchedule(commission,args)
       linkFlow(company, commission, args)
       pushHistory(company, 'task', `新增委托 ${commission.id}「${commission.title}」（负责：${owner}）`)
       writeCompanyAt(entry.dir, company)
+      const target=owner==='partner'?company.partner.sessionId:company.positions.find(p=>p.id===owner)?.sessionId
+      if(target && target!==exec.agent.id && !company.needsHandoff) await armAutoWake(target,{seconds:60})
       return { summary: `已新增委托 ${commission.id}「${commission.title}」。\n${companyBrief(company)}` }
     },
   })
@@ -1000,6 +1018,8 @@ export function apply(ctx, config) {
         detail: { type: 'string', description: '新的细节/验收标准（可选）。' },
         next: { type: 'string', description: '独立下一步；如遇阻写明依赖和替代路径。' },
         ...flowFields,
+        startAt:{type:'string',description:'计划开始 ISO 日期时间，空串清除'},
+        dueAt:{type:'string',description:'计划截止 ISO 日期时间，空串清除'},
         evidence: { type: 'string', description: '交付验收依据，完成时必填：产物路径、实测结果等。' },
       },
       required: ['id'],
@@ -1014,6 +1034,7 @@ export function apply(ctx, config) {
       const role = company.positions.find(p => p.sessionId === exec.agent.id)
       if (!role && company.partner.sessionId !== exec.agent.id) throw new Error('仅公司成员可以更新委托')
       if (role && commission.owner !== role.id) throw new Error('只能更新本岗位负责的委托')
+      setSchedule(commission,args)
       linkFlow(company, commission, args)
       if (args.status === 'done' && !text(args.evidence)) throw new Error('完成委托需提供本次可复核的 evidence')
       if (typeof args.next === 'string') commission.next = text(args.next).slice(0, 500)
@@ -1033,6 +1054,7 @@ export function apply(ctx, config) {
       }
       pushHistory(company, 'task', `委托 ${commission.id} 状态更新为 ${commission.status}`)
       writeCompanyAt(entry.dir, company)
+      if(role && ['done','blocked'].includes(args.status) && company.partner.sessionId && !company.needsHandoff) await armAutoWake(company.partner.sessionId,{seconds:60})
       return { summary: `已更新委托 ${commission.id}（${commission.status}）。\n${companyBrief(company)}` }
     },
   })
@@ -1044,6 +1066,7 @@ export function apply(ctx, config) {
       summary: { type: 'string', description: '总目标路线、阶段策略与当前判断' },
       startAt: { type: 'string', description: '计划开始 ISO 日期' }, endAt: { type: 'string', description: '计划目标完成 ISO 日期' },
       reviewEverySeconds: { type: 'number', description: '合伙人复盘周期秒数，120–86400，默认600' },
+      review:{type:'object',description:'每轮值班提交结果、差距、下一步；revision 填 company_status 反馈版本，无反馈填0',additionalProperties:false,required:['revision','result','gap','next'],properties:{revision:{type:'integer'},result:{type:'string'},gap:{type:'string'},next:{type:'string'}}},
       milestones: { type: 'array', items: { type: 'object', additionalProperties: false, properties: {
         id: { type: 'string' }, title: { type: 'string' }, owner: { type: 'string', description: 'partner 或岗位 id' }, dueAt: { type: 'string', description: '里程碑目标日期 ISO' }, status: { type: 'string', enum: ['planned','active','done','blocked'] }, note: { type: 'string' },
       }, required: ['title'] }, description: '时间线里程碑全量替换；不传则保留原里程碑' },
@@ -1061,6 +1084,15 @@ export function apply(ctx, config) {
       if (typeof args.endAt === 'string') next.endAt = args.endAt
       if (typeof args.reviewEverySeconds === 'number') next.reviewEverySeconds = args.reviewEverySeconds
       if (Array.isArray(args.milestones)) next.milestones = args.milestones
+      next.updatedAt=nowIso()
+      if(args.review){
+        const {revision,result,gap,next:action}=args.review
+        if(revision!==(company.ownerFeedback?.revision||0)) throw new Error('反馈已更新，先读 company_status 再回应')
+        if(![result,gap,action].every(x=>text(x))) throw new Error('复盘须填写结果、差距与下一步')
+        const review={revision,at:next.updatedAt,result:text(result).slice(0,800),gap:text(gap).slice(0,500),next:text(action).slice(0,500)}
+        company.partnerReview=review
+        company.reviewLog=[...(company.reviewLog||[]),review].slice(-60)
+      }
       company.plan = normalizePlan(next)
       pushHistory(company, 'note', `合伙人更新总计划：${company.plan.milestones.length} 个里程碑，复盘每 ${Math.round(company.plan.reviewEverySeconds / 60)} 分钟`)
       writeCompanyAt(entry.dir, company)
@@ -1453,7 +1485,9 @@ export function apply(ctx, config) {
           planBrief(company),
           brainBrief(brainOf(entry), position?.id, true),
           ...operatingBrief(company),
-          ...(position ? [`岗位边界：${position.responsibility}。负责的委托（owner=${position.id}）：${ownList}`] : ['合伙人是总负责人和项目管理者：必须用 company_plan_update 制定并持续更新全盘计划、里程碑、时间线、负责人和验收；按复盘节奏检查目标差距，验收岗位回传并立即分派下一步/下一阶段，缺资源或需决定用 company_ask 申请。即使所有当前委托完成，也必须推动下一个里程碑，不能停下等待。']),
+      `老板反馈版本 ${company.ownerFeedback?.revision||0}（不是审批或授权）：${company.ownerFeedback?.message||'暂无'}；最近回应版本 ${company.partnerReview?.revision||0}`,
+      ...company.commissions.filter(j=>j.status==='active').map(j=>`排期 ${j.id}：${j.startAt||j.createdAt} → ${j.dueAt||'未排期'}`),
+          ...(position ? [`岗位边界：${position.responsibility}。负责的委托（owner=${position.id}）：${ownList}`] : ['合伙人是总负责人和项目管理者：每轮值班结束调用 company_plan_update 的 review 字段回应最新老板反馈，写出可核实结果、目标差距、下一步；对未排期委托核实后用 company_update_commission 写 startAt、dueAt，不能编造期限。必须用 company_plan_update 制定并持续更新全盘计划、里程碑、时间线、负责人和验收；按复盘节奏检查目标差距，验收岗位回传并立即分派下一步/下一阶段，缺资源或需决定用 company_ask 申请。即使所有当前委托完成，也必须推动下一个里程碑，不能停下等待。']),
           `并行成员：已绑定 ${parallelCount} 个常驻会话（合伙人 + ${boundPositions.length}/${company.positions.length} 个岗位）。`,
           parallel(company,session.id),
           ...(inputs.length ? ['你的前置输入（核对变化后再解除相关阻塞，不自动验收）：', ...inputs.slice(0,12)] : []),
@@ -1761,6 +1795,13 @@ export function apply(ctx, config) {
           const section = doc.rows.find(row => row.line === body.line)
           if (!section) throw new Error('未找到章节')
           return sendJson(response, 200, { ok: true, section })
+        } else if (action === 'partner_feedback') {
+          const message=text(body.message)
+          if(!message || message.length>800) throw new Error('反馈限 1–800 字')
+          if(body.revision!==(company.ownerFeedback?.revision||0)) return sendJson(response,409,{ok:false,error:'反馈已更新，请核对后重试'})
+          if(company.ownerFeedback && company.partnerReview?.revision!==body.revision) throw new Error('上一条反馈待回应，请在合伙人会话补充')
+          company.ownerFeedback={revision:body.revision+1,at:nowIso(),message}
+          pushHistory(company,'note',`老板提交第 ${body.revision+1} 条反馈，待合伙人复盘`)
         } else if (action === 'set_policy') {
           if (!listCompanies().some(entry => entry.dir === dir)) throw new Error('公司目录无效')
           if (body.policy?.revision !== company.policy.revision) return sendJson(response, 409, { ok: false, error: '规则已有新版本，请取消编辑并重新打开。' })
@@ -1820,6 +1861,7 @@ export function apply(ctx, config) {
           return sendJson(response, 400, { ok: false, error: 'unknown action' })
         }
         writeCompanyAt(dir, company)
+        if(action==='partner_feedback' && company.partner.sessionId && !company.needsHandoff) await armAutoWake(company.partner.sessionId,{seconds:60})
         if (action === 'resume') {
           for (const sessionId of memberSessionIds(company)) void armAutoWake(sessionId)
         }

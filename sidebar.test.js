@@ -16,7 +16,12 @@ test('sidebar and company page: 24h approvals, paused teams, answers, withdrawal
   state={data:{reviewTime:false,companies:[team('A','answered'),team('B','open','withdrawn'),team('C','open','open')]}}
   assert.equal(pulse(true).children[0],'待审批 3');assert.equal(pulse(false).props['aria-label'],'待审批 3')
   const page=slots.main({t}), inner=page.children[1]
-  assert.match(JSON.stringify(inner.children[0]),new RegExp(`v${version.replaceAll('.', '\\.')}`))
+  const titlebar=inner.children[0].children[0].children[1]
+  assert.deepEqual(titlebar.children[0].children,['公司运行'])
+  const control=titlebar.children[1]
+  assert.equal(control.tag.name,'UpdateControl')
+  assert.equal(control.tag(control.props).children[0].children[0].children[0],`v${version}`)
+  assert.equal(titlebar.children.length,2)
   const card=inner.children.flat(3).find(node=>node?.tag?.name==='EfficiencyCard')
   const company=card.props.company
   const lab=diagnostic(company)
@@ -31,5 +36,7 @@ test('sidebar and company page: 24h approvals, paused teams, answers, withdrawal
   state.error=null;state.data.reviewTime=true;state.data.companies[2]=team('C','withdrawn','answered')
   assert.equal(pulse(true),null);assert.equal(pulse(false),null)
   state.data.companies.push(team('new','open'));assert.equal(pulse(true).children[0],'待审批 1')
-  state.data.companies=[];assert.match(JSON.stringify(slots.main({t})),new RegExp(`v${version.replaceAll('.', '\\.')}`))
+  state.data.companies=[]
+  const badge=slots.main({t}).children[1].children[0].children[0].children[1].children[1]
+  assert.equal(badge.tag(badge.props).children[0].children[0].children[0],`v${version}`)
 })
