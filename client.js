@@ -9,7 +9,7 @@ window.__ModuleLoader__.load({
       panel: '公司运行',
       'panel.pending': '待审批',
       title: '公司运行',
-      kicker: 'AUTOMATED COMPANY',
+      kicker: 'AGNET COMPANY',
       subtitle: '合伙人持续值班：任务结束或遇阻时，自动安排下一次唤醒继续推进。',
       'status.running': '运行中',
       'status.paused': '已暂停',
@@ -122,7 +122,7 @@ window.__ModuleLoader__.load({
       panel: 'Company',
       'panel.pending': 'Review',
       title: 'Company operations',
-      kicker: 'AUTOMATED COMPANY',
+      kicker: 'AGNET COMPANY',
       subtitle: 'Your partner keeps watch: when a turn ends or work stalls, it schedules its own next wake.',
       'status.running': 'Running',
       'status.paused': 'Paused',
@@ -437,11 +437,67 @@ window.__ModuleLoader__.load({
 .ac-method > summary { color: var(--dsw-alias-label-secondary); font-size: 12px; }
 @container (max-width: 660px) { .ac-eff-factors { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 290px) { .ac-eff-factors { grid-template-columns: minmax(0, 1fr); } }
-.ac-duty { border-top:1px solid var(--dsw-alias-border-l1); margin-top:12px; padding-top:10px; font-size:13px; line-height:1.7; overflow-wrap:anywhere }
+.ac-duty { border-top:1px solid var(--dsw-alias-border-l1); margin-top:12px; padding-top:12px; font-size:13px; line-height:1.6; overflow-wrap:anywhere }
+.ac-duty-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 12px; margin-bottom:10px }
+.ac-duty-title { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+.ac-duty-live { display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:600; color:var(--dsw-alias-state-success-primary); background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 10%,var(--dsw-alias-bg-layer-2)) }
+.ac-duty-live i { width:6px; height:6px; border-radius:50%; background:currentColor }
+.ac-duty-live.paused { color:var(--dsw-alias-label-secondary) }
+.ac-duty-blocked { font-size:10.5px; color:var(--dsw-alias-state-error-primary); font-weight:600 }
+.ac-duty-meta { font-size:11px; color:var(--dsw-alias-label-secondary) }
+.ac-duty-metrics { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin:10px 0 14px }
+.ac-duty-metric { display:flex; flex-direction:column; gap:2px; min-width:0; padding:10px 12px; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background:var(--dsw-alias-bg-layer-2) }
+.ac-duty-metric strong { font-size:20px; line-height:1.2; font-weight:650; font-variant-numeric:tabular-nums }
+.ac-duty-metric span { font-size:11px; line-height:1.4; color:var(--dsw-alias-label-secondary) }
+.ac-duty-metric.warn strong { color:var(--dsw-alias-state-error-primary) }
+.ac-duty-metric .ac-duty-bar { display:block; height:4px; margin-top:4px; overflow:hidden; border-radius:2px; background:var(--dsw-alias-border-l1) }
+.ac-duty-metric .ac-duty-bar i { display:block; height:100%; border-radius:2px; background:var(--dsw-alias-state-success-primary) }
+.ac-review { padding-top:12px; border-top:1px solid var(--dsw-alias-border-l1) }
+.ac-review-head { display:flex; align-items:center; flex-wrap:wrap; gap:6px 9px; margin-bottom:10px }
+.ac-review-head > b { font-size:12.5px; font-weight:650 }
+.ac-review-head time { font-size:11px; color:var(--dsw-alias-label-secondary) }
+.ac-review-head .ac-duty-meta { margin-left:auto }
+.ac-review-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; align-items:start }
+.ac-review-col { min-width:0; padding:10px; border:1px solid var(--dsw-alias-border-l1); border-top-width:3px; border-radius:12px; background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 70%,var(--dsw-alias-bg-layer-1)) }
+.ac-review-col.result { border-top-color:var(--dsw-alias-state-success-primary) }
+.ac-review-col.gap { border-top-color:var(--dsw-alias-state-warn-primary) }
+.ac-review-col.next { border-top-color:var(--dsw-alias-brand-primary) }
+.ac-review-col-head { display:flex; align-items:center; gap:6px; margin-bottom:8px }
+.ac-review-col-head > b { font-size:12px; font-weight:650 }
+.ac-review-col-head .ac-count { margin-left:auto }
+.ac-review-symbol { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; background:var(--dsw-alias-bg-layer-1); font-size:11px; font-weight:700; color:var(--dsw-alias-brand-primary); flex:none }
+.ac-review-col.result .ac-review-symbol { color:var(--dsw-alias-state-success-primary) }
+.ac-review-col.gap .ac-review-symbol { color:var(--dsw-alias-state-warn-primary) }
+.ac-points { display:flex; flex-direction:column; gap:6px }
+.ac-point { overflow:hidden; border:1px solid var(--dsw-alias-border-l1); border-radius:8px; background:var(--dsw-alias-bg-layer-1) }
+.ac-point[open] { border-color:var(--dsw-alias-brand-primary) }
+.ac-point > summary { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:7px; align-items:start; padding:8px 9px; list-style:none; cursor:pointer; font-size:12px; line-height:1.5 }
+.ac-point > summary::-webkit-details-marker { display:none }
+.ac-point-index { display:inline-flex; align-items:center; justify-content:center; min-width:19px; height:19px; padding:0 4px; border-radius:6px; background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-secondary); font-size:10px; font-weight:650; white-space:nowrap }
+.ac-point-title { overflow-wrap:anywhere }
+.ac-point-toggle { color:var(--dsw-alias-label-secondary); font-size:10px; transition:transform .15s }
+.ac-point[open] .ac-point-toggle { transform:rotate(180deg) }
+.ac-point-detail { padding:8px 10px; border-top:1px solid var(--dsw-alias-border-l1); color:var(--dsw-alias-label-secondary); font-size:11.5px; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere }
+.ac-point-empty { padding:10px; border:1px dashed var(--dsw-alias-border-l1); border-radius:8px; color:var(--dsw-alias-label-secondary); font-size:12px }
+.ac-feedback-state { display:flex; flex-wrap:wrap; gap:5px; margin-top:10px; padding:8px 10px; border-left:3px solid var(--dsw-alias-state-warn-primary); border-radius:8px; background:var(--dsw-alias-bg-layer-2); font-size:12px }
+.ac-feedback-state.ok { border-left-color:var(--dsw-alias-state-success-primary) }
+.ac-duty-feedback { margin-top:12px; padding-top:10px; border-top:1px solid var(--dsw-alias-border-l1) }
+.ac-duty-feedback > summary { cursor:pointer; font-size:12.5px; font-weight:600 }
+.ac-feedback-form { display:flex; flex-wrap:wrap; gap:8px }
+.ac-feedback-form input { flex:1 1 240px; min-width:0; padding:7px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background:var(--dsw-alias-bg-layer-1); color:inherit; font:inherit }
+@container (max-width:760px) { .ac-review-grid { grid-template-columns:minmax(0,1fr); } .ac-review-head .ac-duty-meta { margin-left:0; flex-basis:100%; } }
+@container (max-width:560px) { .ac-duty-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .ac-board-scroll { position:relative; max-height:480px; overflow:auto }
 .ac-board-head { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px }
-.ac-board-head .ac-doclink { margin-left:auto; height:28px; padding:0 9px; white-space:nowrap }
+.ac-board-actions { display:flex; align-items:center; gap:8px; margin-left:auto }
+.ac-board-actions .ac-doclink { margin-left:0; height:28px; padding:0 9px; white-space:nowrap }
 .ac-board-head .ac-row-sub { margin:0 }
+.ac-timeline-scroll { overflow-y:hidden; padding-bottom:4px }
+.ac-chart.ac-timeline { min-width:100%; overflow:visible }
+.ac-chart-kind { fill:var(--dsw-alias-label-secondary); font-size:9.5px; letter-spacing:.03em }
+.ac-chart-card-title { fill:var(--dsw-alias-label-primary); font-size:11.5px; font-weight:550 }
+.ac-kind-now .ac-tl-card { stroke:var(--dsw-alias-state-warn-primary); stroke-width:1.5 }
+.ac-today-btn { color:var(--dsw-alias-state-warn-primary) }
 .ac-chart { display:block; width:100%; height:auto; min-width:760px; font-family:inherit }
 .ac-chart-title { fill:var(--dsw-alias-label-primary); font-size:12px; font-weight:600 }
 .ac-chart-meta { fill:var(--dsw-alias-label-secondary); font-size:10.5px }
@@ -478,17 +534,21 @@ window.__ModuleLoader__.load({
 .ac-tl-event[role=button]:hover .ac-tl-card,.ac-tl-event[role=button]:focus .ac-tl-card { stroke:var(--dsw-alias-brand-primary); stroke-width:1.5 }
 .ac-tl-event:focus { outline:none }
 .ac-chart-legend { margin:8px 0; font-size:11px; color:var(--dsw-alias-label-secondary) }
+.ac-plan-details { margin-top:10px; padding-top:8px; border-top:1px solid var(--dsw-alias-border-l1); color:var(--dsw-alias-label-secondary); font-size:12px }
+.ac-plan-details > summary { font-weight:600; cursor:pointer }
+.ac-plan-detail-body time { display:block; margin-top:8px; font-size:11px; font-variant-numeric:tabular-nums }
+.ac-plan-detail-body p { margin:6px 0 0; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere }
 .ac-legend-item { display:inline-flex; align-items:center; gap:5px }
-.ac-swatch { display:inline-block; width:16px; height:8px; border-radius:3px; background:var(--dsw-alias-brand-primary); flex:none }
-.ac-swatch.dashed { height:0; border-radius:0; border-top:3px dashed var(--dsw-alias-brand-primary); background:none }
-.ac-swatch.milestone { width:8px; height:8px; margin:0 4px; border-radius:1px; transform:rotate(45deg) }
-.ac-swatch.error { background:var(--dsw-alias-state-error-primary) }
-.ac-swatch.today { width:2px; height:14px; border-radius:0; background:var(--dsw-alias-state-warn-primary) }
-.ac-swatch.created { background:var(--dsw-alias-label-secondary) }
-.ac-swatch.completed { background:var(--dsw-alias-state-success-primary) }
-.ac-swatch.due { background:var(--dsw-alias-state-warn-primary) }
-.ac-swatch.review { background:var(--dsw-alias-brand-primary) }
-.ac-swatch.now { background:var(--dsw-alias-state-warn-primary) }
+.ac-legend .ac-swatch { display:inline-block; width:16px; height:8px; margin-right:0; border-top:0; border-radius:3px; background:var(--dsw-alias-brand-primary); flex:none }
+.ac-legend .ac-swatch.dashed { height:0; border-radius:0; border-top:3px dashed var(--dsw-alias-brand-primary); background:none }
+.ac-legend .ac-swatch.milestone { width:8px; height:8px; margin:0 4px; border-radius:1px; transform:rotate(45deg) }
+.ac-legend .ac-swatch.error { background:var(--dsw-alias-state-error-primary) }
+.ac-legend .ac-swatch.today { width:2px; height:14px; border-radius:0; background:var(--dsw-alias-state-warn-primary) }
+.ac-legend .ac-swatch.created { background:var(--dsw-alias-label-secondary) }
+.ac-legend .ac-swatch.completed { background:var(--dsw-alias-state-success-primary) }
+.ac-legend .ac-swatch.due { background:var(--dsw-alias-state-warn-primary) }
+.ac-legend .ac-swatch.review { background:var(--dsw-alias-brand-primary) }
+.ac-legend .ac-swatch.now { background:var(--dsw-alias-state-warn-primary) }
 .ac-map { --wire:color-mix(in srgb,var(--dsw-alias-brand-primary) 48%,var(--dsw-alias-border-l2)); font-size:13px; line-height:1.55; margin-bottom:16px }
 .ac-map .ac-row-sub { margin:0 }
 .ac-node,.ac-doclink { color:inherit; font:inherit; cursor:pointer; text-align:left; border:1px solid var(--dsw-alias-border-l2); background:var(--dsw-alias-bg-layer-1); padding:8px 10px; border-radius:10px; min-width:0; overflow-wrap:anywhere }
@@ -691,7 +751,7 @@ window.__ModuleLoader__.load({
         }))
     }
 
-    const clientVersion='1.8.0'
+    const clientVersion='1.9.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1468,13 +1528,66 @@ window.__ModuleLoader__.load({
           edit(''); reload()
         } catch(e){fail(e.message)} finally {save(false)}
       }
+      const jobs=c.commissions||[], now=Date.now()
+      const active=jobs.filter(j=>j.status==='active').length
+      const done=jobs.filter(j=>j.status==='done').length
+      const blocked=jobs.filter(j=>j.status==='blocked').length
+      const late=jobs.filter(j=>j.dueAt&&Date.parse(j.dueAt)<now&&!['done','paused'].includes(j.status)).length
+      const asks=pendingAsks(c).length
+      const percent=jobs.length?Math.round(done/jobs.length*100):0
+      const metric=(value,label,tone,extra)=>h('div',{className:'ac-duty-metric'+(tone?' '+tone:'')},
+        h('strong',null,String(value)),h('span',null,label),extra)
+      const points=(value,kind)=>{
+        let source=String(value||'').replace(/\r/g,'').trim()
+        if(!source) return []
+        if(kind==='result') source=source.replace(/^\s*\d{1,2}:\d{2}\s*复盘\s*[：:]?\s*/,'')
+        let parts=source.split(/\s*(?=\d+[.)、](?!\d)\s*)/).map(part=>part.trim()).filter(Boolean)
+        if(kind==='gap'&&parts.length<2) parts=source.replace(/([。；;!?！？])\s*(?=G\d+\b)/g,'$1\n').split(/\n+/).map(part=>part.trim()).filter(Boolean)
+        if(!parts.length) parts=[source]
+        return parts.map((part,i)=>{
+          let label=String(i+1), body=part
+          let match=body.match(/^\d+[.)、]\s*(.*)$/s)
+          if(match) body=match[1].trim()
+          if(kind==='gap'){
+            match=body.match(/^(G\d+)\s*[：:·-]?\s*(.*)$/s)
+            if(match){label=match[1]; body=match[2].trim()}
+          }
+          const first=(body.split(/[。！？!?；;]/)[0]||body).trim()||body
+          return {label,headline:first.length>46?first.slice(0,45)+'…':first,body}
+        })
+      }
+      const column=(kind,title,value,symbol,tone)=>{
+        const list=points(value,kind)
+        return h('section',{className:'ac-review-col '+tone},
+          h('header',{className:'ac-review-col-head'},h('span',{className:'ac-review-symbol','aria-hidden':'true'},symbol),h('b',null,title),h('span',{className:'ac-count'},String(list.length))),
+          list.length?h('div',{className:'ac-points'},list.map((point,i)=>h('details',{key:i,className:'ac-point'},
+            h('summary',null,h('span',{className:'ac-point-index'},point.label),h('span',{className:'ac-point-title'},point.headline),h('span',{className:'ac-point-toggle','aria-hidden':'true'},'▾')),
+            h('div',{className:'ac-point-detail'},point.body)))):h('div',{className:'ac-point-empty'},l('本轮未填写','Not provided')))
+      }
       return h('div',{className:'ac-duty'},
-        h('div',{className:'ac-refs'},h('b',null,t('board.duty')),h('span',{className:'ac-row-sub'},l('复盘间隔 ','Interval '),Math.round((c.plan?.reviewEverySeconds||600)/60),' min · ',r?formatDateTime(r.at):l('暂无复盘回报','No review yet'))),
-        r && h('div',null,r.result,' · ',l('差距：','Gap: '),r.gap,' · ',l('下一步：','Next: '),r.next),
-        f && h('div',{role:'status'},r?.revision===f.revision?l('已回应：','Addressed: '):l('待合伙人回应：','Awaiting partner: '),f.message),
-        (!f||r?.revision===f.revision) && h('details',null,h('summary',{style:{cursor:'pointer'}},l('给合伙人反馈','Send direction')),
+        h('div',{className:'ac-duty-head'},
+          h('div',{className:'ac-duty-title'},h('b',null,t('board.duty')),
+            h('span',{className:'ac-duty-live'+(c.paused?' paused':'')},h('i',{'aria-hidden':'true'}),c.paused?l('已暂停','Paused'):l('持续值班','On duty')),
+            blocked>0&&h('span',{className:'ac-duty-blocked'},l('阻塞 ','Blocked '),blocked)),
+          h('span',{className:'ac-duty-meta'},l('复盘间隔 ','Review every '),Math.round((c.plan?.reviewEverySeconds||600)/60),' min')),
+        h('div',{className:'ac-duty-metrics'},
+          metric(active,l('进行中','In progress'),''),
+          metric(`${done}/${jobs.length}`,l('委托完成','Tasks done'),'progress',h('span',{className:'ac-duty-bar','aria-hidden':'true'},h('i',{style:{width:percent+'%'}}))),
+          metric(late,l('已逾期','Overdue'),late?'warn':''),
+          metric(asks,l('待你拍板','Awaiting decision'),asks?'warn':''),
+          metric(`${c.positions.filter(p=>p.sessionId).length}/${c.positions.length}`,l('岗位已绑定','Roles bound'),'')),
+        h('section',{className:'ac-review'},
+          h('div',{className:'ac-review-head'},h('b',null,l('最近复盘','Latest review')),
+            r?h('time',{dateTime:r.at},formatDateTime(r.at)):h('span',null,l('暂无复盘回报','No review yet')),r&&h('span',{className:'ac-duty-meta'},l('点击分点看详情','Select a point for detail'))),
+          r?h('div',{className:'ac-review-grid'},
+            column('result',l('复盘结果','Reported results'),r.result,'✓','result'),
+            column('gap',l('目标差距','Gaps to target'),r.gap,'△','gap'),
+            column('next',l('下一步','Next steps'),r.next,'→','next')):
+            h('div',{className:'ac-point-empty'},l('合伙人完成第一次复盘后，这里按结果、差距和下一步展示。','The first partner review will appear here as results, gaps and next steps.'))),
+        f && h('div',{role:'status',className:'ac-feedback-state '+(r?.revision===f.revision?'ok':'wait')},r?.revision===f.revision?l('已回应：','Addressed: '):l('待合伙人回应：','Awaiting partner: '),f.message),
+        (!f||r?.revision===f.revision) && h('details',{className:'ac-duty-feedback'},h('summary',null,l('给合伙人反馈','Send direction')),
           h('p',{className:'ac-row-sub'},l('下一轮复盘回应。反馈不代替审批；暂停时不会启动公司。','Addressed at next review. Not an approval or restart.')),
-          h('div',{className:'ac-refs'},h('input',{style:{flex:'1 1 220px',minWidth:0},maxLength:800,value:draft,disabled:saving,'aria-label':l('给合伙人反馈','Send direction'),placeholder:l('调整优先级或提出问题','Set a priority or ask a question'),onChange:e=>edit(e.target.value)}),
+          h('div',{className:'ac-feedback-form'},h('input',{maxLength:800,value:draft,disabled:saving,'aria-label':l('给合伙人反馈','Send direction'),placeholder:l('调整优先级或提出问题','Set a priority or ask a question'),onChange:e=>edit(e.target.value)}),
           h('button',{type:'button',className:'ac-btn',disabled:saving||!draft.trim(),onClick:send},saving?'…':l('提交反馈','Send'))),error&&h('div',{role:'alert'},error)))
     }
 
@@ -1486,11 +1599,16 @@ window.__ModuleLoader__.load({
       const clock=n=>{const d=new Date(n); return `${pad(d.getHours())}:${pad(d.getMinutes())}`}
       const clip=(value,max)=>{const text=String(value||'').replace(/\s+/g,' ').trim(); return text.length>max?text.slice(0,max-1)+'…':text}
       const scrollBox=React.useRef(null), nowMark=React.useRef(null)
-      React.useEffect(()=>{
-        if(view!=='timeline') return
+      const goToday=(smooth=false)=>{
         const box=scrollBox.current, mark=nowMark.current
         if(!box||!mark) return
-        box.scrollTop=Math.max(0,box.scrollTop+mark.getBoundingClientRect().top-box.getBoundingClientRect().top-box.clientHeight*.38)
+        const target=box.scrollLeft+mark.getBoundingClientRect().left-box.getBoundingClientRect().left+mark.getBoundingClientRect().width/2-box.clientWidth/2
+        if(typeof box.scrollTo==='function') box.scrollTo({left:Math.max(0,target),behavior:smooth?'smooth':'auto'})
+        else box.scrollLeft=Math.max(0,target)
+      }
+      React.useEffect(()=>{
+        if(view!=='timeline') return
+        goToday(false)
       },[view])
       const rows=jobs.map(j=>{
         const start=Date.parse(j.startAt||j.createdAt), due=Date.parse(j.dueAt), done=Date.parse(j.completedAt)
@@ -1501,8 +1619,9 @@ window.__ModuleLoader__.load({
       const header=h('div',{className:'ac-duty'},
         h('div',{className:'ac-board-head'},h('b',null,view==='timeline'?t('board.timeline'):t('board.gantt')),
           h('span',{className:'ac-row-sub'},l('委托完成 ','Tasks done '),jobs.filter(j=>j.status==='done').length,'/',jobs.length,' · ',l('逾期 ','Overdue '),rows.filter(r=>r.late).length),
-          h('button',{type:'button',className:'ac-doclink',onClick:onRefresh,title:l('立即刷新台账与排期','Reload ledger and schedule now')},'↻ '+l('刷新','Refresh'))),
-        h('div',{className:'ac-row-sub'},planned?[day(planStart),' → ',day(planEnd),' · ',p.summary].join(''):l('合伙人尚未提交总计划，画板展示真实台账记录。','No plan yet. The board shows ledger records.')))
+          h('div',{className:'ac-board-actions'},
+            view==='timeline'&&h('button',{type:'button',className:'ac-doclink ac-today-btn',onClick:()=>goToday(true),title:l('定位到今天','Go to today')},'◎ '+l('今天','Today')),
+            h('button',{type:'button',className:'ac-doclink',onClick:onRefresh,title:l('立即刷新台账与排期','Reload ledger and schedule now')},'↻ '+l('刷新','Refresh')))))
       const legend=items=>h('div',{className:'ac-legend ac-chart-legend'},items.map(([cls,text])=>h('span',{key:text,className:'ac-legend-item'},h('i',{className:'ac-swatch '+cls}),text)))
       if(view==='timeline') {
         const events=[]
@@ -1515,33 +1634,49 @@ window.__ModuleLoader__.load({
           add(j.createdAt,'created',j.title,`${role} · ${l('委托建立','Created')}`,j)
           if(j.updatedAt&&j.updatedAt!==j.createdAt&&!j.completedAt) add(j.updatedAt,'updated',j.title,`${role} · ${l('最近更新','Last update')}${j.progress?' · '+clip(j.progress,48):''}`,j)
           if(j.completedAt) add(j.completedAt,'completed',j.title,`${role} · ${l('已完成','Completed')}${j.evidence?' · '+clip(j.evidence,40):''}`,j)
-          if(j.status!=='done') add(j.dueAt,'due',`${l('计划截止','Due')} · ${j.title}`,`${role} · ${rows.find(r=>r.j===j).late?l('已逾期','Overdue'):l('计划中','Planned')}`,j)
+          if(j.status!=='done') add(j.dueAt,'due',j.title,`${role} · ${rows.find(r=>r.j===j).late?l('已逾期','Overdue'):l('计划中','Planned')}`,j)
         }
         for(const m of ms) add(m.dueAt,'milestone',m.title,`${roleFor(m).name} · ${m.status==='planned'?l('计划中','Planned'):t('map.'+m.status)}${m.note?' · '+clip(m.note,48):''}`)
         for(const r of c.reviewLog||[]) add(r.at,'review',r.result,`${l('差距：','Gap: ')}${r.gap} · ${l('下一步：','Next: ')}${r.next}`)
-        add(now,'now',l('现在','Now'),l('此处是当前时间；之前是记录，之后是计划。','Current time: history above, planned work below.'))
+        add(now,'now',l('今天','Today'),day(now)+' '+clock(now))
         events.sort((a,b)=>a.time-b.time)
-        const width=880, axisX=168, cardX=196, cardW=674, rowH=64, top=28
-        const height=top+events.length*rowH+48
+        const count=events.length, cardW=138, cardH=82, cardTop=22, gap=16, pad=24
+        const natural=pad*2+count*cardW+Math.max(0,count-1)*gap
+        const width=Math.max(900,natural), span=width-pad*2-cardW, axisY=150, height=214
+        const xAt=i=>count<=1?width/2:pad+cardW/2+span*i/(count-1)
+        const wrap=(value,limit=10.4)=>{
+          const chars=Array.from(String(value||'').replace(/\s+/g,' ').trim())
+          const lines=[]; let line='', units=0
+          for(const ch of chars){
+            const size=ch.charCodeAt(0)<128?.55:1
+            if(units+size>limit){
+              if(lines.length===1){line=line.replace(/.$/,'…'); break}
+              lines.push(line); line=''; units=0
+            }
+            line+=ch; units+=size
+          }
+          if(line&&lines.length<2) lines.push(line)
+          return lines.slice(0,2)
+        }
         const kindLabel={created:l('建立','Created'),updated:l('更新','Updated'),completed:l('完成','Completed'),due:l('截止','Due'),milestone:l('里程碑','Milestone'),review:l('复盘','Review'),now:l('现在','Now')}
-        const chart=h('svg',{className:'ac-chart ac-timeline',viewBox:`0 0 ${width} ${height}`,role:'group','aria-label':t('board.timeline')},
-          events.length>1&&h('line',{x1:axisX,y1:top+24,x2:axisX,y2:top+24+(events.length-1)*rowH,className:'ac-tl-axis'}),
+        const chart=h('svg',{className:'ac-chart ac-timeline',viewBox:`0 0 ${width} ${height}`,style:{width:width+'px'},role:'group','aria-label':t('board.timeline')},
+          count>1&&h('line',{x1:xAt(0),y1:axisY,x2:xAt(count-1),y2:axisY,className:'ac-tl-axis'}),
           events.map((e,i)=>{
-            const rowTop=top+i*rowH+8, cy=rowTop+24, clickable=Boolean(e.job&&onSelect)
+            const cx=xAt(i), left=cx-cardW/2, clickable=Boolean(e.job&&onSelect), lines=wrap(e.title)
             const activate=()=>e.job&&onSelect&&onSelect(e.job)
             const attrs={key:e.kind+'-'+e.time+'-'+i,className:'ac-tl-event '+('ac-kind-'+e.kind),ref:e.kind==='now'?nowMark:null}
             if(clickable) Object.assign(attrs,{role:'button',tabIndex:0,style:{cursor:'pointer'},onClick:activate,onKeyDown:ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();activate()}},'aria-label':`${kindLabel[e.kind]} · ${e.title} · ${day(e.time)} ${clock(e.time)}`})
             return h('g',attrs,h('title',null,`${kindLabel[e.kind]} · ${e.title} · ${e.detail} · ${day(e.time)} ${clock(e.time)}`),
-              h('text',{x:141,y:cy-2,textAnchor:'end',className:'ac-chart-time'},day(e.time)),
-              h('text',{x:141,y:cy+12,textAnchor:'end',className:'ac-chart-time'},clock(e.time)),
-              h('line',{x1:axisX,y1:cy,x2:cardX,y2:cy,className:'ac-tl-link'}),
-              h('circle',{cx:axisX,cy,r:e.kind==='now'?7:5,className:'ac-tl-dot'}),
-              h('rect',{x:cardX,y:rowTop,width:cardW,height:48,rx:9,className:'ac-tl-card'}),
-              h('text',{x:cardX+12,y:rowTop+19,className:'ac-chart-title'},clip(e.title,52)),
-              h('text',{x:cardX+12,y:rowTop+37,className:'ac-chart-meta'},clip(e.detail,62)))
+              h('rect',{x:left,y:cardTop,width:cardW,height:cardH,rx:9,className:'ac-tl-card'}),
+              h('text',{x:left+10,y:cardTop+18,className:'ac-chart-kind'},kindLabel[e.kind]),
+              lines.map((line,j)=>h('text',{key:j,x:left+10,y:cardTop+40+j*15,className:'ac-chart-card-title'},line)),
+              h('line',{x1:cx,y1:cardTop+cardH,x2:cx,y2:axisY,className:'ac-tl-link'}),
+              h('circle',{cx,cy:axisY,r:e.kind==='now'?7:5,className:'ac-tl-dot'}),
+              h('text',{x:cx,y:axisY+24,textAnchor:'middle',className:'ac-chart-time'},e.kind==='now'?l('今天','Today'):day(e.time).slice(5)),
+              h('text',{x:cx,y:axisY+40,textAnchor:'middle',className:'ac-chart-time'},clock(e.time)))
           }))
-        return h('div',null,header,legend([['created',l('建立 / 更新','Created / updated')],['completed',l('完成','Completed')],['due',l('计划截止','Due')],['milestone',l('里程碑','Milestone')],['review',l('合伙人复盘','Review')],['now',l('现在','Now')]]),
-          h('div',{className:'ac-board-scroll',ref:scrollBox},events.length?chart:l('暂无时间线事件','No timeline events')))
+        return h('div',null,header,
+          h('div',{className:'ac-board-scroll ac-timeline-scroll',ref:scrollBox},events.length?chart:l('暂无时间线事件','No timeline events')))
       }
       const dates=[now,...(planned?[planStart,planEnd]:[]),...rows.flatMap(r=>[r.start,r.end]),...ms.map(m=>Date.parse(m.dueAt))].filter(Number.isFinite)
       const lo=Math.min(...dates), hi=Math.max(...dates,lo+86400000), span=hi-lo
@@ -1584,10 +1719,12 @@ window.__ModuleLoader__.load({
         h('line',{x1:x(now),y1:28,x2:x(now),y2:height-12,className:'ac-today-line'},h('title',null,`${l('今天','Today')} ${day(now)}`)),
         h('circle',{cx:x(now),cy:28,r:3.5,className:'ac-today-dot'},h('title',null,`${l('今天','Today')} ${day(now)}`)))
       return h('div',null,header,
-        h('p',{className:'ac-row-sub'},l('横轴是日期。实心条是排期，虚线是未排期任务从建立到最近更新或完成的记录；◆是里程碑，竖虚线是今天。点击任务条或左侧任务名查看依赖和证据。','The axis is time. Solid bars are schedules; dashed lines show unscheduled records from creation to last update or completion; diamonds are milestones; the dashed vertical line is today. Select a task for dependencies and evidence.')),
-        legend([['bar-brand',l('排期','Scheduled')],['dashed',l('未排期记录','Unscheduled record')],['milestone',l('里程碑','Milestone')],['error',l('逾期 / 阻塞','Overdue / blocked')],['today',l('今天','Today')]]),
         !rows.length&&!ms.length?h('div',{className:'ac-row-sub'},l('暂无任务或里程碑','No tasks or milestones')):
-          h('div',{className:'ac-board-scroll'},chart))
+          h('div',{className:'ac-board-scroll'},chart),
+        legend([['bar-brand',l('排期','Scheduled')],['dashed',l('未排期记录','Unscheduled record')],['milestone',l('里程碑','Milestone')],['error',l('逾期 / 阻塞','Overdue / blocked')],['today',l('今天','Today')]]),
+        planned&&h('details',{className:'ac-plan-details'},
+          h('summary',null,l('查看总计划','View plan summary')),
+          h('div',{className:'ac-plan-detail-body'},h('time',null,`${day(planStart)} → ${day(planEnd)}`),h('p',null,p.summary||l('计划摘要未填写','Plan summary not provided')))))
     }
 
     function CompanyPage(props) {
