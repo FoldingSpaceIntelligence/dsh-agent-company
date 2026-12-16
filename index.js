@@ -137,7 +137,27 @@ function newCompany(companyName, wakeSeconds, dir) {
     commissions: [],
     asks: [],
     history: [],
+    plan: normalizePlan(null),
   }
+}
+
+function normalizePlan(raw) {
+  const now = nowIso()
+  const date = value => { const t = Date.parse(String(value || '')); return Number.isFinite(t) ? new Date(t).toISOString() : null }
+  const source = raw && typeof raw === 'object' ? raw : {}
+  const startAt = date(source.startAt) || now
+  let endAt = date(source.endAt) || new Date(Date.parse(startAt) + 30 * 86400000).toISOString()
+  if (Date.parse(endAt) <= Date.parse(startAt)) endAt = new Date(Date.parse(startAt) + 30 * 86400000).toISOString()
+  const milestones = (Array.isArray(source.milestones) ? source.milestones : []).filter(m => m && typeof m === 'object').slice(0, 80).map((m, i) => ({
+    id: text(m.id) || `ms-${i + 1}`, title: text(m.title).slice(0, 200), owner: text(m.owner) || 'partner',
+    dueAt: date(m.dueAt) || '', status: ['planned', 'active', 'done', 'blocked'].includes(m.status) ? m.status : 'planned', note: text(m.note).slice(0, 500),
+  }))
+  return { summary: text(source.summary).slice(0, 2000), startAt, endAt, reviewEverySeconds: Math.max(120, Math.min(86400, Number(source.reviewEverySeconds) || 600)), milestones, updatedAt: date(source.updatedAt) || now }
+}
+function planBrief(company) {
+  const p = normalizePlan(company.plan)
+  const marks = p.milestones.map(m => `${m.id} ${m.title} · ${m.owner} · ${m.dueAt || '待定日期'} · ${m.status}${m.note ? ` · ${m.note}` : ''}`).join('；') || '尚未列里程碑'
+  return `公司总计划（复盘每 ${Math.round(p.reviewEverySeconds / 60)} 分钟，更新 ${p.updatedAt}）：${p.summary || '尚未填写，合伙人须立即制定'}；时间线 ${p.startAt} → ${p.endAt}；里程碑：${marks}`
 }
 
 function normalizeCompany(input, wakeSeconds, dir) {
@@ -157,6 +177,7 @@ function normalizeCompany(input, wakeSeconds, dir) {
     })),
     history: Array.isArray(input.history) ? input.history : [],
     efficiency: normalizeEfficiency(input.efficiency),
+    plan: normalizePlan(input.plan),
   }
   if (!Number.isFinite(Number(company.wakeAfterSeconds))) company.wakeAfterSeconds = wakeSeconds
   if (company.needsHandoff) { company.paused = true; company.autoContinue = false }
@@ -409,11 +430,19 @@ export function apply(ctx, config) {
     }
   }
 
-  function autoPrompt(company, seconds) {
+  function autoPrompt(company, seconds, sessionId) {
+    if (company.partner.sessionId === sessionId) return [
+      `[公司合伙人计划复盘]「${company.name}」按复盘节奏（${Math.round(seconds / 60)} 分钟）检查。`,
+      '先调用 company_status、company_context，并核对 company.plan 的全盘计划、时间线、里程碑与所有岗位最新回传。',
+      '判断目标推进到哪里、哪些里程碑提前/按期/滞后/受阻、上一批委托结果是否验收、还缺什么资源或老板拍板。',
+      '不要因某条委托完成而停下：更新计划进度和下一关键动作，立即用 company_add_commission 分派给对应岗位（写清交付物、负责人、截止时间、依赖和验收）；需要用户提供资源或决定的，用 company_ask 登记。',
+      '即使当前没有 active 委托，也应基于总计划创造/细化下一项可执行工作或复盘；只有用户暂停或公司目标已验收才停止。',
+      '岗位未回传时检查计划和依赖，不重复催同一事项；有阻塞先做独立步骤。',
+    ].join('')
     return [
       `[公司自动续跑]「${company.name}」距离上次已过 ${Math.max(1, Math.round(seconds / 60))} 分钟。`,
-      '请先调用 company_status 查看公司状态、委托与最近动态，然后继续推进未完成的工作；',
-      '按最新目标与判断规则自主拆分、验证。遇阻只停依赖项，换做职责内的独立任务；不重复催办或重复已完成的工作。',
+      '请先调用 company_status 查看公司状态、总计划、委托与最近动态，然后继续推进未完成的工作；',
+      '按最新目标与判断规则自主拆分、验证。遇阻只停依赖项，换做职责内的独立任务；不重复催办或重复已完成的工作。岗位完成一项后核对总计划中的下一交接点，继续执行 owner 为自己的下一步。',
       '暂停时不执行，岗位不能因自己无事而暂停全公司。',
     ].join('')
   }
@@ -443,13 +472,12 @@ export function apply(ctx, config) {
     if (busy || readCompanyAt(entry.dir)?.paused !== false) return
     const requestedSeconds = Number(options.seconds)
     const waiting = !company.commissions.some(c => c.status === 'active') && (company.commissions.some(c => c.status === 'blocked') || company.asks.some(a => a.status === 'open'))
-    const seconds = Math.max(waiting && !options.seconds ? 3600 : 60, Math.round(Number.isFinite(requestedSeconds)
-      ? requestedSeconds
-      : (Number(company.wakeAfterSeconds) || defaultWakeSeconds)))
+    const fallback = company.partner.sessionId === sessionId && !options.seconds ? (Number(company.plan?.reviewEverySeconds) || 600) : (Number(company.wakeAfterSeconds) || defaultWakeSeconds)
+    const seconds = Math.max(waiting && !options.seconds ? 3600 : 60, Math.round(Number.isFinite(requestedSeconds) ? requestedSeconds : fallback))
     try {
       const scheduled = await schedule.create({
         title: text(options.title) || `${AUTO_TITLE_PREFIX} ${company.name}`,
-        prompt: [text(options.prompt) || autoPrompt(company, seconds), parallel(company,sessionId)].join('\n'),
+        prompt: [text(options.prompt) || autoPrompt(company, seconds, sessionId), parallel(company,sessionId)].join('\n'),
         timing: { kind: 'after', after_seconds: seconds },
         target: { kind: 'session', sessionId },
       }, sessionId)
@@ -716,7 +744,7 @@ export function apply(ctx, config) {
       if (!entry) return { summary: '当前会话还没有绑定公司。请先调用 company_open 创建或打开公司。' }
       const company = entry.company
       const wakes = await activeWakes(company)
-      const lines = [brainBrief(brainOf(entry)), companyBrief(company)]
+      const lines = [brainBrief(brainOf(entry)), companyBrief(company), planBrief(company)]
       for (const d of company.decisions.slice(-3)) lines.push(`自主记录 ${d.owner}：${d.reason} → ${d.evidence}`)
       if (wakes.length > 0) {
         lines.push(`待触发的唤醒 ${wakes.length} 个：`)
@@ -1006,6 +1034,37 @@ export function apply(ctx, config) {
       pushHistory(company, 'task', `委托 ${commission.id} 状态更新为 ${commission.status}`)
       writeCompanyAt(entry.dir, company)
       return { summary: `已更新委托 ${commission.id}（${commission.status}）。\n${companyBrief(company)}` }
+    },
+  })
+
+  registerTool({
+    name: 'company_plan_update',
+    description: '仅合伙人：更新公司总计划与甘特时间线。summary 写全盘路径；startAt/endAt 为起止日期；reviewEverySeconds 为合伙人复盘节奏；milestones 为整组里程碑 {title,owner,dueAt,status,note}，status=planned/active/done/blocked。每次复盘、收到阶段结果或调整排期后调用。',
+    parameters: { type: 'object', additionalProperties: false, properties: {
+      summary: { type: 'string', description: '总目标路线、阶段策略与当前判断' },
+      startAt: { type: 'string', description: '计划开始 ISO 日期' }, endAt: { type: 'string', description: '计划目标完成 ISO 日期' },
+      reviewEverySeconds: { type: 'number', description: '合伙人复盘周期秒数，120–86400，默认600' },
+      milestones: { type: 'array', items: { type: 'object', additionalProperties: false, properties: {
+        id: { type: 'string' }, title: { type: 'string' }, owner: { type: 'string', description: 'partner 或岗位 id' }, dueAt: { type: 'string', description: '里程碑目标日期 ISO' }, status: { type: 'string', enum: ['planned','active','done','blocked'] }, note: { type: 'string' },
+      }, required: ['title'] }, description: '时间线里程碑全量替换；不传则保留原里程碑' },
+    }, required: [] },
+    output: { schema: OUTPUT_SCHEMA, render: (_args, value) => [{ type: 'text', text: value.summary }] },
+    async execute(args, exec) {
+      const entry = companyForAgent(exec?.agent)
+      if (!entry) throw new Error('当前会话还没有绑定公司：请先调用 company_open')
+      const company = entry.company
+      if (company.partner.sessionId !== exec.agent.id) throw new Error('只有合伙人可以制定或更新公司总计划')
+      const current = normalizePlan(company.plan)
+      const next = { ...current }
+      if (typeof args.summary === 'string') next.summary = args.summary
+      if (typeof args.startAt === 'string') next.startAt = args.startAt
+      if (typeof args.endAt === 'string') next.endAt = args.endAt
+      if (typeof args.reviewEverySeconds === 'number') next.reviewEverySeconds = args.reviewEverySeconds
+      if (Array.isArray(args.milestones)) next.milestones = args.milestones
+      company.plan = normalizePlan(next)
+      pushHistory(company, 'note', `合伙人更新总计划：${company.plan.milestones.length} 个里程碑，复盘每 ${Math.round(company.plan.reviewEverySeconds / 60)} 分钟`)
+      writeCompanyAt(entry.dir, company)
+      return { summary: planBrief(company) }
     },
   })
 
@@ -1391,9 +1450,10 @@ export function apply(ctx, config) {
           '交付同步（如公司配置了 IM 协作规则）：重要交付、阶段结论和需判断事项除留档外，还应通过已授权的渠道把脱敏摘要同步到内部协作群，不能只留在面板或只发给老板私聊。判断人、群、范围以公司资料为准；只采信已认证来源、明确对象和批次的判断，普通评论或转发不算批准。凭据、验证码、私人原文及未核实内容不发群。',
           `你正在作为「${company.name}」的${role}持续运行（状态：${company.paused ? '已暂停' : '运行中'}），公司目录：${entry.dir}。`,
           `进行中的委托（${active.length}）：${list}`,
+          planBrief(company),
           brainBrief(brainOf(entry), position?.id, true),
           ...operatingBrief(company),
-          ...(position ? [`岗位边界：${position.responsibility}。负责的委托（owner=${position.id}）：${ownList}`] : ['合伙人负责把目标拆成完整委托：写清交付物、100 分验收证据、120 分挑战、边界和负责人。交付并行给岗位，不指定每一步；按实测验收。']),
+          ...(position ? [`岗位边界：${position.responsibility}。负责的委托（owner=${position.id}）：${ownList}`] : ['合伙人是总负责人和项目管理者：必须用 company_plan_update 制定并持续更新全盘计划、里程碑、时间线、负责人和验收；按复盘节奏检查目标差距，验收岗位回传并立即分派下一步/下一阶段，缺资源或需决定用 company_ask 申请。即使所有当前委托完成，也必须推动下一个里程碑，不能停下等待。']),
           `并行成员：已绑定 ${parallelCount} 个常驻会话（合伙人 + ${boundPositions.length}/${company.positions.length} 个岗位）。`,
           parallel(company,session.id),
           ...(inputs.length ? ['你的前置输入（核对变化后再解除相关阻塞，不自动验收）：', ...inputs.slice(0,12)] : []),
@@ -1405,7 +1465,7 @@ export function apply(ctx, config) {
           '2. 先用现有工具和 Harness；必要时在规则允许范围内下载公开资源、自建工具、调用 subagent。比较方案，亲测结果；用 company_note(category,text,evidence) 留下自主判断、失败或成功的依据。',
           '3. 只阻塞真正有依赖的部分，用 company_update_commission 写 next 和 evidence；本轮立即改做其他独立任务。完成前对照验收标准交付证据，不把设想当结果。',
           '4. 关键决策和需要本人操作是两种拍板。扫码、验证、登录、授权、接管设备等，即使方案已获同意，也必须先 company_ask(humanAction:true,category:critical,commissionId,scope) 再说明操作。列入口、具体动作、期限、影响及已完成/失败/暂缓。不记录密码、验证码、二维码或验证链接。相同操作不重复提，短时效入口等用户就绪再生成。收到对话/飞书反馈（包括失败）、失效或不再需要时马上 company_stop_reminder；不能代答，失败不是授权。系统负责已配置的飞书超时提醒，岗位不要另催。',
-          '5. 正常续跑由系统负责；全部受阻且没有新证据时，延后复核，不重复探测，不刷新无变化的日志。岗位不得因局部等待暂停公司。',
+          '5. 正常续跑与合伙人固定复盘由系统负责。完成一个委托不是结束：先验收、回传证据，再查看公司总计划与下一里程碑，合伙人立即安排下一步并分派；岗位完成自己事项后继续做计划内独立工作。全部受阻且没有新证据时，延后复核；岗位不得因局部等待暂停公司。',
           '6. 有新业务结果时，先核对原范围，向对应委托同时回传 progress 和 evidence，并补 source、next。遇到可复现的瓶颈，先查 company_context 中已有实验，用 company_iteration 按同一 id 记录基线、单项改动和对照实测。仅有可复核证据才可记 validated/refuted；无新结果不重复写。失败也要留下避坑依据，跨岗可复用结论再同步文档。',
           '7. 上下文与配额：接近上下文窗口时由 DSH 自动压缩旧历史；若因 QUOTA / RATE_LIMIT 中断，插件会把任务挂起并至少 30 分钟后自动重试。恢复后先 company_status 找断点继续，不重复已完成的工作；不要因等待配额而空转。',
         ].join('\n')

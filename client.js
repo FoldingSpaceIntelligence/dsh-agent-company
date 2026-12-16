@@ -244,6 +244,7 @@ window.__ModuleLoader__.load({
       'map.origin': '老板提出的公司目标', 'map.brief': '原始简报摘要', 'map.commission': '创建时的委托', 'map.owner': '老板录入', 'map.absent': '尚未记录 · 可在「编辑目标与规则」中补录', 'map.capture': '老板提出的公司目标（可选，单独保留，保存后不可改写）',
       'brain.missingDocs':'未带走的文档', 'brain.reviewPack':'存在过滤或缺项，请先复核业务摘要与实验结论，再交接。', 'brain.lostLessons':'失去证据的结论',
       'brain.title':'公司大脑', 'brain.done':'回传齐全', 'brain.gaps':'待补', 'brain.current':'当前阶段目标', 'brain.check':'核对答复后的回传', 'brain.legacy':'旧记录有后续更新，待核对答复', 'brain.hint':'按来源、进展、证据、下一步统计，不代表验收。旧记录缺少回传时间时先核对，不重复执行。',
+      'plan.title': '总计划与甘特时间线', 'plan.missing': '合伙人尚未制定总计划。请唤醒合伙人，用 company_plan_update 写明目标路径、里程碑、时间线、负责人和验收。', 'plan.start': '开始', 'plan.end': '目标完成', 'plan.review': '复盘节奏', 'plan.owner': '负责', 'plan.status.planned': '计划', 'plan.status.active': '进行中', 'plan.status.done': '已完成', 'plan.status.blocked': '受阻', 'plan.none': '暂无里程碑', 'plan.tasks': '当前推进',
       'brain.pending':'待验证实验', 'brain.lessons':'近期可复用结论', 'brain.refuted':'已否定', 'brain.validated':'有证据支持', 'brain.pack':'导出公司包', 'brain.privacy':'仅含经营台账与精选文档，不含登录和定时任务。文件未加密，分享前请人工检查商业资料和个人信息。用插件的 portable.js restore 恢复到新目录。', 'brain.sent':'已请求下载，请检查下载目录。',
       'handoff.title':'团队就绪核对 · 暂停中', 'handoff.bind':'补齐工作区和成员会话', 'handoff.hint':'先填写或核对目标、岗位与权限，确认后各成员独立续跑。原授权无效，待拍板须重提：', 'handoff.check':'我已核对资料与权限；如有旧机，已停止旧机运行', 'handoff.resume':'确认交接并运行',
       'handoff.path':'在安装会话调用下方工具，替换为已核对快照的绝对路径及新目录名。', 'handoff.off':'暂停期间不会自动唤醒', 'brain.redacted':'过滤行数', 'brain.lost':'被过滤的回传字段', 'brain.exporting':'正在生成…', 'brain.proof':'核对来源、证据与答复',
@@ -277,6 +278,7 @@ window.__ModuleLoader__.load({
       'map.origin': 'Company goal set by the owner', 'map.brief': 'Founding brief summary', 'map.commission': 'Founding commission', 'map.owner': 'Entered by owner', 'map.absent': 'Not recorded · Add in Edit goals & rules', 'map.capture': 'Company goal set by the owner (optional, kept separately, write once)',
       'brain.missingDocs':'Documents omitted', 'brain.reviewPack':'Some content was filtered or missing. Review reports and conclusions before handoff.', 'brain.lostLessons':'Conclusions without retained evidence',
       'brain.title':'Company brain', 'brain.done':'Fully reported', 'brain.gaps':'Missing', 'brain.current':'Current objective', 'brain.check':'Check follow-up after reply', 'brain.legacy':'Later edits found; review replies', 'brain.hint':'Source, progress, evidence and next step are not acceptance. Check undated reports before repeating work.',
+      'plan.title': 'Master plan & Gantt timeline', 'plan.missing': 'The partner has not set a master plan. Wake the partner to define the route, milestones, dates, owners and acceptance with company_plan_update.', 'plan.start': 'Start', 'plan.end': 'Target', 'plan.review': 'Review cadence', 'plan.owner': 'Owner', 'plan.status.planned': 'Planned', 'plan.status.active': 'Active', 'plan.status.done': 'Done', 'plan.status.blocked': 'Blocked', 'plan.none': 'No milestones yet', 'plan.tasks': 'In progress',
       'brain.pending':'Open experiments', 'brain.lessons':'Recent reusable lessons', 'brain.refuted':'Refuted', 'brain.validated':'Supported', 'brain.pack':'Export company pack', 'brain.privacy':'Ledger and selected documents only, no logins or schedules. Not encrypted. Review business and personal data before sharing. Use portable.js restore in the plugin to restore to a new folder.', 'brain.sent':'Download requested. Check your downloads.',
       'handoff.title':'Review team · paused', 'handoff.bind':'Prepare workspace and sessions', 'handoff.hint':'Confirm the goal, roles and permissions. No prior authorizations apply. Requests to reissue: ', 'handoff.check':'I reviewed the team and stopped any previous instance', 'handoff.resume':'Confirm handoff and run',
       'handoff.path':'Use the setup tool with a new directory name and the absolute path to a trusted snapshot.', 'handoff.off':'No automatic wakes while paused', 'brain.redacted':'Lines filtered', 'brain.lost':'Report fields filtered', 'brain.exporting':'Preparing…', 'brain.proof':'Review source, evidence and replies',
@@ -316,6 +318,11 @@ window.__ModuleLoader__.load({
 .ac-title { margin: 0; font-size: 30px; line-height: 1.15; font-weight: 600; }
 .ac-titlebar { display:flex; align-items:center; flex-wrap:wrap; gap:8px 10px; }
 .ac-version { display:inline-block; border:1px solid var(--dsw-alias-border-l1); border-radius:7px; font-size:13px; line-height:1.5; vertical-align:middle; padding:1px 7px; margin-left:10px; font-variant-numeric:tabular-nums }
+.ac-version-button { display:inline-flex; align-items:center; gap:5px; cursor:pointer; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font-family:inherit; }
+.ac-version-button:hover:not(:disabled) { border-color:var(--dsw-alias-brand-primary); background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,var(--dsw-alias-bg-layer-1)); }
+.ac-version-button:disabled { cursor:default; opacity:.8; }
+.ac-version-button.available { border-color:var(--dsw-alias-brand-primary); color:var(--dsw-alias-brand-primary); font-weight:600; }
+.ac-version-icon { font-size:14px; line-height:1; }
 .ac-lab { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:10px; margin:10px 0; overflow-wrap:anywhere }
 .ac-lab .ac-eff-factor b { font-size:23px }
 .ac-lab-title { margin:16px 0 6px; font-size:14px; font-weight:650 }
@@ -632,7 +639,7 @@ window.__ModuleLoader__.load({
         }))
     }
 
-    const clientVersion='1.5.5'
+    const clientVersion='1.6.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1359,17 +1366,20 @@ window.__ModuleLoader__.load({
         if (phase === 'available') void update()
         else if (!busy) void check()
       }
-      let label = t('update.check')
-      if (phase === 'available') label = t('update.updateTo').replace('{version}', info?.latest || '')
-      else if (phase === 'checking') label = t('update.checking')
-      else if (phase === 'updating' || phase === 'installed') label = t('update.updating')
-      else if (phase === 'error') label = t('update.checkAgain')
-      else if (phase === 'latest' || phase === 'blocked' || phase === 'restart') label = t('update.checkAgain')
+      const ariaLabel = phase === 'available' ? t('update.updateTo').replace('{version}', info?.latest || '') : t('update.check')
+      let buttonText = `v${clientVersion}`
+      let icon = '↻'
+      if (phase === 'available') { buttonText = `v${clientVersion} → v${info?.latest || '?'}`; icon = '↓' }
+      else if (phase === 'checking') icon = '…'
+      else if (phase === 'updating' || phase === 'installed') icon = '…'
+      else if (phase === 'latest') icon = '✓'
+      else if (phase === 'blocked' || phase === 'restart' || phase === 'error') icon = '↻'
       let status = ''
       let tone = ''
       if (phase === 'available') status = t('update.available').replace('{version}', info?.latest || '')
       else if (phase === 'latest') status = t('update.latest').replace('{version}', info?.latest || '')
       else if (phase === 'blocked') { status = reasonText(info || {}); tone = 'warn' }
+      else if (phase === 'checking') { status = t('update.checking'); tone = 'info' }
       else if (phase === 'updating') { status = message || t('update.updatingHint'); tone = 'info' }
       else if (phase === 'installed') status = t('update.installed').replace('{version}', info?.latest || '')
       else if (phase === 'restart') { status = t('update.restartRequired').replace('{version}', info?.latest || ''); tone = 'info' }
@@ -1378,13 +1388,44 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'ac-update' },
         h('button', {
           type: 'button',
-          className: 'ac-btn' + (phase === 'available' ? ' primary' : ''),
+          className: 'ac-version ac-version-button' + (phase === 'available' ? ' available' : ''),
           disabled: busy,
           onClick,
+          title: ariaLabel,
+          'aria-label': ariaLabel,
           'data-company-update': phase,
-        }, label),
+        }, h('span', null, buttonText), h('span', { className: 'ac-version-icon', 'aria-hidden': 'true' }, icon)),
         status && h('span', { className: `ac-update-status ${tone}`, role: tone === 'error' ? 'alert' : 'status' }, status),
       )
+    }
+
+    function PlanTimeline({ company, t }) {
+      const p = company.plan || {}
+      const ms = Array.isArray(p.milestones) ? p.milestones : []
+      const start = Date.parse(p.startAt) || Date.now()
+      const end = Math.max(Date.parse(p.endAt) || start + 86400000, start + 1)
+      const span = Math.max(1, end - start)
+      const day = value => value ? String(value).slice(0, 10) : '—'
+      return h('section', { className: 'ac-card ac-plan-timeline', style: { marginBottom: '16px' } },
+        h('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '8px 14px' } },
+          h('h2', { style: { margin: 0 } }, t('plan.title')),
+          h('span', { className: 'ac-row-sub' }, `${day(p.startAt)} → ${day(p.endAt)} · ${t('plan.review')} ${Math.round((Number(p.reviewEverySeconds) || 600) / 60)} min`)),
+        p.summary && h('p', { className: 'ac-full-text' }, p.summary),
+        !p.summary && ms.length === 0 && h('p', { className: 'ac-row-sub' }, t('plan.missing')),
+        ms.length > 0 && h('div', { style: { marginTop: '10px', display: 'grid', gap: '6px' } }, ms.map(m => {
+          const due = Date.parse(m.dueAt || '')
+          const ratio = Number.isFinite(due) ? Math.max(0, Math.min(100, (due - start) / span * 100)) : 0
+          const st = m.status || 'planned'
+          const color = st === 'done' ? 'var(--dsw-alias-state-success-primary)' : st === 'blocked' ? 'var(--dsw-alias-state-error-primary)' : st === 'active' ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-label-tertiary)'
+          return h('div', { key: m.id, style: { display: 'grid', gridTemplateColumns: 'minmax(170px,1.15fr) minmax(120px,1.6fr) auto', gap: '10px', alignItems: 'center', paddingTop: '6px', borderTop: '1px solid var(--dsw-alias-border-l1)' } },
+            h('div', null, h('b', null, m.title), h('div', { className: 'ac-row-sub' }, `${t('plan.owner')} ${m.owner || 'partner'}${m.note ? ' · ' + m.note : ''}`)),
+            h('div', { style: { position: 'relative', height: '12px', borderRadius: '99px', background: 'var(--dsw-alias-bg-layer-2)', overflow: 'hidden' } },
+              h('span', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.max(4, ratio)}%`, background: color, opacity: st === 'planned' ? 0.45 : 0.85 } })),
+            h('div', { style: { textAlign: 'right' } }, h('b', null, t(`plan.status.${st}`)), h('div', { className: 'ac-row-sub' }, day(m.dueAt))))
+        })),
+        ms.length === 0 && p.summary && h('div', { className: 'ac-row-sub' }, t('plan.none')),
+        (company.commissions || []).some(c => ['active', 'blocked'].includes(c.status)) && h('div', { className: 'ac-row-sub', style: { marginTop: '10px' } },
+          `${t('plan.tasks')}: ` + company.commissions.filter(c => ['active', 'blocked'].includes(c.status)).slice(0, 8).map(c => `${c.title} (${c.owner})`).join(' · ')))
     }
 
     function CompanyPage(props) {
@@ -1632,6 +1673,7 @@ window.__ModuleLoader__.load({
               busy: askBusy[`${selected.dir}/${ask.id}`], onAnswer: answerAsk,
             }))),
           ),
+          h(PlanTimeline, { company, t }),
           h('section', { className: 'ac-hero', key:`overview-${selected.dir}` },
             h('div', { className: 'ac-hero-top' },
               h('h2', { className: 'ac-name' }, company.name),
