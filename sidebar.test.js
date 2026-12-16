@@ -35,6 +35,14 @@ test('sidebar and company page: 24h approvals, paused teams, answers, withdrawal
   const output=JSON.stringify(component.tag(component.props))
   for (const s of ['实际能力','AI 基建完善度','模型与 Token 路由','IM 系统接入','待测','基建明细','评分与证据缺口规则']) assert.ok(output.includes(s),s)
   for (const s of ['优先取证','优先改善','运营效率','近 30 天中位时长','仅计有起止时间','协作 · 当前','建议先记录基线']) assert.ok(!output.includes(s),s)
+  const explained = component.tag({ ...component.props, d: { ...lab, score: 192, values: [4, 3, 2, 2], count: 4 } })
+  const capability = explained.children[0].children[0], infrastructure = explained.children[0].children[1]
+  assert.ok(capability.children.length === 3 && capability.children[2].props.className === 'ac-eff-explain', 'the formula explanation belongs inside the capability card')
+  const renderText = node => typeof node === 'string' ? node : Array.isArray(node) ? node.map(renderText).join('') : node?.children ? renderText(node.children) : ''
+  const capabilityText = renderText(capability)
+  for (const s of ['基模 × 工具 × 数据资产 × 反馈保真度 × 已验证迭代次数', '前四项为 0–5 自评', '证实、证伪均须留证，次数不封顶', '最低项：数据资产 / 反馈保真度']) assert.ok(capabilityText.includes(s), s)
+  assert.ok(!JSON.stringify(infrastructure).includes('基模 × 工具'), 'infrastructure card stays independent')
+  assert.ok(!renderText(explained.children.slice(1)).includes('最低项：'), 'formula explanation is not a detached row below the cards')
   const cardOutput=JSON.stringify(card.tag({...card.props,brain:{lab,review:{focus:'获客成交',rows:[{name:'客户需求'}]}}}))
   for (const s of ['经营命脉','获客成交','客户需求','Business outcomes']) assert.ok(!cardOutput.includes(s),s)
   const queue=inner.children.find(child=>child?.props?.id==='ac-queue');assert.ok(queue);assert.equal(queue.children[0].children[0],'B')

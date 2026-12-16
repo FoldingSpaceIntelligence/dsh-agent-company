@@ -443,6 +443,9 @@ window.__ModuleLoader__.load({
 .ac-eff-factor b, .ac-eff-result b { font-size: 17px; font-variant-numeric: tabular-nums; }
 .ac-eff small, .ac-eff-result span { font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .ac-eff-factor small { display: block; margin-top: 3px; }
+.ac-eff-explain { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--dsw-alias-border-l1); color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.55; }
+.ac-eff-explain > div + div { margin-top: 2px; }
+.ac-eff-explain strong { color: var(--dsw-alias-label-primary); font-weight: 600; }
 .ac-eff-next { margin-top: 8px; }
 .ac-eff .ac-log, .ac-method { margin-top: 12px; border-top: 1px solid var(--dsw-alias-border-l1); padding-top: 10px; }
 .ac-method > summary { color: var(--dsw-alias-label-secondary); font-size: 12px; }
@@ -789,7 +792,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.18.0'
+    const clientVersion='1.19.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -817,15 +820,17 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       if (!d) return h('p',{className:'ac-warn'},l('请重载插件服务以启用运营效率与基建诊断。','Reload the plugin host to enable diagnostics.'))
       const unknown=l('待测','No data')
       const names={routing:'Model & token routing',harness:'Computer & Harness',assets:'Company data',outcomes:'Business feedback',im:'IM integration'}
-      const card=(label,value,note)=>h('div',{className:'ac-eff-factor'},h('div',null,h('span',null,label),h('b',null,value)),h('small',null,note))
+      const card=(label,value,note,extra)=>h('div',{className:'ac-eff-factor'},h('div',null,h('span',null,label),h('b',null,value)),h('small',null,note),extra)
       const labels=['model','tools','data','feedback'].map(k=>t('efficiency.'+k))
       const low=d.values.includes(null)?null:Math.min(...d.values)
       return h('div',null,
         h('div',{className:'ac-lab'},
-          card(l('Agent 公司实际能力','Agent capability'),d.score??t('efficiency.unrated'),[...d.values,d.count].map(v=>v??'—').join(' × ')+l(' · 原始指数，非百分制',' · Raw index, not %')),
+          card(l('Agent 公司实际能力','Agent capability'),d.score??t('efficiency.unrated'),[...d.values,d.count].map(v=>v??'—').join(' × ')+l(' · 原始指数，非百分制',' · Raw index, not %'),
+            h('div',{className:'ac-eff-explain'},
+              h('div',null,labels.join(' × '),' × ',t('efficiency.iterations')),
+              h('div',null,l('前四项为 0–5 自评；证实、证伪均须留证，次数不封顶。','First four are 0–5 self-ratings; documented positive and negative results both count, uncapped.')),
+              low!==null && h('div',null,h('strong',null,l('最低项：','Lowest: '),labels.filter((_,i)=>d.values[i]===low).join(' / '))))),
           card(l('AI 基建完善度','AI infrastructure'),!d.assessed?unknown:(d.assessed<5?'≥ ':'')+d.points+'/100',l(`有据 ${d.assessed}/5 项${d.assessed<5?' · 仅列可证下限，未知不判零':''}`,`Coverage ${d.assessed}/5 · evidence floor`))),
-        h('div',{className:'ac-row-sub'},labels.join(' × '),' × ',t('efficiency.iterations'),l('。前四项为 0–5 自评；证实、证伪均须留证，次数不封顶。',' · 0–5 self-ratings; uncapped, documented positive and negative results.'),
-          low!==null && h('b',null,' ',l('最低项：','Lowest: '),labels.filter((_,i)=>d.values[i]===low).join(' / '))),
         h('div',{className:'ac-lab-title'},l('基建明细 · 展开查看等级、证据与下一步','Infrastructure · expand for levels and evidence')),
         d.infra.map(r=>h('details',{className:'ac-lab-row',key:r.track},h('summary',null,h('b',null,l(r.name,names[r.track])),' ',r.level===null?unknown:`L${r.level}/5`,' · ',r.next),
           h('small',null,r.reason,' · ',l('建议顺序','Priority'),' ',r.priority?d.ranked.indexOf(r.track)+1:'—'),
