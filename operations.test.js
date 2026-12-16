@@ -147,6 +147,14 @@ test('export/import HTTP round trip keeps the plan, milestones and task dates in
   assert.ok(registry.list().some(workspace => workspace.path === fs.realpathSync(row.dir)))
 })
 
+test('unified context carries Feishu access instructions and keeps login and bot ownership in DSH plugins', async t => {
+  const f = fixture(t)
+  const output = await f.call('context')
+  for (const phrase of ['飞书接入（统一上下文 → 飞书通信）', 'DSH 的飞书插件提供', 'DSH 的机器人插件提供',
+    '插件 → 机器人 → 添加机器人', '扫码创建', '本插件只统一管理公司实时桥', '本插件不保存飞书账号密码或机器人凭据',
+    'company_im_setup(action="status|enable|disable")']) assert.ok(output.includes(phrase), phrase)
+})
+
 test('local inventory omits raw notes, phone numbers, credentials, duplicate and invalid rows', async t => {
   const f = fixture(t)
   const file = path.resolve(f.file,'../../RESOURCES.md')
@@ -677,6 +685,7 @@ test('new company template schedules the first partner review after 3 hours', t 
   assert.equal(Date.parse(company.plan.endAt) - Date.parse(company.plan.startAt), 3 * 86400000)
   assert.match(fs.readFileSync(path.join(dir, 'UNIFIED-CONTEXT.md'), 'utf8'), /3小时就是一个有效时间点/)
   assert.match(fs.readFileSync(path.join(dir, 'UNIFIED-CONTEXT.md'), 'utf8'), /第一性原则[\s\S]*奥卡姆剃刀[\s\S]*独立完成、交付、验收并结算/)
+  assert.match(fs.readFileSync(path.join(dir, 'UNIFIED-CONTEXT.md'), 'utf8'), /## 飞书接入（由 DSH 插件提供）[\s\S]*插件 → 飞书[\s\S]*插件 → 机器人[\s\S]*本插件只管理公司实时桥/)
 })
 
 test('owner feedback goes directly to the partner queue and allows consecutive messages', async t => {

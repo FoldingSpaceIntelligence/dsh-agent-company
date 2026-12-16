@@ -166,6 +166,7 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   assert.ok(feishuPanel, 'Feishu communications tab is the default visible panel')
   const feishuText = textOf(feishuPanel.tag(feishuPanel.props))
   assert.ok(feishuText.includes('接入飞书') && feishuText.includes('扫码创建') && feishuText.includes('刷新状态') && feishuText.includes('开启实时桥'), 'Feishu tab contains connection steps, refresh and the live bridge control')
+  assert.ok(feishuText.includes('由 DSH 的飞书 / 机器人插件提供') && feishuText.includes('统一查看接入状态并管理本公司的实时桥'), 'Feishu tab names the external plugins and presents the unified entry point')
   const inertEffect = react.useEffect, savedFetch = globalThis.fetch
   try {
     react.useEffect = callback => {

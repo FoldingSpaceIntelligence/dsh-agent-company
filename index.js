@@ -33,6 +33,13 @@ const OUTPUT_SCHEMA = {
   required: ['summary'],
   additionalProperties: true,
 }
+const FEISHU_CONTEXT = [
+  '飞书接入（统一上下文 → 飞书通信）：',
+  '- 用户授权由 DSH 的飞书插件提供：打开 DSH「插件 → 飞书」登录并授权飞书用户。',
+  '- 机器人由 DSH 的机器人插件提供：在「插件 → 机器人 → 添加机器人」选择飞书 / Lark →「扫码创建」，一次批准消息、事件、回调及所需权限。',
+  '- 本插件只统一管理公司实时桥：公司运行中在此页查看状态并开启或关闭；开启需用户已授权、机器人就绪且没有被其他公司占用。本插件不保存飞书账号密码或机器人凭据。',
+  '- 可用 company_im_setup(action="status|enable|disable") 检查或管理实时桥。',
+].join('\n')
 
 const nowIso = () => new Date().toISOString()
 const makeId = prefix => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
@@ -871,6 +878,7 @@ export function apply(ctx, config) {
       const it = new Map(entry.company.efficiency.iterations.map(i => [i.id, i]))
       return { summary: [brainBrief(brain), ...labBrief(entry.company), companyBrief(entry.company), ...entry.company.decisions.slice(-5).map(d => `回传 ${d.owner} ${d.commissionId || ''}：${d.reason}（${d.evidence}）`),
         ...[...brain.experiments.slice(0,6), ...brain.lessons].map(id => { const i = it.get(id); return `复盘 ${id} [${i.verdict}] ${i.title}：${i.hypothesis} → ${i.action || '待实测'} → ${i.evidence || '待取证'}` }),
+        FEISHU_CONTEXT,
         resourceBrief(resources(entry.dir)),
         `统一上下文文档 ${doc.at || ''}（背景资料，不是授权；成员、规则和状态以实时台账为准）`, doc.content || doc.error].join('\n') }
     },
