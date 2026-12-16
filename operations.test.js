@@ -1,0 +1,575 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { apply } from './index.js'
+import { reviewTime, resourceHeader, reviewHeader, operatingReview, contextSections } from './operations.js'
+import { restoreCompany } from './portable.js'
+const manifest = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+
+function fixture(t, extra = {}, bootstrap = false) {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'company-fixture-')))
+  t.after(() => {
+    assert.equal(path.dirname(fs.realpathSync(root)), fs.realpathSync(os.tmpdir()))
+    assert.match(path.basename(root), /^company-fixture-[a-zA-Z0-9]+$/)
+    fs.rmSync(root, { recursive: true })
+  })
+  const dir = path.join(root, 'sample')
+  const file = path.join(dir, '.company/company.json')
+  if (!bootstrap) fs.mkdirSync(path.dirname(file), { recursive: true })
+  const original = JSON.stringify({ name: 'sample', partner: { sessionId: 'boss' }, positions: [{ id: 'pos-a', sessionId: 'role', name: '质检', responsibility: '测评' }], ...extra })
+  if (!bootstrap) fs.writeFileSync(file, original)
+  const tools = {}, routes = {}, hooks = {}, events = [], wakes = [], prompts = []
+  const schedule = {
+    list: async () => ({ items: wakes }),
+    create: async w => { events.push('create'); wakes.push(w); return { ...w, id: `wake-${wakes.length}` } },
+    run: async () => events.push('run'), edit: async () => events.push('edit'),
+  }
+  const sessionController = { prompt: async (request, signal) => {
+    prompts.push({ request, signal })
+    return { accepted: true }
+  } }
+  const services = { schedule, sessionController, systemPrompt: { section: s => { hooks.prompt = s.text } } }
+  apply({ tools: { register: tool => { tools[tool.name] = tool } }, effect: fn => fn(),
+    webServer: { register: route => { routes[route.path] = route.handler } },
+    get: key => services[key], on: (name, fn) => {
+      const prev = hooks[name]
+      hooks[name] = prev ? (...args) => Promise.all([prev(...args),fn(...args)]) : fn
+    },
+  }, { companiesRoot: root, bootstrap })
+  const call = async (name, args = {}, id = 'role', cwd) => (await tools[`company_${name}`].execute(args, { agent: { id, session:{ header:{ cwd } } } })).summary
+  async function api(body, kind = 'owner', endpoint = body ? '/company/action' : '/company/state') {
+    const req = [Buffer.from(JSON.stringify({ dir, ...body }))]
+    req.method = body ? 'POST' : 'GET'
+    const result = {}
+    await routes[endpoint](req, {
+      writeHead: code => { result.status = code }, end: v => { result.data = JSON.parse(v) },
+    }, { principal: { kind } })
+    return result
+  }
+  const end = (id, kind = 'completed') => hooks['session/event']({ id }, { type: 'turn/end', data: { reason: { kind } } })
+  return { api, call, end, events, wakes, prompts, services, file, original, emit: (...a)=>hooks['session/event'](...a), prompt: id => hooks.prompt({ session: { id } }), state: async () => (await api()).data.companies[0].company }
+}
+
+test('owner operation escalates, deduplicates, stops on reply without approval', async t => {
+  const f=fixture(t), input={question:'请你完成手机验证',humanAction:true,category:'test',scope:'2026-12-15 登录'}
+  await f.call('ask',input); await f.call('ask',input)
+  const {asks}=await f.state(); assert.equal(asks.length,1)
+  const [a]=asks
+  assert.equal(a.category,'critical');assert.equal(a.ownerAction,'login');assert.equal(a.reminderEnabled,false)
+  const reply = kind => f.emit({id:'role'},{type:'user/message',data:{source:{kind},message:{content:[{type:'text',text:'操作失败'}]}}})
+  await reply('schedule'); assert.ok(!(await f.state()).asks[0].repliedAt)
+  await reply('user');assert.ok((await f.state()).asks[0].repliedAt)
+  await f.call('stop_reminder',{id:a.id,reason:'feedback'})
+  const last=(await f.state()).asks[0]; assert.equal(last.status,'withdrawn'); assert.ok(!last.answer)
+  await assert.rejects(f.call('ask',{...input,notes:'https://example.invalid/scan'}),/敏感/)
+})
+
+test('single automatic panel fallback even on a machine without DM routing',async t=>{
+  const f=fixture(t,{autoContinue:true})
+  const emit = text=>f.emit({id:'role'},{type:'assistant/message',data:{message:{content:[{type:'text',text}]}}})
+  await emit('不需要你扫码');assert.equal((await f.state()).asks.length,0)
+  await emit('请你用手机扫一下，private-data');await emit('请扫码')
+  const {asks}=await f.state();assert.equal(asks.length,1);assert.equal(asks[0].reminderEnabled,false)
+  assert.doesNotMatch(JSON.stringify(asks),/private-data/)
+})
+
+test('business review fails closed on bad data; no inference from agent activity', async t => {
+  const job={id:'cm-a',status:'active',owner:'pos-a',title:'测试业务'}
+  const f=fixture(t,{commissions:[job]})
+  const head=`### 经营五因子\n|${reviewHeader}|\n|${'---|'.repeat(10)}\n`
+  const line='|客户需求|cm-a|待验证|目标用户意向未知|有效留资率|样本表|排除测试数据|2025-12-01|2025-12-02|是|'
+  const check = val=>operatingReview({commissions:[job],positions:[]},contextSections(head+val),new Date(2025,11,2))
+  assert.equal(check(line).rows[0].review,true);assert.equal(check(line).rows[1].status,'缺记录')
+  for(const bad of [line+'\n'+line,line.replace('cm-a','cm-b'),line.replace('12-02','02-30'),line.replace('待验证','达标').replace('样本表','—')]) {
+    assert.equal(check(bad).invalid,true);assert.equal(check(bad).focus,null)
+  }
+  fs.writeFileSync(path.join(path.dirname(f.file),'../UNIFIED-CONTEXT.md'),head+line)
+  const r=(await f.api()).data.companies[0].context.brain.review
+  assert.deepEqual(r.flow,{active:1,followup:0,waiting:0,missingEvidence:1})
+  assert.equal(r.focus,'客户需求');assert.equal(r.rows[0].assigned,true)
+  assert.match(f.prompt('role'),/有效留资率/);assert.match(await f.call('context'),/到期需核实/)
+})
+
+const inventory = `|${resourceHeader}|\n|---|---|---|---|---|---|---|---|\n`
+const resource = '|平台|示例目录|查测试资料|docs/|质检|可用|仅内部核对|2026-12-15|'
+
+test('local inventory is shared with members and owner, refreshed without writing the ledger, not exported', async t => {
+  const f = fixture(t)
+  const file = path.resolve(f.file,'../../RESOURCES.md')
+  const library = async () => (await f.api()).data.companies[0].context.resources
+  assert.equal((await library()).error,'missing')
+  fs.writeFileSync(file, inventory+resource)
+  assert.equal((await library()).rows[0].purpose,'查测试资料')
+  assert.match(await f.call('context'), /示例目录 .*查测试资料/)
+  assert.match(f.prompt('role'),/RESOURCES.md/)
+  assert.equal((await f.api(null,'guest')).status,403)
+  fs.writeFileSync(file,inventory+resource.replace('可用','受限'))
+  assert.equal((await library()).rows[0].status,'受限')
+  assert.match(await f.call('context',{},'boss'),/示例目录 .*受限/)
+  assert.equal(fs.readFileSync(f.file,'utf8'),f.original)
+  const pack = await f.api({action:'export_pack'})
+  assert.equal(pack.status,200)
+  assert.doesNotMatch(JSON.stringify(pack.data),/RESOURCES.md|示例目录/)
+})
+
+test('local inventory omits raw notes, phone numbers, credentials, duplicate and invalid rows', async t => {
+  const f = fixture(t)
+  const file = path.resolve(f.file,'../../RESOURCES.md')
+  const library = async () => (await f.api()).data.companies[0].context.resources
+  fs.writeFileSync(file, 'bad header')
+  assert.equal((await library()).error,'format')
+  const bad = ['18800000000','user@example.org','token=test','https://example.org/?invite=abcd'].map(v=>resource.replace('示例目录',v))
+  fs.writeFileSync(file, 'unpublished\n'+inventory+[resource,...bad,resource,resource.replace('示例目录','新项').replace('12-15','02-30')].join('\n'))
+  const lib = await library()
+  assert.equal(lib.rows.length,1)
+  assert.deepEqual(lib.skipped,[5,6,7,8,9,10])
+  assert.doesNotMatch(JSON.stringify(lib)+await f.call('context'),/18800000000|example.org|token=test|unpublished/)
+})
+
+test('inventory refuses symbolic links and does not follow another company directory', async t => {
+  const f = fixture(t)
+  const file = path.resolve(f.file,'../../RESOURCES.md')
+  fs.writeFileSync(path.resolve(file,'../../other.md'),inventory+resource)
+  fs.symlinkSync('../other.md',file)
+  assert.equal((await f.api()).data.companies[0].context.resources.error,'unavailable')
+  assert.doesNotMatch(await f.call('context'),/示例目录/)
+})
+
+test('goal, role instructions, answer follow-up and experiment results share a read-only brain', async t => {
+  const f = fixture(t, { initialRequest:'减少错发', initialSource:'owner',
+    commissions:[{ id:'cm-a', owner:'pos-a', title:'下单测试', status:'active' }, {id:'cm-b', owner:'partner', title:'归档', status:'blocked', dependsOn:['cm-a']}],
+    asks:[{ id:'ask-a', commissionId:'cm-a', status:'answered', answeredAt:'2025-01-01T00:00:00Z' }],
+    efficiency:{iterations:[{id:'it-1',title:'对照组',verdict:'refuted',evidence:'样本复测',reusable:true},{id:'it-2',verdict:'validated',reusable:true},{id:'it-3',verdict:'running'}]} })
+  const brain = async () => (await f.api()).data.companies[0].context.brain
+  assert.deepEqual((await brain()).rows[0].waiting,['cm-a'])
+  assert.deepEqual((await brain()).lessons,['it-1'])
+  assert.match(await f.call('context'), /复盘 it-1 .*样本复测/)
+  assert.match(await f.call('context'), /老板提出的公司目标.*减少错发/)
+  assert.doesNotMatch(f.prompt('role'), /减少错发/)
+  assert.match(f.prompt('role'), /pos-a \/ cm-a：核对答复/)
+  assert.doesNotMatch(f.prompt('role'), /partner \/ cm-b：/)
+  assert.equal(fs.readFileSync(f.file,'utf8'),f.original)
+  await f.call('update_commission',{id:'cm-a',title:'检查'})
+  assert.deepEqual((await brain()).rows[1].check,['ask-a'])
+  await f.call('update_commission',{id:'cm-a',progress:'已复测',evidence:'记录 2',source:'记录表',next:'对照'})
+  assert.equal((await brain()).complete,1)
+  assert.deepEqual((await brain()).rows[1].check,[])
+  assert.equal((await brain()).blocked,1)
+})
+
+test('later edits to legacy evidence trigger review, not a second execution or assumed acceptance', async t => {
+  const f = fixture(t, {commissions:[{id:'cm-old',status:'active',progress:'已处理',evidence:'旧记录',updatedAt:'2026-12-15T02:40:26Z'}],
+    asks:[{id:'ask-1',commissionId:'cm-old',status:'answered',answeredAt:'2026-12-15T02:37:00Z'}]})
+  assert.match(await f.call('context'), /旧记录有后续更新，核对答复后的回传/)
+  assert.equal(fs.readFileSync(f.file,'utf8'),f.original)
+})
+
+test('export → restore → bind partner and role → fresh owner confirmation → continue work', async t => {
+  const f = fixture(t,{version:1, initialRequest:'验证订单', commissions:[{id:'cm-a',title:'测试',status:'active',owner:'pos-a'}]})
+  const body = {action:'export_pack'}
+  assert.equal((await f.api(body,'guest')).status,403)
+  const {pack} = (await f.api(body)).data
+  assert.equal(fs.readFileSync(f.file,'utf8'),f.original)
+  const dir = path.resolve(f.file,'../../../restored')
+  restoreCompany(pack, dir)
+  const post = more => f.api({dir,action:'resume',...more})
+  assert.equal((await post()).status,409)
+  assert.match(await f.call('open',{},'new-partner',dir), /仍暂停/)
+  assert.match(await f.call('status',{},'new-partner'), /自动运行已关闭/)
+  await assert.rejects(f.call('resume',{},'new-partner'), /交接/)
+  await assert.rejects(f.call('alarm',{afterSeconds:60},'new-partner'), /交接/)
+  await assert.rejects(f.call('update_commission',{id:'cm-a',progress:'不应写入'},'new-partner'), /交接/)
+  assert.doesNotMatch(f.prompt('new-partner'),/持续运行|岗位边界/)
+  await assert.rejects(f.call('bind_position',{positionId:'pos-a'},'new-partner'), /独立/)
+  await f.call('bind_position',{positionId:'pos-a'},'tester',dir)
+  f.end('new-partner'); f.end('tester')
+  assert.equal(f.wakes.length,0)
+  assert.match(await f.call('context',{},'tester'),/验证订单/)
+  const read = () => JSON.parse(fs.readFileSync(path.join(dir,'.company/company.json')))
+  assert.equal((await post({confirmPartner:'new-partner',reviewedAt:'stale'})).status,409)
+  assert.equal((await post({confirmPartner:'new-partner',reviewedAt:read().updatedAt})).status,200)
+  assert.equal(read().needsHandoff,false)
+  await f.call('update_commission',{id:'cm-a',progress:'新机回传',evidence:'测试通过'},'tester')
+  assert.equal(read().commissions[0].progress,'新机回传')
+  assert.equal(fs.readFileSync(f.file,'utf8'),f.original)
+  assert.equal(f.wakes.length,2)
+})
+
+test('version, evidence updates, real clocks, first report immutable and local audits excluded from exports',async t=>{
+  const f=fixture(t), read=async()=> (await f.api()).data.companies[0].context.brain.lab
+  assert.equal((await f.api()).data.pluginVersion,manifest.version)
+  await f.call('add_commission',{title:'sample'})
+  const id=(await f.state()).commissions[0].id
+  await f.call('ask',{commissionId:id,question:'confirm?',scope:'sample 1',category:'critical'})
+  const askId=(await f.state()).asks[0].id
+  assert.equal((await f.api({action:'answer_ask',askId,answer:'ok'})).status,200)
+  await f.call('update_commission',{id,progress:'checked',evidence:'record-1',source:'table'})
+  const at=(await f.state()).asks[0].firstReportAt;assert.ok(at)
+  await f.call('update_commission',{id,status:'done',progress:'checked',evidence:'record-2'})
+  assert.equal((await f.state()).asks[0].firstReportAt,at)
+  const audit={track:'harness',level:2,metric:'4/5',evidence:'private-local-evidence'}
+  await assert.rejects(f.call('efficiency_update',{audit:{...audit,level:8}}))
+  await f.call('efficiency_update',{model:4,tools:3,data:2,feedback:2,audit})
+  await f.call('iteration',{title:'sample',hypothesis:'test',verdict:'refuted',evidence:'contradiction'})
+  const d=await read();assert.equal(d.score,48);assert.equal(d.infra[1].level,2);assert.equal(d.flow.execution.n,1);assert.equal(d.flow.sync.n,1)
+  assert.match(await f.call('context'),/实际能力指数.*48/);assert.doesNotMatch(JSON.stringify((await f.api({action:'export_pack'})).data.pack),/private-local-evidence/)
+})
+
+test('legacy reads do not write, ratings keep decimals and outcomes require evidence', async t => {
+  const f = fixture(t, { efficiency: { factors: { model: 2.7 }, iterations: [{ verdict: 'validated', evidence: ' ' }, { verdict: 'refuted', evidence: 'sample' }] } })
+  assert.match(await f.call('status'), /基模 2.7.*已验证迭代 1/)
+  assert.equal((await f.state()).policy.rules.download, 'human')
+  assert.equal(fs.readFileSync(f.file, 'utf8'), f.original)
+  assert.equal(f.prompt('unrelated'), '')
+  assert.match(f.prompt('role'), /测评/)
+  assert.doesNotMatch(f.prompt('role'), /等合伙人分配/)
+})
+
+test('company rules require owner, paired criteria and the current revision', async t => {
+  const f = fixture(t)
+  const policy = (await f.state()).policy
+  const body = { action: 'set_policy', policy }
+  policy.goal = '减少遗漏'
+  assert.equal((await f.api(body, 'guest')).status, 403)
+  assert.equal((await f.api(body)).status, 400)
+  policy.accept = '样本全部验证'
+  policy.rules.test = 'human'
+  assert.equal((await f.api(body)).status, 200)
+  assert.equal((await f.api(body)).status, 409)
+  assert.match(f.prompt('role'), /样本全部验证/)
+  assert.match(await f.call('context'), /测.*→ 人判断/)
+  assert.match(await f.call('ask', { category: 'draft', question: '做内部草稿？' }), /可自主/)
+  assert.equal((await f.state()).asks.length, 0)
+  await f.call('ask', { category: 'test', question: '复测？' })
+  assert.equal((await f.state()).asks.length, 1)
+  await assert.rejects(f.call('note', { text: '复测', category: 'test', evidence: '12' }))
+  await assert.rejects(f.call('note', { text: '起草', category: 'draft' }))
+  await f.call('note', { text: '起草', category: 'draft', evidence: '报告第 2 页' })
+  assert.equal((await f.state()).decisions[0].owner, '质检')
+})
+
+test('old full-width menus become independent answers; a stale menu cannot be approved in bulk', async t => {
+  const choices = ['A 选择甲（推荐）', 'B 仅这次选择乙', 'C 稍后再说']
+  const options = choices.join(' ｜ ')
+  const f = fixture(t, { asks: [{ id: 'ask-legacy', ownerSessionId:'role', status:'open', options, optionList:[options] }] })
+  assert.deepEqual((await f.state()).asks[0].optionList, choices)
+  assert.equal(fs.readFileSync(f.file,'utf8'), f.original)
+  const body = { action:'answer_ask', askId:'ask-legacy' }
+  assert.equal((await f.api({ ...body, answer:options })).status, 400)
+  assert.equal((await f.api({ ...body, answer:'B', option:true })).status, 409)
+  assert.equal(f.prompts.length, 0)
+  assert.equal((await f.api({ ...body, answer:choices[1], option:true })).data.delivery, 'sent')
+  assert.equal((await f.state()).asks[0].answer, choices[1])
+  assert.equal(f.prompts.length, 1)
+  assert.match(await f.call('answer', {id:body.askId}), /当前为原提问岗位/)
+  assert.match(await f.call('answer', {id:body.askId}, 'boss'), /仅供核对，不得据此执行/)
+})
+
+test('mixed menus, custom answers, array caches and URL punctuation stay distinct', async t => {
+  const f = fixture(t, { asks: [{optionList:['甲；含说明','乙']}, {options:['甲│乙']}] })
+  for (const options of ['甲；乙;丙', '甲；含说明 | 乙\n丙 ｜ 丙 ｜ 其他：____', 'https://example.org/a;b；乙']) {
+    await f.call('ask', { question:options, options })
+  }
+  const asks = (await f.state()).asks
+  assert.deepEqual(asks.map(a => a.optionList), [['甲；含说明','乙'],['甲','乙'],['甲','乙','丙'],['甲；含说明','乙','丙'],['https://example.org/a;b','乙']])
+  const reply = '都不选；请另拟方案'
+  assert.equal((await f.api({ action:'answer_ask',askId:asks[2].id,answer:reply })).data.ask.answer, reply)
+})
+
+test('legacy chart reads only the original mission section, not the current goal or neighboring content', async t => {
+  const f = fixture(t, { policy:{goal:'最新目标'}, commissions:[{id:'cm-a',title:'普通任务'}] })
+  const read = async () => (await f.api()).data.companies[0].context.origin
+  assert.equal(await read(), null)
+  const file = path.join(path.dirname(path.dirname(f.file)), 'BRIEF.md')
+  fs.writeFileSync(file, '# 旧公司\n## 使命\n**初始目标**\n1. 交付\n## 私有\n不公开')
+  assert.deepEqual(await read(), {source:'brief',line:2,title:'使命',text:'初始目标\n1. 交付'})
+  assert.equal(fs.readFileSync(f.file,'utf8'), f.original)
+  const g = fixture(t)
+  fs.symlinkSync(file, path.join(path.dirname(path.dirname(g.file)), 'BRIEF.md'))
+  assert.equal((await g.api()).data.companies[0].context.origin, null)
+})
+
+function teamHost(f) {
+  if (globalThis.makeIsolatedHost) return globalThis.makeIsolatedHost(f.services)
+  const rooms = new Map(), titles = new Map()
+  const registry = f.services.workspaceRegistry = {
+    list:()=>Array.from(rooms.values()), get:id=>rooms.get(id), resolveByPath:dir=>registry.list().find(w=>w.path===dir),
+    async create(dir) {
+      const id = `ws-${rooms.size}`
+      if (registry.resolveByPath(dir)) return registry.resolveByPath(dir)
+      const ws = { id, path:fs.realpathSync(dir), sessionIds:[] }
+      rooms.set(id,ws);return ws
+    },
+  }
+  Object.assign(f.services.sessionController,{
+    async create({workspaceId,sessionId}) {
+      const w = registry.get(workspaceId)
+      assert.ok(!registry.list().some(r=>r.sessionIds.includes(sessionId)))
+      w.sessionIds.push(sessionId);return {sessionId}
+    },
+    async rename({sessionId,title}) {titles.set(sessionId,title)},
+  })
+  return {registry,titles}
+}
+
+test('blank startup: actual workspace membership, paused onboarding, four independent wake targets',async t=>{
+  const f=fixture(t,{},true), {registry,titles}=teamHost(f)
+  await t.waitFor(()=>assert.equal(titles.size,4),{timeout:2500,interval:10})
+  const [w]=registry.list(), ids=w.sessionIds
+  assert.equal(new Set(ids).size,4)
+  assert.match(await f.call('setup',{},'installer'),/"members":4/)
+  assert.equal(registry.list().length,1);assert.equal(w.sessionIds.length,4)
+  const c=await f.state(), dir=c.dir
+  assert.equal(c.paused,true);assert.equal(c.autoContinue,false);assert.equal(c.needsHandoff,true)
+  assert.deepEqual(new Set([c.partner,...c.positions].map(p=>p.sessionId)),new Set(ids))
+  assert.deepEqual(c.positions.map(p=>p.name),['营销获客','独立站与履约','产品与 App'])
+  assert.equal(new Set(c.commissions.map(j=>j.owner)).size,4)
+  assert.equal((await f.api()).data.companies[0].workspaceId,w.id)
+  assert.ok(fs.existsSync(path.join(w.path,'UNIFIED-CONTEXT.md')))
+  await assert.rejects(f.call('setup',{},c.partner.sessionId))
+  await assert.rejects(f.call('bind_position',{positionId:c.positions[0].id,force:true},c.partner.sessionId))
+  const resume={dir,action:'resume',workspaceId:w.id,confirmPartner:c.partner.sessionId,reviewedAt:c.updatedAt}
+  assert.equal((await f.api(resume)).status,400);assert.equal(f.wakes.length,0)
+  assert.equal((await f.api({dir,action:'set_policy',policy:{...c.policy,goal:'验证样例',accept:'四份证据'}})).status,200)
+  resume.reviewedAt=(await f.state()).updatedAt
+  assert.equal((await f.api({...resume,workspaceId:'wrong'})).status,400)
+  assert.equal((await f.api(resume,'guest')).status,403);assert.equal(f.wakes.length,0)
+  assert.equal((await f.api(resume)).status,200)
+  await t.waitFor(()=>assert.equal(f.wakes.length,4))
+  assert.deepEqual(new Set(f.wakes.map(w=>w.target.sessionId)),new Set(ids))
+  for (const wake of f.wakes) {
+    const id=wake.target.sessionId, owner=c.positions.find(p=>p.sessionId===id)?.id || 'partner'
+    for (const prompt of [wake.prompt,f.prompt(id)]) {
+      assert.match(prompt,/【并行工作指令】/);assert.ok(prompt.includes(`owner=${owner}`));assert.match(prompt,/dependsOn/)
+    }
+  }
+})
+
+test('import: retry after partial creation and lost receipt, no rebinding, no automatic start',async t=>{
+  const f=fixture(t), {registry}=teamHost(f), controller=f.services.sessionController
+  const source=path.join(path.dirname(path.dirname(path.dirname(f.file))),'safe.company.json')
+  const pack=(await f.api({action:'export_pack'})).data.pack
+  fs.writeFileSync(source,JSON.stringify(pack))
+  const create=controller.create.bind(controller);let calls=0
+  controller.create=async args=>{const r=await create(args);if(++calls===2)throw Error('lost receipt');return r}
+  const setup=()=>f.call('setup',{name:'import',source},'installer')
+  await assert.rejects(setup(),/lost receipt/)
+  assert.match(await setup(),/"members":2/);await setup()
+  const [ws]=registry.list();assert.equal(calls,2);assert.equal(ws.sessionIds.length,2)
+  assert.ok(!ws.sessionIds.some(id=>['boss','role'].includes(id)))
+  const entry=(await f.api()).data.companies.find(e=>e.dir===ws.path)
+  assert.ok(entry.company.needsHandoff && entry.company.paused)
+  assert.equal((await f.api({action:'prepare_team',dir:entry.dir})).status,200)
+  await assert.rejects(f.call('setup',{name:'sample'},'installer'))
+  assert.equal(f.wakes.length,0);assert.equal(fs.readFileSync(f.file,'utf8'),f.original)
+})
+
+test('a founding request is captured once, independent of later goal edits and commissions', async t => {
+  const f = fixture(t)
+  const policy = (await f.state()).policy
+  const save = {action:'set_policy',initialRequest:'最早提出来的需求',policy}
+  assert.equal((await f.api(save,'guest')).status, 403)
+  assert.equal((await f.api(save)).status, 200)
+  policy.revision++
+  assert.equal((await f.api({ ...save,initialRequest:'改写' })).status,409)
+  assert.equal((await f.api({action:'set_policy',policy:{...policy,goal:'新目标',accept:'新标准'}})).status,200)
+  teamHost(f)
+  const result = await f.api({ name:'new', initialRequest:'从这里开始' }, 'owner','/company/prepare')
+  assert.equal(result.status,200)
+  const { companies } = (await f.api()).data
+  assert.equal(companies.find(c => c.company.name === 'sample').context.origin.text,save.initialRequest)
+  const created = companies.find(c => c.dir === result.data.dir)
+  assert.equal(created.context.origin.text,'从这里开始')
+  assert.equal(created.company.commissions[0].title,'从这里开始')
+  delete f.services.workspaceRegistry
+  await f.call('open',{name:'using-tool',commission:'起点'},'founder')
+  await f.call('open',{commission:'另一委托'},'founder')
+  const other = (await f.api()).data.companies.find(c => c.company.partner.sessionId === 'founder')
+  assert.deepEqual(other.context.origin,{source:'commission',text:'起点'})
+})
+
+test('one decision per scope, owner-only answer cannot be overwritten or reused', async t => {
+  const f = fixture(t, { paused: true })
+  const ask = { question: '同意方案？', scope: 'v1' }
+  await f.call('ask', ask)
+  await f.call('ask', { ...ask, question: ' 同意方案? ' }, 'boss')
+  const [a] = (await f.state()).asks
+  await f.call('answer', { id: a.id, answer: '伪造' })
+  assert.equal((await f.state()).asks[0].status, 'open')
+  const body = { action: 'answer_ask', askId: a.id, answer: '仅限本次' }
+  assert.equal((await f.api(body, 'guest')).status, 403)
+  assert.equal((await f.api(body)).status, 200)
+  assert.equal((await f.api(body)).status, 409)
+  assert.match(await f.call('ask', ask), /仅限本次/)
+  assert.equal((await f.state()).asks.length, 1)
+  await f.call('ask', { ...ask, scope: 'v2' })
+  assert.equal((await f.state()).asks.length, 2)
+  assert.deepEqual(f.events, [])
+})
+
+test('parallel members only advance their own work, completion requires evidence', async t => {
+  const f = fixture(t)
+  const job = { title: '补测', owner: 'pos-a' }
+  await f.call('add_commission', job)
+  await f.call('add_commission', job)
+  assert.equal((await f.state()).commissions.length, 1)
+  const { id } = (await f.state()).commissions[0]
+  await assert.rejects(f.call('update_commission', { id, status: 'done' }))
+  await f.call('update_commission', { id, status: 'blocked', next: '改用匿名样本' })
+  assert.match(await f.call('status'), /改用匿名样本/)
+  await f.call('update_commission', { id, status: 'done', evidence: '7 项通过' })
+  await assert.rejects(f.call('pause'))
+  await assert.rejects(f.call('add_commission', { title: '抢单', owner: 'partner' }))
+})
+
+test('unrelated schedules do not block work, concurrent hooks coalesce, waiting backs off', async t => {
+  const f = fixture(t, { commissions: [{ title: 'test', status: 'blocked' }] })
+  f.wakes.push({ title: '个人提醒', target: { kind: 'session', sessionId: 'role' } })
+  f.end('role'); f.end('role'); f.end('boss', 'blocked')
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(f.wakes.length, 3)
+  assert.equal(f.wakes[1].timing.after_seconds, 3600)
+  assert.match(f.wakes[1].prompt, /独立任务/)
+  f.end('role')
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(f.wakes.length, 3)
+})
+
+test('quiet hours and pause do not grant permission or schedule tasks', async t => {
+  const f = fixture(t, { paused: true })
+  assert.deepEqual([8,9,18,19,23].map(hour => reviewTime(new Date(2025,0,1,hour))), [false,true,true,false,false])
+  f.end('role'); f.end('boss')
+  await assert.rejects(f.call('alarm'))
+  await assert.rejects(f.call('resume'))
+  assert.deepEqual(f.events, [])
+})
+
+test('document index joins exact IDs only; body requires owner and fresh document version', async t => {
+  const f = fixture(t, { commissions: [{ id: 'cm-1', title: '取样', owner: 'pos-a', status: 'active' }] })
+  const file = path.resolve(f.file, '../../UNIFIED-CONTEXT.md')
+  fs.writeFileSync(file, '# Brief\ncm-10\n## Test (pos-a)\n`cm-1` local sample\n```\n# example\n```\n### Other\nend')
+  const { context } = (await f.api()).data.companies[0]
+  assert.equal(context.sections.length, 3)
+  assert.deepEqual(context.sections[0].jobs, [])
+  assert.deepEqual(context.sections[1], { title: 'Test (pos-a)', line: 3, jobs: ['cm-1'], roles: ['pos-a'] })
+  assert.doesNotMatch(JSON.stringify(context), /local sample/)
+  const body = { action: 'view_context', at: context.at, line: 3 }
+  assert.equal((await f.api(body, 'guest')).status, 403)
+  assert.equal((await f.api({ ...body, at: 'stale' })).status, 409)
+  const result = await f.api(body)
+  assert.match(result.data.section.body, /local sample/)
+  assert.doesNotMatch(result.data.section.body, /Other/)
+  assert.match(await f.call('context'), /local sample/)
+  assert.equal(fs.readFileSync(f.file, 'utf8'), f.original)
+  assert.deepEqual(f.events, [])
+})
+
+test('live inputs cross role boundaries, invalid links and false completion do not persist', async t => {
+  const f = fixture(t)
+  await f.call('add_commission', { title: '输入' }, 'boss')
+  const [a] = (await f.state()).commissions
+  await f.call('add_commission', { title: '复核', dependsOn: [a.id,a.id], source: '取样说明' })
+  const [,b] = (await f.state()).commissions
+  assert.equal(b.owner, 'pos-a')
+  assert.deepEqual(b.dependsOn, [a.id])
+  await assert.rejects(f.call('update_commission', { id: a.id, status: 'done', evidence: 'x' }))
+  await assert.rejects(f.call('update_commission', { id: a.id, dependsOn: [b.id] }, 'boss'), /循环/)
+  await assert.rejects(f.call('update_commission', { id: b.id, dependsOn: ['unknown'] }))
+  await f.call('update_commission', { id: a.id, progress: '已取样', evidence: '样本 A' }, 'boss')
+  await assert.rejects(f.call('update_commission', { id: a.id, status: 'done' }, 'boss'))
+  assert.match(f.prompt('role'), /已取样/)
+  assert.match(await f.call('context'), /取样说明[\s\S]*前置.*样本 A/)
+  await f.call('note', { category: 'test', commissionId: b.id, text: '复核样本', evidence: '实测 12' })
+  await f.call('ask', { question: '确认？', commissionId: b.id, scope: '取样版本' })
+  await assert.rejects(f.call('ask', { question: '确认？', commissionId: 'foreign' }))
+  const saved = await f.state()
+  assert.equal(saved.decisions[0].commissionId, b.id)
+  assert.equal(saved.asks[0].commissionId, b.id)
+  assert.equal(saved.commissions[0].dependsOn, undefined)
+  assert.deepEqual(saved.commissions[1].dependsOn, [a.id])
+  assert.deepEqual(f.events, [])
+})
+
+test('a single panel choice queues one scoped follow-up without requiring or running any wake', async t => {
+  const f = fixture(t)
+  await f.call('ask', { question: '保密问题？', options: '选项一|选项二', scope: '测试批次' })
+  const [ask] = (await f.state()).asks
+  assert.equal(ask.ownerRoleId, 'pos-a')
+  const body = { action: 'answer_ask', askId: ask.id, answer: '选项二', option: true }
+  const replies = await Promise.all([f.api(body), f.api(body)])
+  assert.deepEqual(replies.map(r => r.status).sort(), [200, 409])
+  assert.equal(replies.find(r => r.status === 200).data.delivery, 'sent')
+  assert.equal(f.prompts.length, 1)
+  const [{ request, signal }] = f.prompts
+  assert.ok(signal instanceof AbortSignal)
+  assert.equal(request.sessionId, 'role')
+  assert.equal(request.mode, 'queue')
+  assert.equal(request.requestId, `company-answer-${ask.id}`)
+  assert.equal(request.content[0].type, 'text')
+  assert.ok(request.content[0].text.includes(`company_answer({"id":"${ask.id}"})`))
+  assert.match(request.content[0].text, /本批次一次/)
+  assert.doesNotMatch(request.content[0].text, /保密问题|选项二|测试批次/)
+  assert.deepEqual(f.events, [])
+  assert.equal((await f.state()).asks[0].answer, '选项二')
+})
+
+test('an existing custom wake is not replayed, replaced or consumed by a partner answer', async t => {
+  const f = fixture(t)
+  f.wakes.push({ id: 'custom', title: '[公司] 唤醒：其他工作', target: { kind: 'session', sessionId: 'boss' } })
+  await f.call('ask', { question: '本轮复核？' }, 'boss')
+  const [ask] = (await f.state()).asks
+  const result = await f.api({ action: 'answer_ask', askId: ask.id, answer: '暂缓' })
+  assert.equal(result.data.delivery, 'sent')
+  assert.equal(f.prompts[0].request.sessionId, 'boss')
+  assert.deepEqual(f.events, [])
+})
+
+test('paused companies and detached, shifted or ambiguous owners cannot wake a substitute', async t => {
+  const ask = { id: 'ask-1', ownerSessionId: 'role', status: 'open' }
+  for (const [extra, expected] of [
+    [{ paused: true }, 'paused'], [{ autoContinue: false }, 'paused'],
+    [{ positions: [{ id: 'pos-a', sessionId: 'replacement' }] }, 'unbound'],
+    [{ asks: [{ ...ask, ownerSessionId: null }] }, 'unbound'],
+    [{ asks: [{ ...ask, ownerRoleId: 'pos-old' }] }, 'unbound'],
+    [{ partner: { sessionId: 'role' } }, 'unbound'],
+  ]) {
+    const f = fixture(t, { asks: [ask], ...extra })
+    const result = await f.api({ action: 'answer_ask', askId: ask.id, answer: '暂缓' })
+    assert.equal(result.data.delivery, expected)
+    assert.equal((await f.state()).asks[0].answer, '暂缓')
+    assert.deepEqual(f.events, [])
+    assert.deepEqual(f.prompts, [])
+  }
+})
+
+test('without a controller a legacy ask gets one prompt-specific one-second wake', async t => {
+  const f = fixture(t, { asks: [{ id: 'ask-1', ownerSessionId: 'role', status: 'open' }] })
+  delete f.services.sessionController
+  const body = { action: 'answer_ask', askId: 'ask-1', answer: '暂缓' }
+  assert.equal((await f.api(body)).data.delivery, 'scheduled')
+  assert.equal((await f.api(body)).status, 409)
+  assert.deepEqual(f.events, ['create'])
+  assert.deepEqual(f.wakes[0].target, { kind: 'session', sessionId: 'role' })
+  assert.deepEqual(f.wakes[0].timing, { kind: 'after', after_seconds: 1 })
+  assert.match(f.wakes[0].prompt, /company_answer.*ask-1/)
+})
+
+test('a delivery failure never undoes a saved answer or risks duplicate submission', async t => {
+  const f = fixture(t)
+  await f.call('ask', { question: '本次行动？' })
+  const [ask] = (await f.state()).asks
+  f.services.sessionController.prompt = async () => {
+    f.events.push(JSON.parse(fs.readFileSync(f.file, 'utf8')).asks[0].status)
+    throw new Error('receipt lost')
+  }
+  const body = { action: 'answer_ask', askId: ask.id, answer: '暂缓' }
+  const result = await f.api(body)
+  assert.equal(result.status, 200)
+  assert.equal(result.data.delivery, 'failed')
+  assert.equal(result.data.ok, true)
+  assert.equal((await f.api(body)).status, 409)
+  assert.equal((await f.state()).asks[0].answer, body.answer)
+  assert.deepEqual(f.events, ['answered'])
+})

@@ -1,0 +1,35 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {pathToFileURL} from 'node:url'
+import {diagnostic} from './efficiency.js'
+import {readFileSync} from 'node:fs'
+const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
+test('sidebar and company page: 24h approvals, paused teams, answers, withdrawals and stale states',async()=>{
+  let module, state, zh
+  globalThis.window={__ModuleLoader__:{load:m=>{module=m}}}
+  await import(process.env.CHECK_CLIENT ? pathToFileURL(process.env.CHECK_CLIENT) : './client.js')
+  const slots={},react={useState:v=>[v?.loading ? state : typeof v==='function'?v():v,()=>{}],useEffect(){},useRef:current=>({current}),createElement:(tag,props,...children)=>({tag,props,children})}
+  const t=k=>zh[k]
+  module.factory(()=>react).apply({effect:f=>f(),locale:{register:(n,d)=>{zh=d.zh},bind:()=>t},slots:{inject:(s,f)=>f(),register:(s,c)=>{slots[s.name]=c}}})
+  const pulse=wide=>slots['sidebar.panellist.trailing']({wide,t})
+  const team=(name,...values)=>({dir:name,company:{name,paused:true,asks:values.map((status,i)=>({id:String(i),status})),positions:[],commissions:[],history:[],partner:{}}})
+  state={data:{reviewTime:false,companies:[team('A','answered'),team('B','open','withdrawn'),team('C','open','open')]}}
+  assert.equal(pulse(true).children[0],'待审批 3');assert.equal(pulse(false).props['aria-label'],'待审批 3')
+  const page=slots.main({t}), inner=page.children[1]
+  assert.match(JSON.stringify(inner.children[0]),new RegExp(`v${version.replaceAll('.', '\\.')}`))
+  const card=inner.children.flat(3).find(node=>node?.tag?.name==='EfficiencyCard')
+  const company=card.props.company
+  const lab=diagnostic(company)
+  const component=card.tag({...card.props,brain:{lab,review:{focus:'获客成交',rows:[{name:'客户需求'}]}}}).children.find(child=>child?.tag?.name==='Lab')
+  const output=JSON.stringify(component.tag(component.props))
+  for (const s of ['实际能力','AI 基建完善度','模型与 Token 路由','信息同步','IM 系统接入','待测']) assert.ok(output.includes(s),s)
+  const cardOutput=JSON.stringify(card.tag({...card.props,brain:{lab,review:{focus:'获客成交',rows:[{name:'客户需求'}]}}}))
+  for (const s of ['经营命脉','获客成交','客户需求','Business outcomes']) assert.ok(!cardOutput.includes(s),s)
+  assert.equal(inner.children[4].props.id,'ac-queue');assert.equal(inner.children[4].children[0].children[0],'B')
+  state.data.companies[1].company.asks[0].status='answered';assert.equal(pulse(true).children[0],'待审批 2')
+  state.error='offline';assert.equal(pulse(true).children[0],'待审批 2 !')
+  state.error=null;state.data.reviewTime=true;state.data.companies[2]=team('C','withdrawn','answered')
+  assert.equal(pulse(true),null);assert.equal(pulse(false),null)
+  state.data.companies.push(team('new','open'));assert.equal(pulse(true).children[0],'待审批 1')
+  state.data.companies=[];assert.match(JSON.stringify(slots.main({t})),new RegExp(`v${version.replaceAll('.', '\\.')}`))
+})

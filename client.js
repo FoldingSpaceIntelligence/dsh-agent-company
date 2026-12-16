@@ -1,0 +1,1702 @@
+window.__ModuleLoader__.load({
+  id: '@mootingmozart/dsh-agent-company',
+  factory(require) {
+    const React = require('react')
+    const h = React.createElement
+    const NS = 'agent-company'
+
+    const zh = {
+      panel: '公司运行',
+      'panel.pending': '待审批',
+      title: '公司运行',
+      kicker: 'AUTOMATED COMPANY',
+      subtitle: '合伙人持续值班：任务结束或遇阻时，自动安排下一次唤醒继续推进。',
+      'status.running': '运行中',
+      'status.paused': '已暂停',
+      'status.idle': '未启动',
+      'action.pause': '暂停运行',
+      'action.resume': '继续运行',
+      'action.openPartner': '打开合伙人会话',
+      'action.create': '创建 AI 公司',
+      'action.newCompany': '新建公司',
+      'action.import': '导入公司', 'im.title': '飞书连接', 'im.intro': '连接飞书，让机器人实时收发消息；沟通群和文档入口统一在这里。', 'im.refresh': '刷新状态', 'im.loading': '正在检查飞书连接…', 'im.guide': '设置机器人（插件方式）：在 DSH 插件页的「机器人」添加机器人，选「飞书 / Lark」→ 选择「扫码创建（推荐）」，用手机飞书扫码；一次申请消息、事件、回调及所需权限。也可在插件页「飞书」一次登录飞书用户。完成后刷新本页。', 'im.user': '用户账号', 'im.authorized': '已授权用户', 'im.bot': '机器人', 'im.bridge': '实时桥', 'im.chat': '已允许的群', 'im.docs': '文档资源', 'im.ready': '就绪', 'im.not': '未就绪', 'im.prefix': '设置机器人插件：DSH「插件 → 机器人 → 添加机器人 → 飞书/Lark → 扫码创建」，一次申请权限。', 'import.ask': '为新公司起个名字（不能与已有公司重名）',
+      'action.openPosition': '打开岗位会话',
+      'action.spawnPosition': '新建岗位会话',
+      'action.refresh': '刷新',
+      'update.check': '检查更新', 'update.checkAgain': '再次检查', 'update.checking': '正在检查…',
+      'update.available': '发现新版本 v{version}', 'update.latest': '已是最新 v{version}',
+      'update.updateTo': '更新到 v{version}', 'update.updating': '正在更新…',
+      'update.updatingHint': '正在从 GitHub 安装新版，插件会短暂重载，请稍候。',
+      'update.installed': 'v{version} 已安装，正在刷新…', 'update.restartRequired': 'v{version} 已安装，重启 DSH 后生效。',
+      'update.failed': '检查更新失败', 'update.failedShort': '操作失败：{message}',
+      'update.networkRetry': '连接中断，正在核对新版是否已安装…', 'update.verifyFailed': '未能确认新版已生效，请刷新页面或到「插件」页查看。', 'update.timeout': '等待新版生效超时，请刷新页面或到「插件」页查看。',
+      'update.reason.registry': '当前为 npm 安装，请到 DSH 的插件页检查版本并更新。',
+      'update.reason.not-git': '当前不是固定提交的 Git 安装，无法使用站内一键更新；请按文档从插件索引重新安装。',
+      'update.reason.not-installed': 'DSH 没有把本插件列为当前 profile 的安装，无法自动更新。',
+      'update.reason.manager-unavailable': 'DSH 插件管理器不可用，无法自动更新。',
+      'update.reason.unsupported-source': '更新索引中的版本不是可用的 Git 来源。',
+      'update.reason.unknown': '当前安装方式无法使用站内一键更新。',
+      'meta.partner': '合伙人',
+      'meta.interval': '续跑间隔',
+      'meta.nextWake': '下次唤醒',
+      'meta.nextWakeNone': '暂无（本轮结束后自动安排）',
+      'meta.team': '并行进程',
+      'meta.noPartner': '未绑定会话',
+      'nextWake.unit': '分钟后',
+      'nextWake.soon': '即将触发',
+      'section.commissions': '委托',
+      'section.positions': '岗位',
+      'section.history': '最近动态',
+      'section.asks': '需要你拍板',
+      'section.efficiency': '效率部',
+      'efficiency.method': '如何计算',
+      'efficiency.basis': '能力自评与实验记录',
+      'efficiency.unrated': '待评',
+      'efficiency.low': '短板（已评项）',
+      'efficiency.equal': '四项同分',
+      'efficiency.next': '建议下一步',
+      'efficiency.model.meaning': '模型能否理解任务、做出判断',
+      'efficiency.tools.meaning': '工具能否稳定完成操作',
+      'efficiency.data.meaning': '有没有可复用的样本和知识',
+      'efficiency.feedback.meaning': '结果能否被检查并用于改进',
+      'efficiency.model.next': '用一次失败案例对比两种模型的判断。',
+      'efficiency.tools.next': '找出最常失败的操作，补一条回归测试。',
+      'efficiency.data.next': '将一个典型案例整理成带预期结果的样本。',
+      'efficiency.feedback.next': '为当前委托写一条验收标准并核对结果。',
+      'efficiency.rate': '请合伙人按最近一次任务表现补齐自评。',
+      'efficiency.collect': '为缺证的结论补充可复核的结果或记录。',
+      'efficiency.test': '选一个假设做对照测试，记录结果和证据。',
+      'efficiency.review': '复查一次进行中的迭代，记录结果和证据。',
+      'efficiency.model': '基模',
+      'efficiency.tools': '工具',
+      'efficiency.data': '数据资产',
+      'efficiency.feedback': '反馈保真度',
+      'efficiency.iterations': '已验证迭代次数',
+      'efficiency.log': '迭代记录',
+      'efficiency.noEvidence': '缺证未计',
+      'efficiency.action': '行动',
+      'efficiency.times': '次',
+      'efficiency.note': '本轮判断',
+      'efficiency.validated': '证实',
+      'efficiency.refuted': '证伪',
+      'efficiency.running': '进行中',
+      'efficiency.reusable': '可复用',
+      'efficiency.evidence': '证据',
+      'efficiency.hypothesis': '假设',
+      'fold.more': '展开全文',
+      'fold.less': '收起全文',
+      'commission.owner': '负责',
+      'ask.options': '选项',
+      'ask.recommend': '建议',
+      'ask.notes': '备注',
+      'ask.send': '确认本次答复',
+      'ask.placeholder': '或输入自定义回复…',
+      'commission.empty': '还没有委托。让合伙人在会话里调用 company_add_commission 添加一条。',
+      'position.empty': '还没有岗位。可以点击“打开合伙人会话”，让它用 company_add_position 建岗位。',
+      'history.empty': '暂无动态',
+      'empty.title': '还没有公司',
+      'empty.body': '创建独立工作区、合伙人和三个常驻岗位。先核对目标与规则，确认后各岗独立续跑。',
+      'empty.hint': '所有状态保存在公司目录的 .company/company.json 里，左侧“公司运行”随时可查看与暂停。',
+      'create.title': '新建一家公司',
+      'create.hint': '创建工作区和四个独立会话，不启动业务。已存在的同名公司不会被覆盖。',
+      'create.placeholder': '公司名称',
+      'create.confirm': '创建并打开会话',
+      'create.cancel': '取消',
+      'create.busy': '正在准备…',
+      'create.failed': '创建失败',
+      'switcher.label': '公司',
+      'hint.paused': '已暂停：不会自动续跑。点击“继续运行”恢复。',
+      'footer.dir': '公司目录',
+      'footer.ledger': '台账文件',
+      'footer.root': '公司根目录',
+      loading: '正在读取…',
+      'error.load': '读取失败',
+      'error.action': '操作失败',
+      'kind.wake': '唤醒',
+      'kind.note': '记录',
+      'kind.task': '委托',
+      'kind.system': '系统',
+      'kind.error': '错误',
+    }
+    const en = {
+      panel: 'Company',
+      'panel.pending': 'Review',
+      title: 'Company operations',
+      kicker: 'AUTOMATED COMPANY',
+      subtitle: 'Your partner keeps watch: when a turn ends or work stalls, it schedules its own next wake.',
+      'status.running': 'Running',
+      'status.paused': 'Paused',
+      'status.idle': 'Not started',
+      'action.pause': 'Pause',
+      'action.resume': 'Resume',
+      'action.openPartner': 'Open partner session',
+      'action.create': 'Create AI company',
+      'action.newCompany': 'New company',
+      'action.import': 'Import company', 'im.title': 'Feishu connection', 'im.intro': 'Connect Feishu so the bot can receive and answer instantly. Group and document resources live here.', 'im.refresh': 'Refresh status', 'im.loading': 'Checking Feishu connection…', 'im.guide': 'Set up a bot (plugin route): open Plugins → Bots → Add bot → Feishu / Lark → Scan to create (recommended). Scan with the Feishu mobile app to request message, event and callback permissions once. You can also sign in with your Feishu user once from Plugins → Feishu. Then refresh this tab.', 'im.user': 'User account', 'im.authorized': 'Authorized user', 'im.bot': 'Bot', 'im.bridge': 'Live bridge', 'im.chat': 'Allowed groups', 'im.docs': 'Document resources', 'im.ready': 'ready', 'im.not': 'not ready', 'im.prefix': 'Bot plugin setup: Plugins → Bots → Add bot → Feishu/Lark → Scan to create. Permissions are requested once.', 'import.ask': 'Name the new company (must not already exist)',
+      'action.openPosition': 'Open position session',
+      'action.spawnPosition': 'New position session',
+      'action.refresh': 'Refresh',
+      'update.check': 'Check for updates', 'update.checkAgain': 'Check again', 'update.checking': 'Checking…',
+      'update.available': 'Version v{version} is available', 'update.latest': 'Up to date · v{version}',
+      'update.updateTo': 'Update to v{version}', 'update.updating': 'Updating…',
+      'update.updatingHint': 'Installing the new release from GitHub. The plugin reloads briefly.',
+      'update.installed': 'v{version} installed. Refreshing…', 'update.restartRequired': 'v{version} installed. Restart DSH to apply it.',
+      'update.failed': 'Update check failed', 'update.failedShort': 'Action failed: {message}',
+      'update.networkRetry': 'The connection dropped. Checking whether the new version is installed…', 'update.verifyFailed': 'Could not confirm the new version. Refresh this page or check Plugins.', 'update.timeout': 'Timed out waiting for the new version. Refresh this page or check Plugins.',
+      'update.reason.registry': 'This is an npm installation. Check and update it from the DSH Plugins page.',
+      'update.reason.not-git': 'This is not a commit-pinned Git install, so the in-plugin updater cannot replace it. Reinstall from the plugin index as documented.',
+      'update.reason.not-installed': 'DSH does not list this plugin as installed in the current profile.',
+      'update.reason.manager-unavailable': 'The DSH plugin manager is unavailable.',
+      'update.reason.unsupported-source': 'The listed version is not a usable Git source.',
+      'update.reason.unknown': 'This installation cannot use the in-plugin updater.',
+      'meta.partner': 'Partner',
+      'meta.interval': 'Wake interval',
+      'meta.nextWake': 'Next wake',
+      'meta.nextWakeNone': 'None yet (scheduled when this turn ends)',
+      'meta.team': 'Parallel processes',
+      'meta.noPartner': 'No session bound',
+      'nextWake.unit': 'min from now',
+      'nextWake.soon': 'due now',
+      'section.commissions': 'Commissions',
+      'section.positions': 'Positions',
+      'section.history': 'Recent activity',
+      'section.asks': 'Needs you',
+      'section.efficiency': 'Efficiency Lab',
+      'efficiency.method': 'How this works',
+      'efficiency.basis': 'Capability self-ratings & experiment log',
+      'efficiency.unrated': 'Not rated',
+      'efficiency.low': 'Lowest rated',
+      'efficiency.equal': 'All four scores equal',
+      'efficiency.next': 'Suggested next step',
+      'efficiency.model.meaning': 'Understanding tasks and making judgments',
+      'efficiency.tools.meaning': 'Running operations reliably',
+      'efficiency.data.meaning': 'Reusable examples and knowledge',
+      'efficiency.feedback.meaning': 'Checking outcomes and learning from them',
+      'efficiency.model.next': 'Compare two models on a past failure.',
+      'efficiency.tools.next': 'Add a regression test for the most frequent failure.',
+      'efficiency.data.next': 'Save a representative example with its expected outcome.',
+      'efficiency.feedback.next': 'Define an acceptance criterion and check the result.',
+      'efficiency.rate': 'Ask the partner to rate the missing factors against the latest task.',
+      'efficiency.collect': 'Add verifiable results to conclusions missing evidence.',
+      'efficiency.test': 'Run a controlled test of one hypothesis and record the evidence.',
+      'efficiency.review': 'Review an open iteration and record the outcome and evidence.',
+      'efficiency.model': 'Model',
+      'efficiency.tools': 'Tools',
+      'efficiency.data': 'Data assets',
+      'efficiency.feedback': 'Feedback fidelity',
+      'efficiency.iterations': 'Evidence-backed iterations',
+      'efficiency.log': 'Iteration history',
+      'efficiency.noEvidence': 'Excluded: no evidence',
+      'efficiency.action': 'Action',
+      'efficiency.times': 'closed',
+      'efficiency.note': 'Current read',
+      'efficiency.validated': 'Confirmed',
+      'efficiency.refuted': 'Refuted',
+      'efficiency.running': 'Running',
+      'efficiency.reusable': 'Reusable',
+      'efficiency.evidence': 'Evidence',
+      'efficiency.hypothesis': 'Hypothesis',
+      'fold.more': 'Show full text',
+      'fold.less': 'Collapse text',
+      'commission.owner': 'Owner',
+      'ask.options': 'Options',
+      'ask.recommend': 'Recommendation',
+      'ask.notes': 'Notes',
+      'ask.send': 'Confirm reply',
+      'ask.placeholder': 'Or type a custom reply…',
+      'commission.empty': 'No commissions yet. Ask the partner to call company_add_commission.',
+      'position.empty': 'No positions yet. Open the partner session and call company_add_position.',
+      'history.empty': 'No activity yet',
+      'empty.title': 'No company yet',
+      'empty.body': 'Create a dedicated workspace with a partner and three roles. Review the goal before starting independent wakes.',
+      'empty.hint': 'All state lives in .company/company.json inside the company directory and stays visible from this sidebar entry.',
+      'create.title': 'New company',
+      'create.hint': 'Creates one workspace and four independent sessions. No existing company is overwritten. Work starts only after confirmation.',
+      'create.placeholder': 'Company name',
+      'create.confirm': 'Create and open session',
+      'create.cancel': 'Cancel',
+      'create.busy': 'Preparing…',
+      'create.failed': 'Create failed',
+      'switcher.label': 'Companies',
+      'hint.paused': 'Paused: no automatic wake will be scheduled. Use Resume to continue.',
+      'footer.dir': 'Company directory',
+      'footer.ledger': 'Ledger file',
+      'footer.root': 'Companies root',
+      loading: 'Loading…',
+      'error.load': 'Load failed',
+      'error.action': 'Action failed',
+      'kind.wake': 'Wake',
+      'kind.note': 'Note',
+      'kind.task': 'Task',
+      'kind.system': 'System',
+      'kind.error': 'Error',
+    }
+
+    Object.assign(zh, {
+      'lib.sections':'文档章节', 'lib.related':'相关章节', 'lib.go':'查看顶部统一上下文',
+      'ask.withdrawn':'已撤下 · 未授权', 'ask.manual':'本人操作', 'ask.wait':'5 分钟未回复，飞书私信提醒一次', 'ask.off':'飞书提醒未启用', 'ask.replied':'会话已有回复，已停催', 'ask.sendingDM':'飞书发送中，尚未确认', 'ask.sentDM':'飞书已接收提醒', 'ask.noDM':'飞书未确认送达，请核对通道',
+      'lib.empty':'暂无可展示资源', 'lib.omitted':'跳过',
+      'lib.title':'资源库', 'lib.search':'搜索资源、用途、入口或责任岗', 'lib.all':'全部分类', 'lib.status':'全部状态', 'lib.category':'分类', 'lib.clear':'清除筛选', 'lib.none':'没有匹配项',
+      'lib.hint':'统一上下文 · 由责任岗维护本机 RESOURCES.md，登记不等于授权，不随公司包迁移。', 'lib.missing':'尚未建库。请在公司目录新建 RESOURCES.md，按下方表头登记。', 'lib.unavailable':'资源库无法读取，请检查本机文件。', 'lib.format':'资源表格式异常，请核对表头及分隔行。', 'lib.skipped':'以下行因格式、重复或敏感信息未载入：', 'lib.entry':'入口 / 依据', 'lib.next':'限制 / 下一步', 'lib.checked':'核对',
+      'ask.review': '去拍板', 'ask.dismiss': '关闭回执', 'ask.recordOnly': '点选即提交一个答案。公司暂停中，只记录本次答复，不唤醒岗位。', 'map.locate': '定位起点',
+      'ask.instant': '点选即提交一个答案，并通知提问岗位继续。只对本次有效。', 'ask.sending': '正在提交…',
+      'ask.sent': '已发至提问会话', 'ask.scheduled': '已安排唤醒提问会话', 'ask.paused': '公司暂停中，未唤醒', 'ask.failed': '未确认送达，请在岗位会话中核对', 'ask.unbound': '原岗位会话已解绑，未转交其他人',
+      'map.origin': '老板提出的公司目标', 'map.brief': '原始简报摘要', 'map.commission': '创建时的委托', 'map.owner': '老板录入', 'map.absent': '尚未记录 · 可在「编辑目标与规则」中补录', 'map.capture': '老板提出的公司目标（可选，单独保留，保存后不可改写）',
+      'brain.missingDocs':'未带走的文档', 'brain.reviewPack':'存在过滤或缺项，请先复核业务摘要与实验结论，再交接。', 'brain.lostLessons':'失去证据的结论',
+      'brain.title':'公司大脑', 'brain.done':'回传齐全', 'brain.gaps':'待补', 'brain.current':'当前阶段目标', 'brain.check':'核对答复后的回传', 'brain.legacy':'旧记录有后续更新，待核对答复', 'brain.hint':'按来源、进展、证据、下一步统计，不代表验收。旧记录缺少回传时间时先核对，不重复执行。',
+      'brain.pending':'待验证实验', 'brain.lessons':'近期可复用结论', 'brain.refuted':'已否定', 'brain.validated':'有证据支持', 'brain.pack':'导出公司包', 'brain.privacy':'仅含经营台账与精选文档，不含登录和定时任务。文件未加密，分享前请人工检查商业资料和个人信息。用插件的 portable.js restore 恢复到新目录。', 'brain.sent':'已请求下载，请检查下载目录。',
+      'handoff.title':'团队就绪核对 · 暂停中', 'handoff.bind':'补齐工作区和成员会话', 'handoff.hint':'先填写或核对目标、岗位与权限，确认后各成员独立续跑。原授权无效，待拍板须重提：', 'handoff.check':'我已核对资料与权限；如有旧机，已停止旧机运行', 'handoff.resume':'确认交接并运行',
+      'handoff.path':'在安装会话调用下方工具，替换为已核对快照的绝对路径及新目录名。', 'handoff.off':'暂停期间不会自动唤醒', 'brain.redacted':'过滤行数', 'brain.lost':'被过滤的回传字段', 'brain.exporting':'正在生成…', 'brain.proof':'核对来源、证据与答复',
+      'map.fit': '适应全图', 'map.plus': '放大', 'map.minus': '缩小', 'map.reset': '原始大小', 'map.canvas': '公司架构图，方向键平移，加减号缩放，0 适应全图', 'map.dep': '前置依赖', 'map.jobs': '委托',
+      'map.title': '公司运行地图', 'map.context': '统一上下文', 'map.line': '业务线', 'map.flow': '信息线', 'map.team': '负责节点', 'map.source': '信息来源', 'map.more': '查看章节', 'map.close': '收起详情',
+      'map.noWork': '未分配当前委托', 'map.noOwner': '未关联岗位', 'map.free': '暂无关联信息', 'map.noSession': '未绑定会话', 'map.bound': '已绑定', 'map.missing': '实时台账可用 · 暂无文档',
+      'map.in': '前置', 'map.out': '下游', 'map.progress': '当前进展', 'map.archived': '已完成与暂停', 'map.done': '已完成', 'map.paused': '已暂停', 'map.active': '进行中', 'map.blocked': '受阻',
+      'map.doc': '文档为背景资料，状态以实时台账为准。', 'map.hint': '拖动平移 · 双指捏合或 Ctrl/⌘ + 滚轮缩放 · 点节点看详情', 'map.queued': '已入队', 'map.replied': '已记录本次答复',
+      'map.unlinked': '未关联', 'map.noProgress': '尚未单独回传，详见委托说明', 'map.refers': '本节关联', 'map.closePage': '收起章节', 'map.unavailable': '文档不可用', 'map.duty': '岗位职责',
+      'map.reload': '当前显示现有台账。请在方便时重启 Harness，以加载新版目标规则和统一上下文章节。',
+      'map.auto': '默认', 'map.accept': '逐项满足委托标准并交付可复核证据', 'map.stretch': '验证更好的路径，给出相对基线的实际增益',
+      'short.research': '调研', 'short.draft': '草稿', 'short.test': '测试', 'short.download': '下载',
+      'plan.title': '目标与判断规则', 'plan.edit': '编辑目标与规则', 'plan.save': '保存到本公司', 'plan.saved': '已保存，成员下次读取时生效',
+      'plan.goal': '公司目标', 'plan.accept': '100 分 · 合格验收（交付物和验证方法）', 'plan.stretch': '120 分 · 挑战（可选）',
+      'plan.fallback': '按现有委托的目标和验收标准推进', 'plan.baseline': '75 分只是初稿，不算交付。目标与验收同时留空时，沿用现有委托。',
+      'plan.ai': 'AI 判断', 'plan.human': '我判断', 'plan.scope': '仅限目标内、低风险且可逆的工作。系统权限和已有禁令不变。',
+      'plan.review': '普通决策 09:00–19:00 集中复核（本机时间）。本人操作立即入队，按本机设置提醒。', 'plan.answered': '历史答复 · 仅限当次', 'plan.evidence': 'AI 判断与证据',
+      'plan.next': '下一步', 'plan.once': '仅答复本次事项，不改变长期规则。', 'plan.blocked': '受阻', 'plan.missing': '请同时填写目标和验收标准。',
+      'plan.research': '公开资料调研（不传内部数据）', 'plan.draft': '本地草稿、样稿与方案对比', 'plan.test': '隔离环境的可回滚测试与自建小工具', 'plan.download': '可信来源的免费公开素材下载（不安装、不执行）',
+      'plan.fixed': '始终由你判断：目标与验收变更、付款、发布与外发、安装与授权、密钥、隐私、不可逆或风险不明的操作。',
+    })
+    Object.assign(en, {
+      'lib.sections':'Document sections', 'lib.related':'Related sections', 'lib.go':'Go to unified context',
+      'ask.withdrawn':'Withdrawn · no approval', 'ask.manual':'Action required', 'ask.wait':'One Feishu DM after 5 minutes without a reply', 'ask.off':'Feishu reminders disabled', 'ask.replied':'Session reply received; reminders stopped', 'ask.sendingDM':'Feishu delivery pending', 'ask.sentDM':'Accepted by Feishu', 'ask.noDM':'Feishu delivery unconfirmed; check channel',
+      'lib.empty':'No resources available', 'lib.omitted':'Skipped',
+      'lib.title':'Resource library', 'lib.search':'Find resources, uses, locations or owners', 'lib.all':'All categories', 'lib.status':'All statuses', 'lib.category':'Category', 'lib.clear':'Clear filters', 'lib.none':'No matches',
+      'lib.hint':'Unified context · Owners maintain RESOURCES.md locally. Entries grant no access and are excluded from company packs.', 'lib.missing':'Create RESOURCES.md in the company folder using the header below.', 'lib.unavailable':'Cannot read the local library.', 'lib.format':'Check the table header and separator.', 'lib.skipped':'Skipped malformed, duplicate or sensitive lines: ', 'lib.entry':'Location / evidence', 'lib.next':'Limits / next step', 'lib.checked':'Checked',
+      'ask.review': 'Review request', 'ask.dismiss': 'Dismiss receipt', 'ask.recordOnly': 'Click one answer to record it. Company paused; no wake will be sent.', 'map.locate': 'Go to origin',
+      'ask.instant': 'Click one answer to submit it and notify the requester. This case only.', 'ask.sending': 'Sending…',
+      'ask.sent': 'Sent to the requesting session', 'ask.scheduled': 'Wake scheduled', 'ask.paused': 'Company paused, no wake', 'ask.failed': 'Delivery not confirmed. Check the requesting session.', 'ask.unbound': 'Original session unbound. Not forwarded.',
+      'map.origin': 'Company goal set by the owner', 'map.brief': 'Founding brief summary', 'map.commission': 'Founding commission', 'map.owner': 'Entered by owner', 'map.absent': 'Not recorded · Add in Edit goals & rules', 'map.capture': 'Company goal set by the owner (optional, kept separately, write once)',
+      'brain.missingDocs':'Documents omitted', 'brain.reviewPack':'Some content was filtered or missing. Review reports and conclusions before handoff.', 'brain.lostLessons':'Conclusions without retained evidence',
+      'brain.title':'Company brain', 'brain.done':'Fully reported', 'brain.gaps':'Missing', 'brain.current':'Current objective', 'brain.check':'Check follow-up after reply', 'brain.legacy':'Later edits found; review replies', 'brain.hint':'Source, progress, evidence and next step are not acceptance. Check undated reports before repeating work.',
+      'brain.pending':'Open experiments', 'brain.lessons':'Recent reusable lessons', 'brain.refuted':'Refuted', 'brain.validated':'Supported', 'brain.pack':'Export company pack', 'brain.privacy':'Ledger and selected documents only, no logins or schedules. Not encrypted. Review business and personal data before sharing. Use portable.js restore in the plugin to restore to a new folder.', 'brain.sent':'Download requested. Check your downloads.',
+      'handoff.title':'Review team · paused', 'handoff.bind':'Prepare workspace and sessions', 'handoff.hint':'Confirm the goal, roles and permissions. No prior authorizations apply. Requests to reissue: ', 'handoff.check':'I reviewed the team and stopped any previous instance', 'handoff.resume':'Confirm handoff and run',
+      'handoff.path':'Use the setup tool with a new directory name and the absolute path to a trusted snapshot.', 'handoff.off':'No automatic wakes while paused', 'brain.redacted':'Lines filtered', 'brain.lost':'Report fields filtered', 'brain.exporting':'Preparing…', 'brain.proof':'Review source, evidence and replies',
+      'map.fit': 'Fit all', 'map.plus': 'Zoom in', 'map.minus': 'Zoom out', 'map.reset': 'Actual size', 'map.canvas': 'Company chart. Arrow keys to pan, +/- to zoom, 0 to fit.', 'map.dep': 'Dependency', 'map.jobs': 'Commissions',
+      'map.title': 'Company map', 'map.context': 'Unified context', 'map.line': 'Workstream', 'map.flow': 'Information', 'map.team': 'Owner', 'map.source': 'Source', 'map.more': 'Read section', 'map.close': 'Close details',
+      'map.noWork': 'No current work assigned', 'map.noOwner': 'Unlinked role', 'map.free': 'No linked information yet', 'map.noSession': 'Not bound', 'map.bound': 'Bound', 'map.missing': 'Live ledger only · no document',
+      'map.in': 'Inputs', 'map.out': 'Downstream', 'map.progress': 'Progress', 'map.archived': 'Done & paused', 'map.done': 'Done', 'map.paused': 'Paused', 'map.active': 'Active', 'map.blocked': 'Blocked',
+      'map.doc': 'Background only. The live ledger takes precedence.', 'map.hint': 'Drag to pan · Pinch or Ctrl/⌘ + wheel to zoom · Select for details', 'map.queued': 'Queued', 'map.replied': 'One-time reply recorded',
+      'map.unlinked': 'Not linked', 'map.noProgress': 'No separate update yet. See the commission details.', 'map.refers': 'Linked here', 'map.closePage': 'Close section', 'map.unavailable': 'Document unavailable', 'map.duty': 'Responsibilities',
+      'map.reload': 'Showing the existing ledger. Restart Harness when convenient to load goal settings and unified context sections.',
+      'map.auto': 'Default', 'map.accept': 'Meet commission criteria with verifiable evidence', 'map.stretch': 'Test a better path and measure improvement against baseline',
+      'short.research': 'Research', 'short.draft': 'Drafts', 'short.test': 'Tests', 'short.download': 'Downloads',
+      'plan.title': 'Goals & decisions', 'plan.edit': 'Edit goals & rules', 'plan.save': 'Save for this company', 'plan.saved': 'Saved. Applies when members next read the brief.',
+      'plan.goal': 'Company goal', 'plan.accept': '100 · Acceptance criteria and evidence', 'plan.stretch': '120 · Stretch goal (optional)',
+      'plan.fallback': 'Use current commissions and their acceptance criteria', 'plan.baseline': '75 is a draft, not delivery. Leave all fields blank to use current commissions.',
+      'plan.ai': 'AI decides', 'plan.human': 'I decide', 'plan.scope': 'Only low-risk, reversible work within scope. Existing restrictions and system permissions still apply.',
+      'plan.review': 'Regular reviews 09:00–19:00 local time. Manual actions queue immediately with locally configured reminders.', 'plan.answered': 'Past replies · one-time only', 'plan.evidence': 'AI decisions & evidence',
+      'plan.next': 'Next', 'plan.once': 'A reply applies only to this case. It does not change your rules.', 'plan.blocked': 'Blocked', 'plan.missing': 'Enter both the goal and acceptance criteria.',
+      'plan.research': 'Public research without sharing internal data', 'plan.draft': 'Local drafts and comparisons', 'plan.test': 'Isolated reversible tests and small tools', 'plan.download': 'Free public assets from trusted sources (no installation or execution)',
+      'plan.fixed': 'Always yours: changes to goals or acceptance, spending, publishing, outbound messages, installs, permissions, secrets, privacy, irreversible or unclear risks.',
+    })
+
+    const css = `
+.ac-plan { margin-bottom:16px; overflow-wrap:anywhere; font-size:13px; line-height:1.55 }
+.ac-plan .ac-pair { display:flex; gap:8px 14px; align-items:center; justify-content:space-between; flex-wrap:wrap }
+.ac-plan .ac-pair h2 { margin:0 }
+.ac-plan .ac-fields { display:grid; gap:12px; margin:12px 0; min-width:0; border:0; padding:0 }
+.ac-fields textarea.ac-input { display:block; width:100%; box-sizing:border-box; padding:9px; min-height:64px; resize:vertical; line-height:1.45; margin-top:4px }
+.ac-fields select { color:inherit; background:var(--dsw-alias-bg-layer-1); border:1px solid var(--dsw-alias-border-l2); border-radius:8px; padding:6px 10px; font:inherit }
+.ac-plan .ac-log { margin-top:10px }
+.ac-plan .ac-row-sub { margin-top:6px }
+.ac-ask-options .ac-btn { white-space:normal; height:auto; min-height:34px; padding-block:6px; overflow-wrap:anywhere; max-width:100% }
+.ac-page { box-sizing: border-box; height: 100%; overflow-y: auto; padding: 34px 40px 48px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); }
+.ac-inner { max-width: 980px; margin: 0 auto; container-type:inline-size; overflow-wrap:anywhere }
+.ac-head { display: flex; gap: 24px; align-items: flex-start; justify-content: space-between; margin-bottom: 22px; }
+.ac-kicker { font-size: 11px; letter-spacing: 0.14em; font-weight: 600; color: var(--dsw-alias-label-secondary); margin-bottom: 8px; }
+.ac-title { margin: 0; font-size: 30px; line-height: 1.15; font-weight: 600; }
+.ac-version { display:inline-block; border:1px solid var(--dsw-alias-border-l1); border-radius:7px; font-size:13px; line-height:1.5; vertical-align:middle; padding:1px 7px; margin-left:10px; font-variant-numeric:tabular-nums }
+.ac-lab { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:10px; margin:10px 0; overflow-wrap:anywhere }
+.ac-lab .ac-eff-factor b { font-size:23px }
+.ac-lab-title { margin:16px 0 6px; font-size:14px; font-weight:650 }
+.ac-lab-row { border-bottom:1px solid var(--dsw-alias-border-l1); padding:9px 0; font-size:13px; overflow-wrap:anywhere }
+.ac-lab-row summary { cursor:pointer }
+.ac-lab-row b { display:inline-block; min-width:12em }
+.ac-lab-row ol { margin:6px 0; padding-left:24px }
+.ac-lab-row small { display:block; margin-top:5px; white-space:pre-wrap }
+.ac-sub { margin: 10px 0 0; font-size: 14px; line-height: 1.55; color: var(--dsw-alias-label-secondary); max-width: 640px; }
+.ac-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.ac-update { display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+.ac-update-status { max-width:340px; font-size:12px; line-height:1.45; text-align:right; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere }
+.ac-update-status.error { color:var(--dsw-alias-state-error-primary) }
+.ac-update-status.warn { color:var(--dsw-alias-state-warn-primary) }
+.ac-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.ac-btn:hover { background: var(--dsw-alias-bg-layer-2); }
+.ac-btn:disabled { opacity: 0.5; cursor: default; }
+.ac-btn.primary { background: color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,var(--dsw-alias-bg-layer-1)); border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight:600; }
+.ac-switcher { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.ac-switcher-label { font-size: 12px; color: var(--dsw-alias-label-secondary); margin-right: 2px; }
+.ac-chip { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; cursor: pointer; }
+.ac-chip.selected { border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, var(--dsw-alias-bg-layer-1)); font-weight: 600; }
+.ac-form { border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); border-radius: 16px; padding: 18px 20px; margin-bottom: 16px; }
+.ac-form h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+.ac-form p { margin: 0 0 12px; font-size: 12px; line-height: 1.6; color: var(--dsw-alias-label-secondary); }
+.ac-form-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.ac-input { flex: 1 1 220px; min-width: 0; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; outline: none; }
+.ac-input:focus { border-color: var(--dsw-alias-brand-primary); }
+.ac-hero { border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); border-radius: 16px; padding: 20px 22px; margin-bottom: 16px; }
+.ac-hero-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ac-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.ac-dot.running { background: var(--dsw-alias-state-success-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-state-success-primary) 18%, transparent); }
+.ac-dot.paused { background: var(--dsw-alias-state-idle-primary); }
+.ac-badge { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-secondary); }
+.ac-name { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.3; overflow-wrap:anywhere; }
+.ac-meta { display: flex; flex-wrap: wrap; gap: 5px 20px; margin-top: 10px; font-size: 12px; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.ac-meta b { color: var(--dsw-alias-label-primary); font-weight: 600; }
+.ac-warn { margin-top: 14px; padding: 9px 12px; border-radius: 10px; font-size: 13px; background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent); color: var(--dsw-alias-state-warn-primary); }
+.ac-goal { display:flex; align-items:baseline; gap:10px; margin-top:10px; font-size:14px; line-height:1.6; overflow-wrap:anywhere }
+.ac-goal > b { flex:none; font-weight:550; font-size:12px; color:var(--dsw-alias-label-secondary) }
+.ac-grid { display:grid; grid-template-columns:minmax(0, 1.75fr) minmax(265px, 1fr); gap:24px; border-top:1px solid var(--dsw-alias-border-l1); padding-top:12px; margin-top:14px; }
+.ac-grid > section { min-width:0 }
+.ac-grid h3 { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0 0 5px; font-size:14px; font-weight:600 }
+.ac-grid .ac-list { gap:0 }
+.ac-grid .ac-log { margin-top:7px }
+.ac-brief { min-width:0; font-size:13px; line-height:1.5; overflow-wrap:anywhere }
+.ac-brief > summary { display:flex; align-items:center; gap:8px; cursor:pointer; padding:6px 0; list-style:none; border-radius:5px }
+.ac-brief > summary::-webkit-details-marker { display:none }
+.ac-brief > summary::before { content:''; flex:none; width:5px; height:5px; margin:0 3px; border:solid var(--dsw-alias-label-secondary); border-width:1.5px 1.5px 0 0; transform:rotate(45deg) }
+.ac-brief[open] > summary::before { transform:rotate(135deg) }
+.ac-brief > summary:hover { background:var(--dsw-alias-bg-layer-2) }
+.ac-brief > summary > strong { flex:1; min-width:0; font-weight:500 }
+.ac-brief > summary > small { max-width:33%; text-align:end; color:var(--dsw-alias-label-secondary); font-size:12px }
+.ac-brief-body { background:var(--dsw-alias-bg-layer-2); padding:8px 12px; margin:0 0 6px; border-radius:8px; font-size:12px; line-height:1.65; color:var(--dsw-alias-label-secondary); white-space:pre-wrap }
+.ac-role-line { display:flex; align-items:flex-start; gap:8px }
+.ac-role-line > details { flex:1 }
+.ac-role-line > .ac-doclink { flex:none; margin-top:5px; font-size:12px }
+@container (max-width:760px) { .ac-hero .ac-grid { gap:14px } .ac-hero { padding:16px } }
+@container (max-width:465px) { .ac-brief > summary { flex-wrap:wrap } .ac-brief > summary > strong { flex-basis:calc(100% - 24px) } .ac-brief > summary > small { max-width:none; margin-left:20px } .ac-goal { display:block } .ac-role-line { flex-wrap:wrap } }
+.ac-card { border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); border-radius: 16px; padding: 18px 20px; min-width: 0; }
+.ac-card h2 { margin: 0 0 12px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.ac-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 11px; font-weight: 600; }
+.ac-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ac-row { border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); border-radius: 11px; padding: 10px 12px; }
+.ac-row-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 550; line-height: 1.45; }
+.ac-row-sub { margin-top: 4px; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); word-break: break-word; }
+.ac-pill { flex: none; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); border: 1px solid var(--dsw-alias-border-l1); }
+.ac-pill.active { color: var(--dsw-alias-state-success-primary); border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 35%, transparent); }
+.ac-pill.blocked { color: var(--dsw-alias-state-error-primary); border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 35%, transparent); }
+.ac-pill.done { color: var(--dsw-alias-label-secondary); }
+.ac-empty { font-size: 13px; line-height: 1.6; color: var(--dsw-alias-label-secondary); }
+.ac-log > summary, .ac-long > summary, .ac-method > summary { cursor: pointer; color: var(--dsw-alias-label-primary); }
+.ac-log > summary, .ac-method > summary { font-size: 13px; font-weight: 550; }
+.ac-log > summary .ac-count { margin-inline-start: 8px; }
+.ac-log > summary small { margin-inline-start: 10px; color: var(--dsw-alias-label-secondary); font-weight: 400; }
+.ac-log > .ac-list { margin-top: 12px; }
+.ac-long { min-width: 0; overflow-wrap: anywhere; }
+.ac-long > summary { color: inherit; }
+.ac-long > summary::marker { color: var(--dsw-alias-label-secondary); }
+.ac-long > summary span:last-child, .ac-long[open] > summary span:first-child { display: none; }
+.ac-long[open] > summary span:last-child { display: inline; }
+.ac-long > summary em, .ac-long[open] > summary { color: var(--dsw-alias-brand-primary); font-size: 12px; font-weight: 500; font-style: normal; }
+.ac-full-text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ac-row-title:has(> .ac-long, > .ac-full-text) { flex-wrap: wrap; }
+.ac-row-title > .ac-pill { max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
+.ac-history-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 13px; line-height: 1.55; border-top: 1px solid var(--dsw-alias-border-l1); padding-top: 8px; }
+.ac-history-time { font-size: 11px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
+.ac-history-kind { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); }
+.ac-history-text { flex: 1 1 320px; min-width: 0; }
+.ac-foot { margin-top: 18px; font-size: 11px; line-height: 1.7; color: var(--dsw-alias-label-secondary); word-break: break-all; }
+.ac-emptybox { border: 1px dashed var(--dsw-alias-border-l2); border-radius: 16px; background: var(--dsw-alias-bg-layer-1); padding: 28px 26px; }
+.ac-emptybox h2 { margin: 0 0 8px; font-size: 19px; font-weight: 600; }
+.ac-emptybox p { margin: 0 0 10px; font-size: 13px; line-height: 1.65; color: var(--dsw-alias-label-secondary); }
+.ac-error { margin-bottom: 14px; padding: 9px 12px; border-radius: 10px; font-size: 13px; color: var(--dsw-alias-state-error-primary); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent); }
+.ac-ask-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ac-ask-reply { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+.ac-ask-reply .ac-input { flex: 1 1 220px; height: 32px; font-size: 12px; }
+.ac-eff { margin-bottom: 16px; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; container-type: inline-size; }
+.ac-eff-head, .ac-eff-result, .ac-eff-factor > div:first-child, .ac-eff .ac-row-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.ac-eff-head, .ac-eff-factor > div:first-child { justify-content: space-between; }
+.ac-eff-head h2 { margin: 0; }
+.ac-review { background:var(--dsw-alias-bg-layer-2); border-radius:12px; padding:12px 14px; display:grid; gap:6px }
+.ac-review strong { margin-inline-end:8px }
+.ac-eff-factors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.ac-eff-factor { border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.ac-eff-factor.low { border-color: var(--dsw-alias-state-warn-primary); }
+.ac-eff-factor b, .ac-eff-result b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.ac-eff small, .ac-eff-result span { font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.ac-eff-factor small { display: block; margin-top: 3px; }
+.ac-eff-next { margin-top: 8px; }
+.ac-eff .ac-log, .ac-method { margin-top: 12px; border-top: 1px solid var(--dsw-alias-border-l1); padding-top: 10px; }
+.ac-method > summary { color: var(--dsw-alias-label-secondary); font-size: 12px; }
+@container (max-width: 660px) { .ac-eff-factors { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 290px) { .ac-eff-factors { grid-template-columns: minmax(0, 1fr); } }
+.ac-map { --wire:color-mix(in srgb,var(--dsw-alias-brand-primary) 48%,var(--dsw-alias-border-l2)); font-size:13px; line-height:1.55; margin-bottom:16px }
+.ac-map .ac-row-sub { margin:0 }
+.ac-node,.ac-doclink { color:inherit; font:inherit; cursor:pointer; text-align:left; border:1px solid var(--dsw-alias-border-l2); background:var(--dsw-alias-bg-layer-1); padding:8px 10px; border-radius:10px; min-width:0; overflow-wrap:anywhere }
+.ac-node:hover,.ac-node[aria-pressed=true],.ac-doclink:hover,.ac-doclink[aria-pressed=true] { border-color:var(--dsw-alias-brand-primary); background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,var(--dsw-alias-bg-layer-1)) }
+.ac-graph-head,.ac-graph-tools,.ac-legend { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
+.ac-graph-head { justify-content:space-between; margin-bottom:12px }
+.ac-graph-head h2 { margin:0 }
+.ac-graph-tools .ac-btn { min-width:32px; height:30px; padding:0 9px; border-radius:8px }
+.ac-graph-tools output { font-size:12px; width:44px; text-align:center; font-variant-numeric:tabular-nums }
+.ac-receipt { display:flex; gap:10px; align-items:center; justify-content:space-between; padding:10px 14px; margin-bottom:12px; border-radius:10px; font-size:13px; background:var(--dsw-alias-bg-layer-2) }
+.ac-receipt .ac-doclink { flex:none }
+.ac-ask:focus { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:4px; border-radius:6px }
+.ac-legend { margin-top:10px; color:var(--dsw-alias-label-secondary); font-size:12px; gap:6px 14px }
+.ac-legend i { display:inline-block; vertical-align:middle; width:20px; border-top:2px solid var(--wire); margin-right:5px }
+.ac-legend i.info { border-top-style:dashed } .ac-legend i.dep { border-color:var(--dsw-alias-state-warn-primary) }
+.ac-viewport { position:relative; overflow:clip; isolation:isolate; touch-action:none; user-select:none; cursor:grab; border:1px solid var(--dsw-alias-border-l1); border-radius:12px; background:radial-gradient(var(--dsw-alias-border-l2) .8px,transparent 1px) 0 0 / 18px 18px var(--dsw-alias-bg-base) }
+.ac-viewport:active { cursor:grabbing }
+.ac-world { position:absolute; inset:0 auto auto 0; transform-origin:0 0 }
+.ac-world svg { position:absolute; inset:0; stroke:var(--wire); fill:none; stroke-width:1.8; pointer-events:none }
+.ac-node { position:absolute; box-sizing:border-box; overflow:hidden; display:flex; flex-direction:column; justify-content:center; gap:3px; padding:6px 11px; font-size:14px; line-height:1.35; font-weight:550 }
+.ac-node span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; max-width:100%; overflow:hidden }
+.ac-node small { display:block; color:var(--dsw-alias-label-secondary); font-weight:450; font-size:12px; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.ac-node.origin { align-items:center; text-align:center; border-color:var(--dsw-alias-brand-primary); font-size:15px }
+.ac-node.origin small { color:var(--dsw-alias-brand-primary); font-weight:600 }
+.ac-node.owner { background:color-mix(in srgb,var(--dsw-alias-brand-primary) 6%,var(--dsw-alias-bg-layer-1)) }
+.ac-node.blocked small { color:var(--dsw-alias-state-error-primary) }
+.ac-node.active small { color:var(--dsw-alias-state-success-primary) }
+.ac-node.signal { border-style:dashed; font-size:12px; font-weight:450; color:var(--dsw-alias-label-secondary); padding:4px 9px }
+.ac-node[aria-pressed=true],.ac-node:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:1px }
+.ac-map-detail { border-radius:12px; padding:14px; margin-top:12px; background:var(--dsw-alias-bg-layer-2); display:grid; gap:8px }
+.ac-map-detail header,.ac-refs { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
+.ac-map-detail header { justify-content:space-between }
+.ac-library { margin-bottom:16px; font-size:13px; line-height:1.55; overflow-wrap:anywhere }
+.ac-context-head { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+.ac-context-head h2 { margin:0 auto 0 0; font-size:15px }
+.ac-context-head button { display:inline-flex; gap:7px; align-items:center; padding:6px 10px; font-size:13px }
+.ac-context-head button[aria-expanded=true],.ac-library button[aria-pressed=true] { color:var(--dsw-alias-brand-primary); border-color:currentColor; background:color-mix(in srgb,currentColor 6%,transparent) }
+.ac-library > :not(header):not([hidden]) { margin-top:12px }
+.ac-library .ac-refs { margin-top:8px }
+.ac-library .ac-brain { margin-block:12px }
+.ac-library select.ac-input { flex:0 1 auto; max-width:100% }
+.ac-resource-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:10px; max-height:55vh; overflow:auto; align-items:start }
+.ac-resource-grid article { padding:12px; border-radius:12px; border:1px solid var(--dsw-alias-border-l1); min-width:0 }
+.ac-resource-grid header { display:flex; justify-content:space-between; align-items:start; gap:8px; margin-bottom:5px }
+.ac-resource-grid .ac-count { flex:none }
+.ac-brain { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin-top:10px; overflow-wrap:anywhere }
+.ac-brain-row { display:grid; gap:4px; padding:8px 0; border-top:1px solid var(--dsw-alias-border-l1); min-width:0; overflow-wrap:anywhere }
+.ac-brain-row .ac-doclink { text-align:start; white-space:normal; justify-self:start; max-width:100% }
+.ac-doclink { font-size:12px; padding:4px 8px; border-radius:7px }
+.ac-section-body { white-space:pre-wrap; max-height:24rem; overflow:auto; padding:10px; background:var(--dsw-alias-bg-layer-1); border-radius:8px; font-size:13px }
+.ac-map .ac-method { margin-top:14px }
+@container (max-width: 760px) { .ac-head { flex-direction:column } .ac-grid { grid-template-columns:minmax(0,1fr) } .ac-card h2 { flex-wrap:wrap } }
+@container (max-width: 760px) { .ac-update { align-items:flex-start } .ac-update-status { text-align:left } }
+@container (max-width: 590px) { .ac-card { padding:14px } }
+@media (max-width: 860px) { .ac-page { padding: 24px 18px 40px; } }
+`
+
+    const companyEvents = new EventTarget()
+
+    function useCompanyState(intervalMs) {
+      const [state, setState] = React.useState({ loading: true, data: null, error: null })
+      const [tick, setTick] = React.useState(0)
+      React.useEffect(() => {
+        let cancelled = false
+        let revision = 0
+        let applied = 0
+        const load = () => {
+          const current = ++revision
+          fetch('company/state', { headers: { accept: 'application/json' }, cache: 'no-store' })
+            .then(response => response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)))
+            .then(data => {
+              if (cancelled || current < applied) return
+              if (!data || data.ok === false || !Array.isArray(data.companies)) throw new Error(data?.error || 'Invalid company state')
+              applied = current
+              setState({ loading: false, data, error: null })
+            })
+            .catch(error => {
+              if (cancelled || current < applied) return
+              applied = current
+              setState(previous => ({ ...previous, loading: false, error: String(error?.message || error) }))
+            })
+        }
+        load()
+        const timer = setInterval(load, intervalMs)
+        const onVisible = () => { if (document.visibilityState === 'visible') load() }
+        document.addEventListener('visibilitychange', onVisible)
+        const onAnswered = () => {
+          // Ignore polls started before the answer was saved.
+          applied = revision + 1
+          load()
+        }
+        companyEvents.addEventListener('answered', onAnswered)
+        return () => {
+          cancelled = true
+          clearInterval(timer)
+          document.removeEventListener('visibilitychange', onVisible)
+          companyEvents.removeEventListener('answered', onAnswered)
+        }
+      }, [intervalMs, tick])
+      return [state, () => setTick(value => value + 1)]
+    }
+
+    function formatDateTime(iso) {
+      const date = new Date(iso)
+      if (Number.isNaN(date.getTime())) return String(iso || '')
+      return date.toLocaleString([], { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+    }
+
+    function useNow(intervalMs) {
+      const [now, setNow] = React.useState(() => Date.now())
+      React.useEffect(() => {
+        const timer = setInterval(() => setNow(Date.now()), intervalMs)
+        return () => clearInterval(timer)
+      }, [intervalMs])
+      return now
+    }
+
+    function StatusDot({ kind }) {
+      return h('span', { className: `ac-dot ${kind}`, 'aria-hidden': true })
+    }
+
+    function CompanyIcon(props) {
+      const size = props && props.size ? props.size : 18
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true, style: { display: 'block' },
+      },
+        h('path', { d: 'M4 20V8.5L10 5l6 3.5V20' }),
+        h('path', { d: 'M2.5 20h19' }),
+        h('path', { d: 'M8 11h1.5M8 14.5h1.5M13 11h1.5M13 14.5h1.5' }),
+      )
+    }
+
+    function pendingAsks(company) {
+      return (company?.asks || []).filter(ask => ask?.status === 'open')
+    }
+
+    function pendingCount(companies) {
+      return companies.reduce((sum, entry) => sum + pendingAsks(entry.company).length, 0)
+    }
+
+    function CompanyPulse({ wide, t }) {
+      const [state] = useCompanyState(7000)
+      const count = pendingCount(state.data?.companies || [])
+      if (!count && !state.error) return null
+      const label = count ? `${t('panel.pending')} ${count}` : ''
+      const title = [label, state.error && t('error.load')].filter(Boolean).join(' · ')
+      const accent = state.error ? '#995000' : '#cc273c'
+      // The sidebar is mounted even when the company's page styles aren't.
+      const style = wide ? {
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box',
+        minWidth: 18, height: 18, padding: '0 5px', borderRadius: 99, fontSize: 11, fontWeight: 600,
+        fontVariantNumeric: 'tabular-nums', color: '#fff', flexShrink: 0, whiteSpace:'nowrap', background: accent,
+      } : { display: 'block', width: 8, height: 8, borderRadius: '50%', background: accent }
+      return h('span', { role: 'status', title, 'aria-label': title, style }, wide ? label + (state.error ? ' !' : '') : null)
+    }
+
+    function LedgerText({ value, t, limit = 76 }) {
+      const text = String(value ?? '')
+      const full = h('div', { className: 'ac-full-text' }, text)
+      if (text.length <= limit && text.split('\n').length <= 2) return full
+      const preview = Array.from(text.replace(/\s+/g, ' ').trim()).slice(0, limit).join('')
+      return h('details', { className: 'ac-long' },
+        h('summary', null,
+          h('span', null, preview, '… ', h('em', null, t('fold.more'))),
+          h('span', null, t('fold.less')),
+        ),
+        full,
+      )
+    }
+
+    // Keep the full ledger accessible without rebuilding every row on each background poll.
+    function LedgerLog({ title, count, time, rows }) {
+      const [open, setOpen] = React.useState(false)
+      return h('details', { className: 'ac-log', onToggle: event => setOpen(event.currentTarget.open) },
+        h('summary', null, title, h('span', { className: 'ac-count' }, count),
+          time && h('small', null, formatDateTime(time))),
+        open && h('ul', { className: 'ac-list' }, rows()),
+      )
+    }
+
+    function ActivityCard({ history, t }) {
+      return h('section', { className: 'ac-card' }, history.length === 0
+        ? h('div', { className: 'ac-empty' }, t('section.history'), ' · ', t('history.empty'))
+        : h(LedgerLog, {
+          title: t('section.history'), count: history.length, time: history[history.length - 1].at,
+          rows: () => {
+            const seen = new Map()
+            return history.slice().reverse().map(item => {
+              const ordinal = seen.get(item.at) || 0
+              seen.set(item.at, ordinal + 1)
+              return h('li', { key: `${item.at}-${ordinal}`, className: 'ac-history-row' },
+                h('time', { className: 'ac-history-time', dateTime: item.at, title: item.at }, formatDateTime(item.at)),
+                h('span', { className: 'ac-history-kind' }, t(`kind.${item.kind}`) || item.kind),
+                h('div', { className: 'ac-history-text' }, h(LedgerText, { value: item.text, t })),
+              )
+            })
+          },
+        }))
+    }
+
+    const clientVersion='1.5.0'
+    function iterationStatus(item) {
+      if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
+      return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
+    }
+
+    function IterationRow({ item, t }) {
+      const status = iterationStatus(item)
+      const at = item.updatedAt || item.closedAt || item.createdAt
+      return h('li', { className: 'ac-row' },
+        h('div', { className: 'ac-row-title' },
+          h(LedgerText, { value: item.title || item.id, t }),
+          h('span', { className: `ac-pill ${status === 'noEvidence' ? 'blocked' : ''}` },
+            status === 'noEvidence' && `${t(`efficiency.${item.verdict}`)} · `, t(`efficiency.${status}`)),
+          item.reusable && h('span', { className: 'ac-pill' }, t('efficiency.reusable')),
+        ),
+        h('div', { className: 'ac-row-sub' }, item.id, at && ` · ${formatDateTime(at)}`),
+        ['hypothesis', 'action', 'evidence'].map(field => typeof item[field] === 'string' && item[field].trim() && h('div', { key: field, className: 'ac-row-sub' },
+          h(LedgerText, { t, value: `${t(`efficiency.${field}`)} · ${item[field]}` }),
+        )),
+      )
+    }
+
+    function Lab({d,t}) {
+      const en=t('section.efficiency')==='Efficiency Lab', l=(zh,eng)=>en?eng:zh
+      if (!d) return h('p',{className:'ac-warn'},l('请重载插件服务以启用运营效率与基建诊断。','Reload the plugin host to enable diagnostics.'))
+      const f=d.flow, unknown=l('待测','No data'), first=d.infra.find(r=>r.track===d.ranked[0])
+      const names={routing:'Model & token routing',harness:'Computer & Harness',assets:'Company data',outcomes:'Business feedback',im:'IM integration'}
+      const time=x=>{
+        if(!x.n) return unknown
+        const seconds=Math.round(x.ms/1000)
+        if(seconds<60) return seconds+l(' 秒','s')
+        if(seconds<3600) return Math.floor(seconds/60)+l(' 分 ','m ')+seconds%60+l(' 秒','s')
+        return +(seconds/3600).toFixed(1)+l(' 小时','h')
+      }
+      const card=(label,value,note)=>h('div',{className:'ac-eff-factor'},h('div',null,h('span',null,label),h('b',null,value)),h('small',null,note))
+      const tile=(label,x,note)=>card(label,time(x),`${note} · n=${x.n}`)
+      const labels=['model','tools','data','feedback'].map(k=>t('efficiency.'+k))
+      const ratio=(n,total)=>total?`${n}/${total}`:unknown
+      const low=d.values.includes(null)?null:Math.min(...d.values)
+      return h('div',null,
+        h('div',{className:'ac-lab'},
+          card(l('Agent 公司实际能力','Agent capability'),d.score??t('efficiency.unrated'),[...d.values,d.count].map(v=>v??'—').join(' × ')+l(' · 原始指数，非百分制',' · Raw index, not %')),
+          card(l('AI 基建完善度','AI infrastructure'),!d.assessed?unknown:(d.assessed<5?'≥ ':'')+d.points+'/100',l(`有据 ${d.assessed}/5 项${d.assessed<5?' · 仅列可证下限，未知不判零':''}`,`Coverage ${d.assessed}/5 · evidence floor`))),
+        h('div',{className:'ac-row-sub'},labels.join(' × '),' × ',t('efficiency.iterations'),l('。前四项为 0–5 自评；证实、证伪均须留证，次数不封顶。',' · 0–5 self-ratings; uncapped, documented positive and negative results.'),
+          low!==null && h('b',null,' ',l('最低项：','Lowest: '),labels.filter((_,i)=>d.values[i]===low).join(' / '))),
+        first && h('div',{className:'ac-review',style:{marginTop:10}},h('div',null,h('strong',null,first.level===null?l('优先取证','Verify first'):l('优先改善','Improve first')),l(first.name,names[first.track]),' · ',first.reason),h('div',null,h('strong',null,l('验收','Check')),first.next),h('small',null,l('建议先记录基线与投入，改一项后对照业务结果。','Compare cost and outcomes before and after one change.'))),
+        h('div',{className:'ac-lab-title'},l('运营效率 · 近 30 天中位时长','Operations · 30-day medians')),
+        h('div',{className:'ac-eff-factors'},
+          tile(l('执行','Execution'),f.execution,l('立项 → 带证据完成','Start → evidenced completion')),
+          tile(l('决策','Decision'),f.decision,l(`提请 → 答复 · 现待答 ${f.open}`,`Ask → answer · ${f.open} open`)),
+          tile(l('信息同步','Sync'),f.sync,l(`答复 → 首次证据回传 · 关联 ${f.linked}`,`Answer → first report · ${f.linked} linked`)),
+          card(l('协作 · 当前','Handoffs now'),ratio(f.covered,f.live),l(`回传齐全 / 在办 · 等前置 ${f.waiting} · 受阻 ${f.blocked}`,`Complete reports / live · ${f.waiting} waiting, ${f.blocked} blocked`))),
+        h('div',{className:'ac-row-sub'},l('仅计有起止时间的样本，含等待，历史缺失不倒推。同步只代表回传，不代表已执行或已读。','Elapsed time includes waits. Missing timestamps are not inferred. Reporting is not proof of action.')),
+        h('div',{className:'ac-lab-title'},l('基建明细 · 展开查看等级、证据与下一步','Infrastructure · expand for levels and evidence')),
+        d.infra.map(r=>h('details',{className:'ac-lab-row',key:r.track},h('summary',null,h('b',null,l(r.name,names[r.track])),' ',r.level===null?unknown:`L${r.level}/5`,' · ',r.next),
+          h('small',null,r.reason,' · ',l('建议顺序','Priority'),' ',r.priority?d.ranked.indexOf(r.track)+1:'—'),
+          r.audit && h('small',null,r.stale?l('已过期 · ','Expired · '):'',formatDateTime(r.audit.at),' · ',r.audit.by,' · L',r.audit.level,' · ',r.audit.metric,' · ',r.audit.evidence),
+          r.signal && h('small',null,l('台账 · ','Ledger · '),r.signal),
+          h('ol',null,r.checks.map((v,i)=>h('li',{key:i},v))))),
+        h('details',{className:'ac-method'},h('summary',null,l('评分与证据缺口规则','Scoring and evidence gaps')),h('p',null,l('每项 20 分，逐级累积，每级 4 分。实测不具备才记 L0。30 天内成员实测优先；未测或过期时，仅凭带来源的委托回传或 IM 受理记录可证明相应 L1。成员用 company_efficiency_update 的 audit 登记结果与依据。','Five equal tracks, 4 points per level. Verified absence is L0. Member audits expire after 30 days. A sourced report or IM receipt alone can only support L1.')),h('p',null,l('只按已证实的证据缺口排序：L0 到未测为 5 档，同缺口按执行链顺序（模型路由 → Harness → 数据 → 反馈 → IM）。未知先取证，不当作实测零分。这是基建完善度线索，不用经营结果或预算作权重，也不代替负责人的投入决定。','Order only by demonstrated evidence gap: 5 levels from L0 to untested; ties follow the execution chain (routing → Harness → data → feedback → IM). Unknown means investigate first, not failure. This is an infrastructure clue, not a budget or business priority.'))))
+    }
+
+    function EfficiencyCard({ company, brain, t }) {
+      const efficiency = company.efficiency || {}
+      const factors = ['model', 'tools', 'data', 'feedback'].map(key => {
+        const factor = efficiency.factors?.[key]
+        const value = factor?.score
+        const score = Number.isFinite(value) && value >= 0 && value <= 5 ? value : null
+        return { key, score, name: t(`efficiency.${key}`), note: factor?.note }
+      })
+      const iterations = Array.isArray(efficiency.iterations) ? efficiency.iterations : []
+      const counts = { validated: 0, refuted: 0, running: 0, noEvidence: 0 }
+      const counted=new Set()
+      for (const item of iterations) {
+        const kind=iterationStatus(item)
+        if (['validated','refuted'].includes(kind)) { if(counted.has(item.id)) continue; counted.add(item.id) }
+        counts[kind]++
+      }
+      const closed = counts.validated + counts.refuted
+      return h('section', { className: 'ac-card ac-eff' },
+        h('div', { className: 'ac-eff-head' },
+          h('h2', null, t('section.efficiency')),
+          h('small',null,t('efficiency.iterations'),' ',closed)),
+        h(Lab,{d:brain?.lab,t}),
+        h('details',{className:'ac-method'}, h('summary',null,t('efficiency.basis'),' · ',t('efficiency.iterations'),' ',closed),
+        h('div', { className: 'ac-eff-factors' }, factors.map(item => h('div', {
+          key: item.key, className: 'ac-eff-factor',
+        },
+          h('div', null, h('span', null, item.name), item.score === null ? h('span', null, t('efficiency.unrated')) : h('b', null, item.score, ' / 5')),
+          h('small', null, t(`efficiency.${item.key}.meaning`)),
+          item.note && h('div', { className: 'ac-row-sub' }, h(LedgerText, { value: item.note, limit: 36, t })),
+        ))),
+        h('div', { className: 'ac-eff-result' },
+          h('strong', null, t('efficiency.iterations'), ' ', h('b', null, closed), ' ', t('efficiency.times')),
+          Object.entries(counts).map(([key, value]) => key === 'noEvidence' && !value ? null
+            : h('span', { key }, `${t(`efficiency.${key}`)} ${value}`)),
+        ),
+        efficiency.note && h('div', { className: 'ac-row-sub' }, h(LedgerText, { t, value: `${t('efficiency.note')} · ${efficiency.note}` })),
+        iterations.length > 0 && h(LedgerLog, {
+          title: t('efficiency.log'), count: iterations.length,
+          rows: () => iterations.slice().sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')))
+            .map(item => h(IterationRow, { key: item.id, item, t })),
+        })),
+      )
+    }
+
+    function CompanyGoal({ entry, t }) {
+      const origin = entry.context?.origin?.text?.trim() || entry.company.initialRequest?.trim()
+      const stage = entry.company.policy?.goal?.trim()
+      const line = (label, value) => {
+        const headline = value.split('\n')[0].replace(/\*\*|`/g, '')
+        const preview = Array.from(headline).slice(0, 100).join('')
+        return h('div', {className:'ac-goal'}, h('b', null, t(label)),
+          value.includes('\n') || preview !== headline ? h('details', {className:'ac-long'},
+            h('summary', null, h('span', null, preview, ' ', h('em', null, t('fold.more'))), h('span', null, t('fold.less'))),
+            h('div', {className:'ac-full-text'}, value)) : h('span', null, headline))
+      }
+      return h(React.Fragment, null, line('plan.goal', origin || stage || t('map.absent')),
+        origin && stage && stage !== origin && line('brain.current', stage))
+    }
+
+    function CommissionRow({ item, t, owner }) {
+      const status = item.status || 'active'
+      return h('li', null, h('details', {className:'ac-brief'},
+        h('summary', null, h('strong', null, item.title || item.id), h('small', null, owner),
+          h('span', {className:`ac-pill ${status}`}, t(`map.${status}`))),
+        h('div', {className:'ac-brief-body'},
+          h('div', null, `${item.id} · ${t('commission.owner')} · ${item.owner || 'partner'}`),
+          item.detail && h('div', null, item.detail),
+          item.progress && item.progress !== item.detail && h('div', null, t('map.progress'), ' · ', item.progress),
+          item.next && status !== 'done' && h('div', null, t('plan.next'), ' · ', item.next),
+          item.evidence && h('div', null, t('efficiency.evidence'), ' · ', item.evidence))))
+    }
+
+    function CompanyWork({ entry, t, openSession, startPosition }) {
+      const { commissions, positions } = entry.company
+      const names = new Map(positions.map(p => [p.id, p.name]))
+      names.set('partner', t('meta.partner'))
+      const blocked = commissions.filter(c => c.status === 'blocked')
+      const active = commissions.filter(c => c.status === 'active')
+      const archive = commissions.filter(c => ['done','paused'].includes(c.status))
+      const row = item => h(CommissionRow, {key:item.id, item, t, owner:names.get(item.owner || 'partner') || t('map.noOwner')})
+      return h('div', {className:'ac-grid'},
+        h('section', null,
+          h('h3', null, t('section.commissions'), h('span', {className:'ac-count'}, `${t('map.active')} ${active.length}`),
+            blocked.length > 0 && h('span', {className:'ac-pill blocked'}, t('plan.blocked'), ' ', blocked.length)),
+          !commissions.length && h('div', {className:'ac-empty'}, t('commission.empty')),
+          (blocked.length + active.length > 0) && h('ul', {className:'ac-list'}, [...blocked, ...active].map(row)),
+          archive.length > 0 && h(LedgerLog, {title:t('map.archived'), count:archive.length, rows:() => archive.map(row)})),
+        h('section', null,
+          h('h3', null, t('section.positions'), h('span', {className:'ac-count'}, positions.length)),
+          !positions.length ? h('div', {className:'ac-empty'}, t('position.empty')) : h('ul', {className:'ac-list'}, positions.map(p =>
+            h('li', {key:p.id, className:'ac-role-line'},
+              h('details', {className:'ac-brief'}, h('summary', null, h('strong', null, p.name)),
+                h('div', {className:'ac-brief-body'}, h('div', null, p.id), p.responsibility)),
+              (p.sessionId || entry.workspaceId) && h('button', {type:'button', className:'ac-doclink',
+                onClick:() => p.sessionId ? openSession(p.sessionId) : startPosition(entry.workspaceId, p.id, p.name)},
+                t(p.sessionId ? 'action.openPosition' : 'action.spawnPosition')))))))
+    }
+
+    function AskItem({ ask, t, busy, paused, onAnswer }) {
+      const [value, setValue] = React.useState('')
+      // Also handle the previous Host's one-element, full-width pipe cache.
+      const items = Array.isArray(ask.optionList) ? ask.optionList : [ask.options]
+      const options = [...new Set(items.flatMap(v => String(v || '').split(/[\r\n|｜│┃¦]+/)).map(v => v.trim()).filter(v => v && !/_{2,}$/.test(v)))]
+      const hint = t(paused ? 'ask.recordOnly' : 'ask.instant')
+      return h('li', { className: 'ac-row ac-ask', id:`ac-review-${ask.id}`, tabIndex:-1 },
+        ask.ownerAction && h('div',{className:'ac-row-sub'},t('ask.manual'),' · ',t(ask.repliedAt ? 'ask.replied' : ask.reminder === 'sent' ? 'ask.sentDM' : ask.reminder === 'unconfirmed' ? 'ask.noDM' : ask.reminder === 'sending' ? 'ask.sendingDM' : paused ? 'ask.paused' : ask.reminderEnabled ? 'ask.wait' : 'ask.off')),
+        h('div', { className: 'ac-row-title' }, ask.question),
+        h('div', { className: 'ac-row-sub' }, [ask.id, ask.commissionId, ask.scope].filter(Boolean).join(' · ')),
+        ask.recommendation ? h('div', { className: 'ac-row-sub' }, `${t('ask.recommend')}：${ask.recommendation}`) : null,
+        ask.notes ? h('div', { className: 'ac-row-sub' }, `${t('ask.notes')}：${ask.notes}`) : null,
+        options.length > 0 && h('div', { className: 'ac-row-sub' }, hint),
+        options.length > 0 && h('div', { className: 'ac-ask-options', role: 'group', 'aria-label': hint },
+          options.map(option => h('button', {
+            key: option, type: 'button', disabled: !!busy,
+            className: 'ac-btn' + (busy === option ? ' primary' : ''), onClick: e => onAnswer(ask, option, true, e),
+          }, option, busy === option && ` · ${t('ask.sending')}`)),
+        ),
+        h('div', { className: 'ac-ask-reply' },
+          h('input', {
+            className: 'ac-input', type: 'text', value,
+            placeholder: t('ask.placeholder'), 'aria-label': ask.question, disabled: !!busy,
+            onChange: event => setValue(event.target.value),
+          }),
+          h('button', {
+            type: 'button', className: 'ac-btn primary',
+            disabled: !!busy || !value.trim(),
+            onClick: e => {
+              if (!value.trim() || busy) return
+              onAnswer(ask, value.trim(), false, e)
+            },
+          }, busy === true ? t('ask.sending') : t('ask.send')),
+        ),
+      )
+    }
+
+    // All edges and buttons share one coordinate system. A null camera tracks
+    // the whole diagram across resizes and live ledger refreshes.
+    function GraphView({ t, width, height, nodes, paths, title, dependencies }) {
+      const viewport = React.useRef(null)
+      const [size, resize] = React.useState({ w: 920, h: 500 })
+      const [camera, move] = React.useState(null)
+      const gesture = React.useRef({ points: new Map(), moved: false })
+      const fit = Math.min(size.w / width, size.h / height, 1.15)
+      const centered = z => ({ z, x: (size.w - width*z)/2, y: (size.h - height*z)/2 })
+      const view = camera || centered(fit)
+      const limit = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
+      const pan = (dx, dy, ratio = 1, cx = size.w/2, cy = size.h/2) => move(old => {
+        const v = old || centered(fit)
+        const z = limit(v.z*ratio, Math.min(fit, .25), 3)
+        return { z, x: limit(cx + dx + (v.x-cx)*z/v.z, 40-width*z, size.w-40), y: limit(cy + dy + (v.y-cy)*z/v.z, 40-height*z, size.h-40) }
+      })
+      React.useLayoutEffect(() => {
+        const el = viewport.current
+        const update = () => { if (el.clientWidth && el.clientHeight) resize({ w: el.clientWidth, h: el.clientHeight }) }
+        update()
+        const observer = new ResizeObserver(update)
+        observer.observe(el)
+        return () => observer.disconnect()
+      }, [])
+      React.useEffect(() => { move(null) }, [width, height, size.w, size.h])
+      React.useEffect(() => {
+        const el = viewport.current
+        const wheel = e => {
+          if (!e.ctrlKey && !e.metaKey) return
+          e.preventDefault()
+          const rect = el.getBoundingClientRect()
+          pan(0, 0, Math.exp(-limit(e.deltaY,-100,100)*.005), e.clientX-rect.left, e.clientY-rect.top)
+        }
+        el.addEventListener('wheel', wheel, { passive: false })
+        return () => el.removeEventListener('wheel', wheel)
+      }, [size, width, height])
+      const state = gesture.current
+      const pointer = e => {
+        const rect = e.currentTarget.getBoundingClientRect()
+        return { x:e.clientX-rect.left, y:e.clientY-rect.top }
+      }
+      const start = e => {
+        if (e.button !== 0) return
+        if (!state.points.size) state.moved = false
+        else state.moved = true
+        state.points.set(e.pointerId, pointer(e))
+        // Capture on the button itself, not its parent, so a tap remains a click.
+        const target = e.target.closest('button') || e.currentTarget
+        target.setPointerCapture(e.pointerId)
+      }
+      const drag = e => {
+        const a = state.points.get(e.pointerId)
+        if (!a) return
+        const b = pointer(e), dx = b.x-a.x, dy = b.y-a.y
+        if (!state.moved && Math.hypot(dx,dy) < 4) return
+        state.moved = true
+        const other = [...state.points.values()].find(p => p !== a)
+        if (other) {
+          const distance = p => Math.max(1, Math.hypot(p.x-other.x,p.y-other.y))
+          pan(dx/2,dy/2,distance(b)/distance(a),(a.x+other.x)/2,(a.y+other.y)/2)
+        } else pan(dx,dy)
+        state.points.set(e.pointerId, b)
+      }
+      const end = e => state.points.delete(e.pointerId)
+      const keys = { ArrowLeft: () => pan(50,0), ArrowRight: () => pan(-50,0), ArrowUp: () => pan(0,50), ArrowDown: () => pan(0,-50),
+        '+': () => pan(0,0,1.25), '=': () => pan(0,0,1.25), '-': () => pan(0,0,.8), '0': () => move(null) }
+      const tool = (name, label, action) => h('button', { type:'button', className:'ac-btn', title:t(name), 'aria-label':t(name), onClick:action }, label)
+      const locate = node => {
+        const box = node.box
+        move({ z:1, x:size.w/2 - box.left - box.width/2, y:node.id === 'origin' ? 0 : size.h/2 - box.top - box.height/2 })
+      }
+      return h(React.Fragment, null,
+        h('div', { className:'ac-graph-head' }, title,
+          h('div', { className:'ac-graph-tools' }, tool('map.minus','−',keys['-']), h('output', null, `${Math.round(view.z*100)}%`), tool('map.plus','+',keys['+']),
+            tool('map.reset','100%',() => locate(nodes.find(n => n.selected) || nodes[0])), tool('map.fit', t('map.fit'), keys['0']),
+            tool('map.locate', t('map.locate'), () => { locate(nodes[0]); nodes[0].click() }))),
+        h('div', { ref:viewport, className:'ac-viewport', tabIndex:0, role:'region', 'aria-label':t('map.canvas'),
+          style: { height:`clamp(280px, ${height/width*100}cqw, ${Math.min(580,height+16)}px)` },
+          onPointerDown:start, onPointerMove:drag, onPointerUp:end, onPointerCancel:end, onLostPointerCapture:end,
+          onClickCapture:e => { if (state.moved && e.detail) { e.stopPropagation(); e.preventDefault() } },
+          onKeyDown:e => { if (!e.ctrlKey && !e.metaKey && !e.altKey && Object.hasOwn(keys,e.key)) { e.preventDefault(); keys[e.key]() } },
+        }, h('div', { className:'ac-world', style:{ width, height, transform:`translate(${view.x}px,${view.y}px) scale(${view.z})` } },
+          h('svg', { width, height, 'aria-hidden':true }, paths),
+          nodes.map(n => h('button', { type:'button', key:n.id, className:`ac-node ${n.kind}`, title:n.title, 'aria-pressed':n.selected,
+            onClick:n.click, style:n.box, onFocus:e => {
+              if (!e.currentTarget.matches(':focus-visible')) return
+              const { left, top, width:w, height:h } = n.box
+              const x = left*view.z + view.x, y = top*view.z + view.y
+              if (x < 0 || y < 0 || x+w*view.z > size.w || y+h*view.z > size.h) pan(size.w/2-x-w*view.z/2, size.h/2-y-h*view.z/2)
+            } }, n.meta && h('small', null, n.meta), h('span', null, n.title))))),
+        h('div', { className:'ac-legend' }, h('span', null, h('i'),t('map.line')), h('span', null,h('i',{className:'info'}),t('map.flow')),
+          dependencies && h('span', null, h('i',{className:'dep'}),t('map.dep')),h('span', null,t('map.hint'))))
+    }
+
+    const restoreHelp = t => h('div', { className:'ac-full-text' },t('handoff.path'),h('br'),h('code',null,'company_setup({"source":"/path/Company.company.json","name":"NewCompany"})'))
+
+    function ResourceLibrary({ lib, t }) {
+      const [search, setSearch] = React.useState('')
+      const [category, setCategory] = React.useState('')
+      const [status, setStatus] = React.useState('')
+      const grid = React.useRef(null)
+      React.useEffect(() => {
+        if (category && !lib?.rows.some(r => r.category === category)) setCategory('')
+        if (status && !lib?.rows.some(r => r.status === status)) setStatus('')
+      }, [lib,category,status])
+      React.useEffect(() => { if (grid.current) grid.current.scrollTop = 0 }, [search,category,status])
+      if (!lib) return null
+      const { rows, skipped, error } = lib
+      const options = prop => [...new Set(rows.map(r => r[prop]))]
+      const query = search.toLowerCase().trim()
+      const matches = rows.filter(r => (!category || category === r.category) && (!status || status === r.status) &&
+        (!query || Object.values(r).join(' ').toLowerCase().includes(query)))
+      const filter = (prop,value,change,label) => h('select', { className:'ac-input', value, 'aria-label':label, onChange:e => change(e.target.value) },
+        h('option',{ value:'' },label), options(prop).map(x => h('option',{ key:x,value:x },x)))
+      return h('div', null,
+        h('div', {className:'ac-refs'},
+          skipped.length > 0 && h('span',{className:'ac-count'},`${t('lib.omitted')} ${skipped.length}`),
+          error ? ` · ${t(`lib.${error}`)}` : options('status').map(x => h('span',{key:x,className:'ac-count'},`${x} ${rows.filter(r => r.status === x).length}`))),
+        h('div',{className:'ac-row-sub'},t('lib.hint')),
+        (error === 'missing' || error === 'format') && h('pre',{className:'ac-full-text'},'| 分类 | 资源 | 用途 | 入口或依据 | 责任岗 | 状态 | 限制或下一步 | 核对日期 |\n|---|---|---|---|---|---|---|---|\n| 示例 | 资料库 | 查资料 | docs/ | 合伙人 | 待核实 | 确认权限 | 2026-01-01 |'),
+        skipped.length > 0 && h('div',{role:'status',className:'ac-warn'},t('lib.skipped'),skipped.join(', ')),
+        !error && !rows.length && h('div',{role:'status'},t('lib.empty')),
+        rows.length > 0 && h('div',{className:'ac-brain'},
+          h('input',{className:'ac-input',type:'search',value:search,'aria-label':t('lib.search'),placeholder:t('lib.search'),onChange:e => setSearch(e.target.value)}),
+          filter('category',category,setCategory,t('lib.all')),filter('status',status,setStatus,t('lib.status')),
+          h('span',{role:'status'},matches.length ? `${matches.length}/${rows.length}` : t('lib.none')),
+          (category || status || search) && h('button',{className:'ac-doclink',type:'button',onClick:()=>{setSearch('');setCategory('');setStatus('')}},t('lib.clear'))),
+        matches.length > 0 && h('div',{ref:grid,className:'ac-resource-grid',tabIndex:0,role:'region','aria-label':t('lib.title')},matches.map(r =>
+          h('article',{key:`${r.category}|${r.name}`}, h('header',null,h('b',null,r.name),h('span',{className:'ac-count'},r.status)),
+            h('div',null,r.purpose),h('div',{className:'ac-row-sub'},`${t('lib.entry')} · ${r.entry}`),
+            h('div',{className:'ac-row-sub'},`${t('lib.next')} · ${r.next}`),h('div',{className:'ac-row-sub'},`${r.category} · ${r.owner} · ${t('lib.checked')} ${r.date}`)))))
+    }
+
+    function FeishuPanel({ t }) {
+      const [info, setInfo] = React.useState(null)
+      const [error, setError] = React.useState('')
+      const load = React.useCallback(() => {
+        setError('')
+        fetch('company/im-status', { headers: { accept: 'application/json' } }).then(async response => {
+          const payload = await response.json().catch(() => null)
+          if (!response.ok || !payload || payload.ok !== true) throw new Error(payload?.error || `HTTP ${response.status}`)
+          setInfo(payload)
+        }).catch(e => setError(String(e?.message || e)))
+      }, [])
+      React.useEffect(load, [load])
+      const auth = info?.auth || {}, rt = info?.runtime || {}
+      const mark = on => on ? `✓ ${t('im.ready')}` : `— ${t('im.not')}`
+      return h('div', null,
+        h('p', { className: 'ac-row-sub' }, t('im.intro')),
+        h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: '8px', margin: '10px 0' } },
+          h('div', { className: 'ac-card', style: { padding: '10px 12px' } }, h('b', null, t('im.user')), h('div', { className: 'ac-row-sub' }, auth.authorized ? `${auth.userName || t('im.authorized')} · ${mark(auth.userReady)}` : t('im.not'))),
+          h('div', { className: 'ac-card', style: { padding: '10px 12px' } }, h('b', null, t('im.bot')), h('div', { className: 'ac-row-sub' }, auth.botReady ? `${auth.botName || t('im.bot')} · ${mark(auth.botReady)}` : t('im.not'))),
+          h('div', { className: 'ac-card', style: { padding: '10px 12px' } }, h('b', null, t('im.bridge')), h('div', { className: 'ac-row-sub' }, rt.configured ? `${rt.running && rt.ready ? mark(true) : t('im.not')}${rt.pid ? ` · pid ${rt.pid}` : ''}` : t('im.not')))),
+        h('p', { className: 'ac-full-text' }, t('im.guide')),
+        info?.groups?.length > 0 && h('div', null, h('b', null, t('im.chat')), h('div', { className: 'ac-refs' }, info.groups.map((g, i) => h('span', { key: i, className: 'ac-chip' }, g.name, ` · ${g.mode || ''}${g.external ? ' · external' : ''}`)))),
+        info?.docs?.length > 0 && h('div', null, h('b', null, t('im.docs')), h('ul', { className: 'ac-full-text' }, info.docs.map((d, i) => h('li', { key: i }, `${d.name} — ${d.path}`)))),
+        h('button', { type: 'button', className: 'ac-btn', onClick: load, style: { marginTop: '10px' } }, t('im.refresh')),
+        !info && !error && h('div', { className: 'ac-row-sub' }, t('im.loading')),
+        error && h('div', { role: 'alert', className: 'ac-error' }, error))
+    }
+
+    function CompanyMap({ entry, t, openSession, exportPack, busy, download }) {
+      const { company: c, context: doc } = entry
+      const [focus, select] = React.useState(null)
+      const [page, show] = React.useState(null)
+      const [pane, setPane] = React.useState(null)
+      const contextRef = React.useRef(null)
+      const [archive, setArchive] = React.useState(false)
+      const request = React.useRef(0)
+      const detailRef = React.useRef(null)
+      const sectionRef = React.useRef(null)
+      React.useEffect(() => { if (focus) detailRef.current?.querySelector('header')?.scrollIntoView({ block: 'nearest' }) }, [focus])
+      React.useEffect(() => { if (page && !page.loading) sectionRef.current?.scrollIntoView({ block: 'nearest' }) }, [page])
+      const byId = new Map(c.commissions.map(job => [job.id, job]))
+      const roles = [{ ...c.partner, id: 'partner', name: c.partner.name || t('meta.partner') }, ...c.positions]
+      const owner = job => roles.find(r => r.id === (job.owner || 'partner'))
+      if (c.commissions.some(j => !owner(j))) roles.push({ id: '_unassigned', name: t('map.noOwner') })
+      const roleFor = job => owner(job) || roles.at(-1)
+      const sections = doc?.sections || []
+      const viewed = page && page.at === doc?.at && sections.find(s => s.line === page.line)
+      const refs = (role, job) => sections.filter(s => s.roles.includes(role.id) || (job && s.jobs.includes(job.id)))
+      const records = (role, job, list = []) => list.filter(x => job ? x.commissionId === job.id : role.sessionId && x.ownerSessionId === role.sessionId)
+      const pending = pendingAsks(c)
+      const related = (job, upstream) => upstream ? (job.dependsOn || []).map(id => byId.get(id)).filter(Boolean)
+        : c.commissions.filter(x => x.dependsOn?.includes(job.id))
+      const job = focus?.job && byId.get(focus.job)
+      const role = job ? roleFor(job) : roles.find(r => r.id === focus?.role)
+      const clear = () => { request.current++; show(null) }
+      const choose = (role, job) => {
+        clear()
+        select({ role: role.id, job: job?.id })
+      }
+      const open = async s => {
+        setPane('sections')
+        const token = ++request.current
+        if (pane === 'sections' && page?.line === s.line && page.at === doc.at && !page.error) {
+          if (sectionRef.current && sectionRef.current.getBoundingClientRect().bottom < 0) return sectionRef.current.scrollIntoView({block:'nearest'})
+          return show(null)
+        }
+        const meta = { at: doc.at, line: s.line, title: s.title }
+        show({ ...meta, loading: true })
+        try {
+          const res = await fetch('company/action', { method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'view_context', dir: entry.dir, at: doc.at, line: s.line }) })
+          const data = await res.json()
+          if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`)
+          if (token === request.current) show({ ...meta, body: data.section.body })
+        } catch (e) { if (token === request.current) show({ ...meta, error: e.message }) }
+      }
+      const chips = list => h('div', { className: 'ac-refs' }, list.map(s => h('button', { key: s.line, type: 'button', className: 'ac-doclink',
+        'aria-pressed': page?.line === s.line && page.at === doc.at, onClick: () => open(s) }, s.title)))
+      const jump = j => h('button', { key: j.id, type: 'button', className: 'ac-doclink', onClick: () => choose(roleFor(j), j) },
+        `${roleFor(j).name} · ${j.title} · ${t(`map.${j.status}`)}`)
+      const origin = doc?.origin
+      const brain = doc?.brain
+      const openBrain = () => { clear(); select({ origin:true }) }
+      const experiments = new Map((c.efficiency?.iterations || []).map(i => [i.id,i]))
+      const labels = { source:'map.source', progress:'map.progress', evidence:'efficiency.evidence', next:'plan.next' }
+      const source = origin?.source === 'brief' ? `${t('map.brief')} · BRIEF.md § ${origin.title} · L${origin.line}` : origin && t(`map.${origin.source}`)
+      const nodes = [], paths = [], boxes = new Map()
+      const width = Math.max(460, roles.length*232), mid = width/2
+      const box = (left,top,width,height) => ({ left,top,width,height })
+      const wire = (d, attrs = {}) => paths.push(h('path', { key:paths.length, d, ...attrs }))
+      nodes.push({ id:'origin', kind:'origin', meta:t('map.origin'), title:origin?.text.split('\n')[0] || t('map.absent'),
+        box:box(mid-210,14,420,82), selected:!!focus?.origin, click:openBrain })
+      let height = 236
+      const column = i => mid + (i-(roles.length-1)/2)*232
+      wire(`M${mid} 96 V117 M${column(0)} 117 H${column(roles.length-1)}`)
+      roles.forEach((r,i) => {
+        const x = column(i)
+        const jobs = c.commissions.filter(j => roleFor(j) === r && (archive || !['done','paused'].includes(j.status)))
+          .sort((a,b) => Number(b.status === 'blocked') - Number(a.status === 'blocked'))
+        wire(`M${x} 117 V138`)
+        const count = records(r, null, pending).length
+        const meta = [t(r.sessionId ? 'map.bound' : 'map.noSession'), `${t('map.jobs')} ${jobs.length}`, count && `${t('section.asks')} ${count}`].filter(Boolean).join(' · ')
+        nodes.push({ id:`role-${r.id}`, kind:'owner', title:r.name, meta, box:box(x-102,138,204,68), selected:role === r && !job, click:() => choose(r) })
+        if (jobs.length) wire(`M${x-88} 206 V${264+(jobs.length-1)*144}`)
+        jobs.forEach((j,k) => {
+          const y = 226+k*144
+          const signals = [[t('section.asks'),records(r,j,pending).length], [t('map.source'),refs(r,j).length + Number(!!j.source)],
+            [t('efficiency.evidence'),records(r,j,c.decisions).length + Number(!!j.evidence)]].filter(x => x[1]).map(([label,n]) => `${label} ${n}`).join(' · ')
+          const position = box(x-72,y,174,76)
+          height = Math.max(height,y+146)
+          boxes.set(j.id,position)
+          wire(`M${x-88} ${y+38} h16`)
+          const active = job === j, click = () => choose(r,j)
+          nodes.push({ id:`job-${j.id}`, kind:`job ${j.status}`, title:j.title, meta:t(`map.${j.status}`), box:position, selected:active, click })
+          if (signals) {
+            wire(`M${x+15} ${y+76} v12`,{ strokeDasharray:'4 3' })
+            nodes.push({ id:`info-${j.id}`, kind:'signal', title:signals, box:box(x-72,y+88,174,42), selected:active, click })
+          }
+        })
+      })
+      // Route explicit upstream links around nodes, not through their labels.
+      let dependencies = false
+      for (const [id,b] of boxes) for (const prev of byId.get(id).dependsOn || []) {
+        const a = boxes.get(prev)
+        if (!a) continue
+        dependencies = true
+        const ax = a.left+a.width, bx = b.left+b.width, ay = a.top+28, by = b.top+50
+        const route = ax === bx ? '' : ` V${height} H${bx+9}`
+        wire(`M${ax} ${ay} h9${route} V${by} h-9 m5 -5 l-5 5 5 5`,{stroke:'var(--dsw-alias-state-warn-primary)',opacity:!job || [id,prev].includes(job.id) ? 1 : .3})
+        if (route) height += 7
+      }
+      const field = (label, value) => value && h('div', null, h('small', { className: 'ac-row-sub' }, label), h(LedgerText, { t, value, limit: 160 }))
+      const older = c.commissions.filter(j => ['done','paused'].includes(j.status))
+      const relatedSections = role && refs(role,job)
+      const details = role && h('div', { className: 'ac-map-detail', ref: detailRef },
+        h('header', null, h('b', null, role.name, job && ` → ${job.title}`),
+          h('button', { className: 'ac-doclink', type: 'button', onClick: () => { clear(); select(null) } }, t('map.close'))),
+        h('div', { className: 'ac-row-sub' }, job ? `${job.id} · ${t(`map.${job.status}`)} · ${formatDateTime(job.updatedAt || job.createdAt)}` : role.id),
+        field(t('map.duty'), role.responsibility),
+        !job && h('div', { className: 'ac-refs' }, c.commissions.filter(j => roleFor(j) === role).map(jump)),
+        job && field(t('map.line'), job.detail), job && field(t('map.progress'), job.progress || t('map.noProgress')),
+        job && job.status !== 'done' && field(t('plan.next'), job.next),
+        job && [true,false].map(up => h('div', { key: String(up), className: 'ac-refs' },
+          h('small', null, t(up ? 'map.in' : 'map.out')), related(job,up).length ? related(job,up).map(jump) : t('map.unlinked'))),
+        job && field(t('map.source'), job.source), job && field(t('efficiency.evidence'), job.evidence),
+        records(role,job,c.asks).map(a => h('div', { key: a.id }, field(a.status === 'open' ? t('section.asks') : a.status === 'withdrawn' ? t('ask.withdrawn') : t('plan.answered'), [a.scope,a.question,a.answer].filter(Boolean).join(' · ')),
+          a.status === 'open' && h('button', { type:'button', className:'ac-doclink', onClick:() => {
+            const row = document.getElementById(`ac-review-${a.id}`)
+            row?.focus({ preventScroll:true })
+            row?.scrollIntoView({ block:'center' })
+          } }, t('ask.review')))),
+        records(role,job,c.decisions).slice(-4).reverse().map((d,i) => h('div', { key: i }, field(`${t('plan.evidence')} · ${formatDateTime(d.at)}`, `${d.reason} → ${d.evidence}`))),
+        relatedSections.length > 0 && h('div', null, h('small', null, t('lib.related')), chips(relatedSections)),
+        role.sessionId && h('div', null, h('button', { type: 'button', className: 'ac-doclink', onClick: () => openSession(role.sessionId) }, t(role.id === 'partner' ? 'action.openPartner' : 'action.openPosition'))))
+      const toggle = (id,label,count) => h('button', {type:'button', className:'ac-doclink', 'aria-controls':`ac-context-${id}`, 'aria-expanded':pane === id,
+        onClick:() => { clear(); setPane(pane === id ? null : id) } }, t(label), count !== '' && h('span',{className:'ac-count'},count),pane === id ? '▴' : '▾')
+      const context = !doc ? h('div',{className:'ac-row-sub'},t('map.reload')) : h('section', {className:'ac-card ac-library', ref:contextRef,'aria-label':t('map.context')},
+        h('header',{className:'ac-context-head'}, h('h2',null,t('map.context')),
+          toggle('sections','lib.sections',sections.length), doc.resources && toggle('resources','lib.title',doc.resources.rows.length), toggle('feishu','im.title','')),
+        h('div',{id:'ac-context-sections',hidden:pane !== 'sections'},
+          h('div',{className:'ac-row-sub'},doc.error || (doc.at ? `${formatDateTime(doc.at)} · ${t('map.doc')}` : t('map.missing'))),chips(sections),
+          viewed && h('div', { className: 'ac-map-detail', ref: sectionRef, key: viewed.line },
+            h('header', null, h('b', null, `${page.title} · L${page.line}`), h('button', { type: 'button', className: 'ac-doclink', onClick: clear }, t('map.closePage'))),
+            (viewed.jobs.length > 0 || viewed.roles.length > 0) && h('div', { className: 'ac-refs' }, h('small', null, t('map.refers')),
+              roles.filter(r => viewed.roles.includes(r.id)).map(r => h('button', { key:r.id, type:'button', className:'ac-doclink', onClick: () => choose(r) }, r.name)),
+              viewed.jobs.map(id => byId.get(id)).filter(Boolean).map(jump)),
+            h('div', { className: 'ac-section-body', tabIndex: 0 }, page.loading ? '…' : page.error || page.body || '—'))),
+        h('div',{id:'ac-context-resources',hidden:pane !== 'resources'}, h(ResourceLibrary,{lib:doc.resources,t})),
+        h('div',{id:'ac-context-feishu',hidden:pane !== 'feishu'}, pane === 'feishu' && h(FeishuPanel,{t})))
+      return h(React.Fragment,null,context,h('section', { className: 'ac-card ac-map' },
+        h(GraphView, { t, width, height, nodes, paths, dependencies, title:h('h2', null,t('map.title'), h('span', { className:'ac-count' }, c.name)) }),
+        brain && h('div', { className:'ac-brain' },
+          h('button', { type:'button', className:'ac-doclink', onClick:focus?.origin ? () => {clear();select(null)} : openBrain, 'aria-expanded':!!focus?.origin }, `${t('brain.title')} · ${t('brain.done')} ${brain.complete}/${brain.rows.length} ${focus?.origin ? '↑' : '↓'}`),
+          h('span', { className:'ac-row-sub' }, `${t('map.blocked')} ${brain.blocked} · ${t('section.asks')} ${brain.open} · ${t('brain.pending')} ${brain.experiments.length}`)),
+        focus?.origin && h('div', { className:'ac-map-detail', ref:detailRef },
+          h('header', null,h('b', null,`${t('brain.title')} · ${t('map.origin')}`), h('button', { type:'button', className:'ac-doclink', onClick:() => { clear(); select(null) } }, t('map.close'))),
+          brain && h('details', {className:'ac-method'},h('summary',null,t('brain.pack')),
+            h('p',null,t('brain.privacy')),restoreHelp(t),
+            h('button', { type:'button', disabled:!!busy, className:'ac-btn', onClick:exportPack },t(busy === 'export_pack' ? 'brain.exporting' : 'brain.pack')),
+            download?.dir === entry.dir && h('div', { role:download.error ? 'alert':'status', className:download.error ? 'ac-error':'ac-full-text' },download.error || [
+              `${t('brain.sent')} ${download.name}`, `${t('brain.redacted')} ${download.filtered}`, `${t('brain.lost')} ${download.lost}`, `${t('brain.lostLessons')} ${download.lessons}`,
+              download.missing?.length && `${t('brain.missingDocs')} ${download.missing.join(', ')}`,
+              (download.filtered || download.lost || download.lessons || download.missing?.length) && t('brain.reviewPack'),
+            ].filter(Boolean).join(' · '))),
+          source && h('div', { className:'ac-row-sub' }, source), h('div', { className:'ac-full-text' }, origin?.text || t('map.absent')),
+          field(t('brain.current'), c.policy?.goal), field(t('plan.accept'), c.policy?.accept),
+          brain && h('div', { className:'ac-row-sub' }, t('brain.hint')),
+          brain?.rows.map(r => { const j = byId.get(r.id); return j && h('div', { key:r.id, className:'ac-brain-row' }, jump(j),
+            h('div', { className:'ac-row-sub' }, [r.missing.length ? `${t('brain.gaps')}：${r.missing.map(k => t(labels[k])).join(' · ')}` : t('brain.done'),
+              r.waiting.length && `${t('map.dep')} ${r.waiting.length}`, r.check.length && `${t(r.laterEdit ? 'brain.legacy' : 'brain.check')} ${r.check.length}`].filter(Boolean).join(' · ')),
+            j.progress && h(LedgerText, { t, value:j.progress, limit:110 }), j.next && field(t('plan.next'),j.next),
+            (j.source || j.evidence || r.check.length > 0) && h('details', null, h('summary', null,t('brain.proof')),
+              field(t('map.source'),j.source), field(t('efficiency.evidence'),j.evidence),
+              c.asks.filter(a => r.check.includes(a.id)).map(a => h('div',{key:a.id},field(formatDateTime(a.answeredAt),[a.scope,a.question,a.answer].filter(Boolean).join(' · ')))))) }),
+          brain && ['experiments','lessons'].map(group => brain[group].length > 0 && h('details', { key:group, className:'ac-method' },
+            h('summary', null,t(group === 'lessons' ? 'brain.lessons' : 'brain.pending'),` · ${brain[group].length}`),
+            brain[group].map(id => experiments.get(id)).filter(Boolean).map(i => h('div', { key:i.id, className:'ac-brain-row' },
+              h('b', null, i.verdict !== 'running' && `${t('brain.'+i.verdict)} · `,i.title),field(i.id,i.hypothesis),field(t('map.progress'),i.action),field(t('efficiency.evidence'),i.evidence))))),
+          h('button',{type:'button',className:'ac-doclink',onClick:() => { setPane('sections'); contextRef.current?.scrollIntoView({block:'start'}) }},t('lib.go'))),
+        older.length > 0 && h('details', { className: 'ac-method', onToggle: e => setArchive(e.currentTarget.open) },
+          h('summary', null, t('map.archived'), ` · ${older.length}`), archive && h('div', { className: 'ac-refs' }, older.map(jump))),
+        details))
+    }
+
+    function PlanCard({ entry, t }) {
+      const { policy, asks, decisions = [] } = entry.company
+      const [draft, edit] = React.useState(null)
+      const [saving, setSaving] = React.useState(false)
+      const [error, setError] = React.useState('')
+      const [saved, setSaved] = React.useState(null)
+      const current = saved?.revision > policy.revision ? saved : policy
+      const answers = asks.filter(a => a.status === 'answered').sort((a,b) => String(b.answeredAt).localeCompare(String(a.answeredAt)))
+      const categories = Object.keys(current.rules)
+      const invalid = draft && ((!draft.goal.trim() && (draft.accept.trim() || draft.stretch.trim())) || (draft.goal.trim() && !draft.accept.trim()))
+      const save = async () => {
+        if (invalid || saving) return
+        setSaving(true)
+        setError('')
+        try {
+          const response = await fetch('company/action', { method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'set_policy', dir: entry.dir, policy: draft, initialRequest: draft.initialRequest }) })
+          const result = await response.json()
+          if (!response.ok || !result.ok) throw new Error(result.error || `HTTP ${response.status}`)
+          setSaved(result.company.policy)
+          edit(null)
+          companyEvents.dispatchEvent(new Event('answered'))
+        } catch (e) { setError(e.message) } finally { setSaving(false) }
+      }
+      return h('section', { className: 'ac-plan ac-card' },
+        h('div', { className: 'ac-pair' }, h('h2', null, t('plan.title')),
+          !draft && h('button', { type: 'button', className: 'ac-btn', onClick: () => { edit(current); setError('') } }, t('plan.edit'))),
+        draft ? h('fieldset', { className: 'ac-fields', disabled: saving },
+          h('div', { className: 'ac-row-sub' }, t('plan.baseline')),
+          entry.context.origin === null && h('label', null, t('map.capture'), h('textarea', { className: 'ac-input', value: draft.initialRequest || '', maxLength: 4000, rows: 3, onChange: e => edit({ ...draft, initialRequest: e.target.value }) })),
+          ['goal', 'accept', 'stretch'].map(field => h('label', { key: field }, t(`plan.${field}`), h('textarea', {
+            className: 'ac-input', value: draft[field], maxLength: 800, rows: 2,
+            onChange: e => edit({ ...draft, [field]: e.target.value }),
+          }))),
+          h('b', null, t('plan.scope')),
+          categories.map(k => h('label', { key: k, className: 'ac-pair' }, t(`plan.${k}`), h('select', {
+            value: draft.rules[k], onChange: e => edit({ ...draft, rules: { ...draft.rules, [k]: e.target.value } }),
+          }, ['ai','human'].map(v => h('option', { key: v, value: v }, t(`plan.${v}`)))))),
+          h('div', { className: 'ac-row-sub' }, t('plan.fixed')),
+          invalid && h('div', { role: 'status' }, t('plan.missing')),
+          error && h('div', { role: 'alert', className: 'ac-error' }, error),
+          h('div', { className: 'ac-actions' },
+            h('button', { type: 'button', className: 'ac-btn', onClick: () => edit(null) }, t('create.cancel')),
+            h('button', { type: 'button', className: 'ac-btn primary', disabled: !!invalid || saving, onClick: save }, saving ? '…' : t('plan.save'))),
+        ) : h(React.Fragment, null,
+          h('div', { className: 'ac-row-title' }, h(LedgerText, { t, value: current.goal || t('plan.fallback') })),
+          ['accept', 'stretch'].map(k => h('div', { className: 'ac-row-sub', key: k }, h(LedgerText, { t, value: `${t(`plan.${k}`)} · ${current[k] || `${t('map.auto')}：${t(`map.${k}`)}`}` }))),
+          h('div', { className: 'ac-row-sub' }, `v${current.revision} · `, ['ai','human'].map(v => `${t(`plan.${v}`)}：${categories.filter(k => current.rules[k] === v).map(k => t(`short.${k}`)).join(' / ') || '—'}`).join('  ·  ')),
+          h('div', { className: 'ac-row-sub' }, t('plan.review')),
+          saved && saved.revision === current.revision && h('div', { role: 'status' }, t('plan.saved')),
+        ),
+        answers.length > 0 && h(LedgerLog, { title: t('plan.answered'), count: answers.length, time: answers[0].answeredAt,
+          rows: () => answers.map(a => h('li', { key: a.id, className: 'ac-row' }, h(LedgerText, { t, value: [a.scope, a.question, a.answer].filter(Boolean).join(' · ') }),
+            h('div', { className: 'ac-row-sub' }, a.id, ' · ', formatDateTime(a.answeredAt)))) }),
+        decisions.length > 0 && h(LedgerLog, { title: t('plan.evidence'), count: decisions.length, time: decisions.at(-1).at,
+          rows: () => decisions.slice().reverse().map((d,i) => h('li', { key: `${d.at}-${i}`, className: 'ac-row' },
+            h('div', { className: 'ac-row-sub' }, `${d.owner} · ${t(`plan.${d.category}`)} · v${d.revision} · ${formatDateTime(d.at)}`),
+            h(LedgerText, { t, value: d.reason }), h(LedgerText, { t, value: `${t('efficiency.evidence')} · ${d.evidence}` }))) }),
+      )
+    }
+
+    function CreateForm({ t, name, onName, initial, onInitial, busy, error, onConfirm, onCancel }) {
+      return h('section', { className: 'ac-form' },
+        h('h2', null, t('create.title')),
+        h('p', null, t('create.hint')),
+        h('div', { className: 'ac-fields', style: { marginBottom: 12 } }, h('textarea', { className: 'ac-input', rows: 3, value: initial, maxLength: 4000, disabled: busy, placeholder: t('map.capture'), 'aria-label': t('map.origin'), onChange: e => onInitial(e.target.value) })),
+        h('div', { className: 'ac-form-row' },
+          h('input', {
+            className: 'ac-input',
+            type: 'text',
+            value: name,
+            placeholder: t('create.placeholder'),
+            'aria-label': t('create.placeholder'),
+            onChange: event => onName(event.target.value),
+            onKeyDown: event => { if (event.key === 'Enter' && !busy) onConfirm() },
+          }),
+          h('button', { type: 'button', className: 'ac-btn primary', disabled: busy, onClick: onConfirm }, busy ? t('create.busy') : t('create.confirm')),
+          h('button', { type: 'button', className: 'ac-btn', disabled: busy, onClick: onCancel }, t('create.cancel')),
+        ),
+        error ? h('div', { className: 'ac-error', style: { marginTop: '12px', marginBottom: 0 } }, `${t('create.failed')}: ${error}`) : null,
+      )
+    }
+
+    function UpdateControl({ t }) {
+      const [phase, setPhase] = React.useState('idle')
+      const [info, setInfo] = React.useState(null)
+      const [message, setMessage] = React.useState('')
+      const alive = React.useRef(true)
+      const timers = React.useRef([])
+      React.useEffect(() => {
+        alive.current = true
+        return () => {
+          alive.current = false
+          for (const timer of timers.current) clearTimeout(timer)
+          timers.current = []
+        }
+      }, [])
+      const wait = ms => new Promise(resolve => { timers.current.push(setTimeout(resolve, ms)) })
+      const reasonText = payload => {
+        const key = `update.reason.${payload?.reasonCode || 'unknown'}`
+        const translated = t(key)
+        return translated === key ? t('update.reason.unknown') : translated
+      }
+      const check = async () => {
+        setPhase('checking')
+        setMessage('')
+        try {
+          const response = await fetch('company/update-check', { headers: { accept: 'application/json' }, cache: 'no-store' })
+          const payload = await response.json().catch(() => null)
+          if (!alive.current) return
+          if (!response.ok || !payload || payload.ok !== true) throw new Error(payload?.error || `HTTP ${response.status}`)
+          setInfo(payload)
+          if (!payload.hasUpdate) setPhase('latest')
+          else if (!payload.canUpdate) setPhase('blocked')
+          else setPhase('available')
+        } catch (error) {
+          if (!alive.current) return
+          setPhase('error')
+          setMessage(String(error?.message || error))
+        }
+      }
+      const waitForInstalled = async target => {
+        const deadline = Date.now() + 150000
+        while (alive.current && Date.now() < deadline) {
+          await wait(1500)
+          if (!alive.current) return false
+          try {
+            const response = await fetch('company/state', { headers: { accept: 'application/json' }, cache: 'no-store' })
+            const payload = await response.json().catch(() => null)
+            if (response.ok && payload?.ok === true && payload.pluginVersion === target) return true
+          } catch { /* the Host is recombining while plugins swap */ }
+        }
+        return false
+      }
+      const finish = () => {
+        if (!alive.current) return
+        setPhase('installed')
+        timers.current.push(setTimeout(() => { if (alive.current) window.location.reload() }, 900))
+      }
+      const update = async () => {
+        const target = info?.latest
+        if (!target) return
+        setPhase('updating')
+        setMessage('')
+        let response = null
+        let result = null
+        let transportError = null
+        try {
+          response = await fetch('company/update', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ version: target }),
+          })
+          result = await response.json().catch(() => null)
+        } catch (error) { transportError = error }
+        if (!alive.current) return
+        if (result && result.ok === false) {
+          setPhase('error')
+          setMessage(String(result.error || result.message || t('update.failed')))
+          return
+        }
+        if (!response || !response.ok || !result || result.ok !== true) {
+          // Replacing this plugin can drop its own HTTP response. Verify the installed version instead of assuming failure.
+          setMessage(t('update.networkRetry'))
+          const installed = await waitForInstalled(target)
+          if (!alive.current) return
+          if (installed) { finish(); return }
+          setPhase('error')
+          setMessage(transportError ? String(transportError.message || transportError) : (result?.error || `HTTP ${response?.status || '?'}`))
+          return
+        }
+        if (result.upToDate) { setPhase('latest'); return }
+        if (result.restartRequired) { setPhase('restart'); return }
+        const installed = await waitForInstalled(target)
+        if (!alive.current) return
+        if (installed) finish()
+        else { setPhase('error'); setMessage(t('update.verifyFailed')) }
+      }
+      const busy = phase === 'checking' || phase === 'updating' || phase === 'installed'
+      const onClick = () => {
+        if (phase === 'available') void update()
+        else if (!busy) void check()
+      }
+      let label = t('update.check')
+      if (phase === 'available') label = t('update.updateTo').replace('{version}', info?.latest || '')
+      else if (phase === 'checking') label = t('update.checking')
+      else if (phase === 'updating' || phase === 'installed') label = t('update.updating')
+      else if (phase === 'error') label = t('update.checkAgain')
+      else if (phase === 'latest' || phase === 'blocked' || phase === 'restart') label = t('update.checkAgain')
+      let status = ''
+      let tone = ''
+      if (phase === 'available') status = t('update.available').replace('{version}', info?.latest || '')
+      else if (phase === 'latest') status = t('update.latest').replace('{version}', info?.latest || '')
+      else if (phase === 'blocked') { status = reasonText(info || {}); tone = 'warn' }
+      else if (phase === 'updating') { status = message || t('update.updatingHint'); tone = 'info' }
+      else if (phase === 'installed') status = t('update.installed').replace('{version}', info?.latest || '')
+      else if (phase === 'restart') { status = t('update.restartRequired').replace('{version}', info?.latest || ''); tone = 'info' }
+      else if (phase === 'error') { status = t('update.failedShort').replace('{message}', message || t('update.failed')); tone = 'error' }
+      if (phase === 'blocked' && info?.detail) status += ` (${info.detail})`
+      return h('div', { className: 'ac-update' },
+        h('button', {
+          type: 'button',
+          className: 'ac-btn' + (phase === 'available' ? ' primary' : ''),
+          disabled: busy,
+          onClick,
+          'data-company-update': phase,
+        }, label),
+        status && h('span', { className: `ac-update-status ${tone}`, role: tone === 'error' ? 'alert' : 'status' }, status),
+      )
+    }
+
+    function CompanyPage(props) {
+      const t = props.t
+      const [state, reload] = useCompanyState(3000)
+      const now = useNow(15000)
+      const [busy, setBusy] = React.useState('')
+      const [actionError, setActionError] = React.useState('')
+      const [selectedDir, setSelectedDir] = React.useState(null)
+      const [creating, setCreating] = React.useState(false)
+      const [createName, setCreateName] = React.useState('')
+      const [initial, setInitial] = React.useState('')
+      const [review, setReview] = React.useState(null)
+      const [download, setDownload] = React.useState(null)
+      const [creatingBusy, setCreatingBusy] = React.useState(false)
+      const [createError, setCreateError] = React.useState('')
+      const [askBusy, setAskBusy] = React.useState({})
+      const submitted = React.useRef(new Set())
+      const lastPress = React.useRef(null)
+      const [receipts, setReceipts] = React.useState([])
+      const dismiss = key => setReceipts(list => list.filter(item => item.key !== key))
+
+      const data = state.data
+      const companies = (data && data.companies) || []
+      const selected = companies.find(entry => entry.dir === selectedDir) || companies.find(entry => pendingAsks(entry.company).length) || companies[0] || null
+      React.useEffect(() => { if (selected) setSelectedDir(selected.dir) }, [selected?.dir])
+
+      const runAction = async action => {
+        if (!selected) return
+        setBusy(action)
+        setActionError('')
+        try {
+          const response = await fetch('company/action', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ dir: selected.dir, action, workspaceId:selected.workspaceId, ...(action === 'resume' && selected.company.needsHandoff && review?.dir === selected.dir ? review : {}) }),
+          })
+          const payload = await response.json().catch(() => null)
+          if (!response.ok || !payload || payload.ok !== true) throw new Error((payload && payload.error) || `HTTP ${response.status}`)
+          if (action === 'export_pack') {
+            const url = URL.createObjectURL(new Blob([JSON.stringify(payload.pack)], { type:'application/json' }))
+            const link = document.createElement('a')
+            link.href = url
+            link.download = `${selected.company.name.replace(/[^\p{L}\p{N}_-]/gu,'_')}.company.json`
+            link.click()
+            setTimeout(() => URL.revokeObjectURL(url), 30000)
+            const packed = JSON.parse(payload.pack.files[0].content)
+            const lost = selected.company.commissions.reduce((n,j) => {
+              const out = packed.commissions.find(k => k.id === j.id)
+              return n + ['progress','source','next','evidence'].filter(k => j[k] && !out?.[k]).length
+            },0)
+            const retained = new Set(packed.efficiency.iterations.filter(i => i.evidence).map(i => i.id))
+            const lessons = selected.company.efficiency.iterations.filter(i => i.verdict !== 'running' && i.evidence && !retained.has(i.id)).length
+            setDownload({dir:selected.dir,name:link.download,filtered:payload.pack.inventory.redactedLines,missing:payload.pack.inventory.missing,lost,lessons})
+            return
+          }
+          setReview(null)
+          reload()
+        } catch (error) {
+          const message = `${t('error.action')}: ${String(error && error.message ? error.message : error)}`
+          if (action === 'export_pack') setDownload({dir:selected.dir,error:message})
+          else setActionError(message)
+        } finally {
+          setBusy('')
+        }
+      }
+
+      const answerAsk = async (ask, answer, option, event) => {
+        const key = `${selected.dir}/${ask.id}`
+        if (!answer || submitted.current.has(key)) return
+        // A fast reply can collapse the row under a double click. Never let
+        // the second press submit a different question at the same position.
+        if (event.detail) {
+          const last = lastPress.current
+          if (last && event.timeStamp-last.at < 500 && Math.hypot(event.clientX-last.x,event.clientY-last.y) < 12) return
+          lastPress.current = { at:event.timeStamp, x:event.clientX, y:event.clientY }
+        }
+        submitted.current.add(key)
+        setAskBusy(old => ({ ...old, [key]: option ? answer : true }))
+        dismiss(key)
+        const receipt = (text, error) => setReceipts(list => [...list, { key, dir:selected.dir, text, error }])
+        try {
+          const response = await fetch('company/action', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ dir: selected.dir, action: 'answer_ask', askId: ask.id, answer, option }),
+          })
+          const payload = await response.json().catch(() => null)
+          if (!response.ok || !payload || payload.ok !== true) throw new Error((payload && payload.error) || `HTTP ${response.status}`)
+          const status = payload.delivery || 'failed'
+          receipt(`${t('map.replied')}：${answer} · ${t(`ask.${status}`)} · ${ask.id}`, ['unbound','failed'].includes(status))
+          companyEvents.dispatchEvent(new Event('answered'))
+        } catch (error) {
+          submitted.current.delete(key)
+          setAskBusy(old => ({ ...old, [key]: false }))
+          receipt(`${ask.id} · ${error.message}`, true)
+          reload()
+        }
+      }
+
+      const submitCreate = async () => {
+        const name = createName.trim() || '我的 AI 公司'
+        setCreatingBusy(true)
+        setCreateError('')
+        try {
+          const response = await fetch('company/prepare', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ name, initialRequest: initial }),
+          })
+          const payload = await response.json().catch(() => null)
+          if (!response.ok || !payload || payload.ok !== true) throw new Error((payload && payload.error) || `HTTP ${response.status}`)
+          setSelectedDir(payload.dir)
+          reload()
+          await props.openSession(payload.partner)
+          setCreating(false)
+          setCreateName('')
+          setInitial('')
+        } catch (error) {
+          setCreateError(String(error && error.message ? error.message : error))
+        } finally {
+          setCreatingBusy(false)
+        }
+      }
+
+      const importCompany = async event => {
+        const file = event.target.files?.[0]
+        if (!file) return
+        setActionError('')
+        try {
+          const pack = JSON.parse(await file.text())
+          if (!pack || pack.format !== 'agent-company' || pack.version !== 1) throw new Error('unsupported company pack')
+          let original = ''
+          try { original = JSON.parse(pack.files[0].content).name || '' } catch {}
+          const name = window.prompt(t('import.ask'), original ? `${original}（导入）` : '导入公司')
+          if (!name) return
+          const response = await fetch('company/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, pack }) })
+          const payload = await response.json().catch(() => null)
+          if (!response.ok || !payload || payload.ok !== true) throw new Error(payload?.error || `HTTP ${response.status}`)
+          setSelectedDir(payload.dir)
+          reload()
+        } catch (error) { setActionError(error?.message || String(error)) }
+        finally { event.target.value = '' }
+      }
+
+      const header = h('div', { className: 'ac-head' },
+        h('div', null,
+          h('div', { className: 'ac-kicker' }, t('kicker')),
+          h('h1', { className: 'ac-title' }, t('title'),h('span',{className:'ac-version'},`v${clientVersion}`)),
+          data && data.pluginVersion!==clientVersion && h('small',{className:'ac-warn'},`Host ${data.pluginVersion||'—'} · `,t('section.efficiency')==='Efficiency Lab'?'Reload plugin':'前后端版本未对齐，请重载插件'),
+          h('p', { className: 'ac-sub' }, t('subtitle')),
+        ),
+        h('div', { className: 'ac-actions' },
+          selected && !selected.company.needsHandoff && h('button', {
+            type: 'button', className: 'ac-btn',
+            disabled: Boolean(busy),
+            onClick: () => runAction(selected.company.paused ? 'resume' : 'pause'),
+          }, selected.company.paused ? t('action.resume') : t('action.pause')),
+          selected && selected.company.partner && selected.company.partner.sessionId && h('button', {
+            type: 'button', className: 'ac-btn',
+            onClick: () => props.openSession(selected.company.partner.sessionId),
+          }, t('action.openPartner')),
+          h('button', { type: 'button', className: 'ac-btn', onClick: () => document.getElementById('ac-import-file')?.click() }, t('action.import')),
+          h('input', { id: 'ac-import-file', type: 'file', accept: '.json,application/json', style: { display: 'none' }, onChange: importCompany }),
+          h('button', {
+            type: 'button', className: 'ac-btn' + (selected ? '' : ' primary'),
+            onClick: () => { setCreating(true); setCreateError('') },
+          }, selected ? t('action.newCompany') : t('action.create')),
+          h('button', { type: 'button', className: 'ac-btn', onClick: reload }, t('action.refresh')),
+          h(UpdateControl, { t }),
+        ),
+      )
+
+      const errorBanner = (state.error || actionError) && h('div', { className: 'ac-error' },
+        state.error ? `${t('error.load')}: ${state.error}` : actionError)
+
+      const createBlock = creating && h(CreateForm, {
+        t, name: createName, onName: setCreateName, initial, onInitial: setInitial, busy: creatingBusy, error: createError,
+        onConfirm: submitCreate, onCancel: () => { setCreating(false); setCreateError('') },
+      })
+
+      if (!data && state.loading) {
+        return h('div', { className: 'ac-page' },
+          h('style', null, css),
+          h('div', { className: 'ac-inner' }, header, errorBanner, createBlock,
+            h('div', { className: 'ac-empty' }, t('loading')),
+          ),
+        )
+      }
+
+      if (!selected) {
+        return h('div', { className: 'ac-page' },
+          h('style', null, css),
+          h('div', { className: 'ac-inner' }, header, errorBanner,
+            createBlock || h('div', { className: 'ac-emptybox' },
+              h('h2', null, t('empty.title')),
+              h('p', null, t('empty.body')),
+              h('p', null, t('empty.hint')),
+              restoreHelp(t),
+              h('button', { type: 'button', className: 'ac-btn primary', onClick: () => setCreating(true) }, t('action.create')),
+            ),
+            data && data.companiesRoot && h('div', { className: 'ac-foot' }, `${t('footer.root')}：${data.companiesRoot}`),
+          ),
+        )
+      }
+
+      const company = selected.company
+      const wakes = selected.wakes || []
+      const openAsks = pendingAsks(company)
+      const running = !company.paused
+      const next = wakes.length > 0 ? wakes[0] : null
+      const nextMs = next ? new Date(next.scheduledAt).getTime() - now : NaN
+      const nextLabel = next
+        ? (Number.isFinite(nextMs) && nextMs > 0
+          ? `${formatDateTime(next.scheduledAt)} · ${Math.max(1, Math.round(nextMs / 60000))} ${t('nextWake.unit')}`
+          : `${formatDateTime(next.scheduledAt)} · ${t('nextWake.soon')}`)
+        : t(company.paused ? 'handoff.off' : 'meta.nextWakeNone')
+      const boundPositionCount = company.positions.filter(position => position.sessionId).length
+      const parallelCount = (company.partner && company.partner.sessionId ? 1 : 0) + boundPositionCount
+
+      const switcher = companies.length > 1 && h('div', { className: 'ac-switcher' },
+        h('span', { className: 'ac-switcher-label' }, t('switcher.label')),
+        companies.map(entry => {
+          const count = pendingAsks(entry.company).length
+          return h('button', {
+            key: entry.dir,
+            type: 'button',
+            className: 'ac-chip' + (entry.dir === selected.dir ? ' selected' : ''),
+            onClick: () => setSelectedDir(entry.dir),
+          }, h(StatusDot, { kind: entry.company.paused ? 'paused' : 'running' }), entry.company.name,
+          count > 0 && h('span', { className: 'ac-pill blocked' }, `${t('panel.pending')} ${count}`))
+        }),
+      )
+
+      return h('div', { className: 'ac-page' },
+        h('style', null, css),
+        h('div', { className: 'ac-inner' },
+          header,
+          errorBanner,
+          createBlock,
+          switcher,
+          openAsks.length > 0 && h('section', { id: 'ac-queue', className: 'ac-card', style: { marginBottom: '16px' } },
+            h('h2', null, company.name, ' · ', t('section.asks'), h('span', { className: 'ac-count' }, String(openAsks.length))),
+            h('div', { className: 'ac-row-sub' }, t('plan.once')),
+            h('ul', { className: 'ac-list' }, openAsks.map(ask => h(AskItem, {
+              key: `${selected.dir}-${ask.id}`, ask, t, paused: company.paused || !company.autoContinue,
+              busy: askBusy[`${selected.dir}/${ask.id}`], onAnswer: answerAsk,
+            }))),
+          ),
+          h('section', { className: 'ac-hero', key:`overview-${selected.dir}` },
+            h('div', { className: 'ac-hero-top' },
+              h('h2', { className: 'ac-name' }, company.name),
+              h('span', { className: 'ac-badge' }, h(StatusDot, { kind: running ? 'running' : 'paused' }), running ? t('status.running') : t('status.paused')),
+              wakes.length > 1 && h('span', { className: 'ac-pill' }, `${wakes.length}`),
+              h('button', { type: 'button', className: 'ac-btn', style: { marginLeft: 'auto' }, disabled: !!busy, onClick: () => { setDownload(null); runAction('export_pack') } }, t('brain.pack')),
+            ),
+            h(CompanyGoal, {entry:selected, t}),
+            h('div', { className: 'ac-meta' },
+              h('span', null, t('meta.partner'), '：', h('b', null, (company.partner && company.partner.name) || 'AI'), ' · ', (company.partner && company.partner.sessionId) || t('meta.noPartner')),
+              h('span', null, t('meta.interval'), '：', h('b', null, `${Math.round((company.wakeAfterSeconds || 0) / 60)} 分钟`)),
+              h('span', null, t('meta.nextWake'), '：', h('b', null, nextLabel)),
+              h('span', null, t('meta.team'), '：', h('b', null, `${parallelCount}（岗位 ${boundPositionCount}/${company.positions.length} 已绑定）`)),
+            ),
+            company.needsHandoff ? h('div', { className:'ac-warn' },
+              h('b', null,t('handoff.title')), h('p', null,t('handoff.hint'),company.handoff?.pendingCount || 0),
+              h('div', { className:'ac-full-text' }, selected.dir),
+              (!selected.workspaceId || !company.partner.sessionId || boundPositionCount !== company.positions.length)
+                ? h('button',{type:'button',className:'ac-btn',disabled:!!busy,onClick:()=>runAction('prepare_team')},t('handoff.bind'))
+                : h('div', { className:'ac-brain' }, h('label', null,
+                h('input', { type:'checkbox', checked:review?.dir === selected.dir && review.reviewedAt === company.updatedAt,
+                  onChange:e => setReview(e.target.checked ? { dir:selected.dir, confirmPartner:company.partner.sessionId, reviewedAt:company.updatedAt } : null) }),t('handoff.check')),
+                h('button', { type:'button', className:'ac-btn', disabled:!!busy || review?.dir !== selected.dir || review.reviewedAt !== company.updatedAt, onClick:() => runAction('resume') },t('handoff.resume'))))
+              : company.paused && h('div', { className: 'ac-warn' }, t('hint.paused')),
+            h(CompanyWork, {entry:selected, t, openSession:props.openSession, startPosition:props.startPosition}),
+          ),
+          h(CompanyMap, { key: `map-${selected.dir}`, entry: selected, t, openSession: props.openSession, busy, download, exportPack:() => { setDownload(null); runAction('export_pack') } }),
+          receipts.filter(r => r.dir === selected.dir).map(r => h('div', { key:r.key, className:`ac-receipt${r.error ? ' ac-error' : ''}` },
+            h('span', { role:r.error ? 'alert' : 'status' }, r.text), h('button', { type:'button', className:'ac-doclink', 'aria-label':t('ask.dismiss'), onClick:() => dismiss(r.key) }, '×'))),
+          selected.context && company.policy && h(PlanCard, { key: selected.dir, entry: selected, t }),
+          h(EfficiencyCard, { key: `eff-${selected.dir}`, company, brain:selected.context?.brain, t }),
+          h(ActivityCard, { key: `activity-${selected.dir}`, history: company.history, t }),
+          h('div', { className: 'ac-foot' },
+            `${t('footer.dir')}：${selected.dir}`,
+            h('br'),
+            `${t('footer.ledger')}：${selected.dir}/.company/company.json`,
+            data && data.companiesRoot && h('span', null, h('br'), `${t('footer.root')}：${data.companiesRoot}`),
+          ),
+        ),
+      )
+    }
+
+    return {
+      inject: ['slots', 'locale', 'uiWorkspace', 'workspaces'],
+      apply(ctx) {
+        ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'agent-company: dictionaries')
+        const t = ctx.locale.bind(NS)
+        ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+          name: 'sidebar.panellist',
+          id: 'company',
+          order: 12,
+          locale: NS,
+          label: () => t('panel'),
+        }, CompanyIcon)), 'agent-company: sidebar entry')
+        ctx.effect(() => ctx.slots.inject('sidebar.panellist.trailing', () => ctx.slots.register({
+          name: 'sidebar.panellist.trailing',
+          id: 'company',
+          order: 5,
+          locale: NS,
+        }, CompanyPulse)), 'agent-company: sidebar pulse')
+        ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
+          name: 'main',
+          key: 'company',
+          locale: NS,
+          inject: () => ({
+            openSession: sessionId => ctx.uiWorkspace.openSession(sessionId),
+            startPosition: (workspaceId, positionId, positionName) => ctx.uiWorkspace.startSession(workspaceId, {
+              prompt: `请调用 company_bind_position 把本会话绑定为岗位 ${positionId}「${positionName}」，读取 company_status、company_context 和已有简报。若运行中，按职责自主拆分、实测并提交验收证据；不等合伙人派下一步。`,
+              whenDraftExists: 'append',
+            }),
+          }),
+        }, CompanyPage)), 'agent-company: company page')
+      },
+    }
+  },
+})

@@ -1,0 +1,98 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { reviewHeader, resourceHeader } from './operations.js'
+
+export const templateName = '我的 AI 公司'
+const roles = [
+  ['营销获客', '负责客户需求、获客与成交验证，不发布、不触达。', '整理现有需求证据与获客假设，交付可复核的验证表，缺样本明确标注。'],
+  ['独立站与履约', '负责渠道、资金和履约路径，不下单、不付款。', '离线梳理从成交到交付的流程、成本缺口和验收点，不操作真实订单。'],
+  ['产品与 App', '负责产品体验、实现与质量验证，不上线。', '定义核心使用场景、验收样例和本地可复测步骤，不改线上数据。'],
+]
+
+export function seed(c, initial, addCommission) {
+  c.paused = c.needsHandoff = true
+  c.autoContinue = false
+  c.handoff = { pendingCount: 0 }
+  c.teamSetup = 'template'
+  if (initial) {
+    c.initialRequest = initial
+    c.initialSource = 'owner'
+  }
+  const goal = addCommission(c, initial || '核实老板目标和验收标准，分工并汇总各岗证据', 'partner', '无目标时仅核对输入，先请老板明确方向，不虚构业务。')
+  const entries = roles.map(([name, responsibility, task]) => {
+    const p = { id: `pos-${randomUUID()}`, name, responsibility, sessionId: null, createdAt: c.createdAt }
+    c.positions.push(p)
+    const job = addCommission(c, task, p.id, '只对已确认目标开展工作；无目标时等待，不虚构数据。交付物放入各自岗位目录。')
+    job.dependsOn = []
+    job.source = '并行启动模板，须核对公司目标'
+    job.next = `核对目标与现有证据，在 work/${p.id}/ 留下交付物和复测方式。`
+    return `- ${name}（${p.id}）：${job.id} ${task}`
+  })
+  const table = h => `|${h}|\n|${h.split('|').map(()=>'---').join('|')}|\n`
+  const put = (file, body) => fs.writeFileSync(path.join(c.dir, file), body, {flag:'wx',mode:0o600})
+  put('UNIFIED-CONTEXT.md', ['# 公司大脑', '## 目标与分工', `以面板最新目标为准。合伙人 ${goal.id} 统筹验收；以下是待办，不是实绩或授权。`, ...entries,
+    '## 并行交接', '合伙人统筹，岗位是各领域的规划与验收者，临时子代理是执行者，对外发声必须另行审批。每岗独立工作，实质变化用委托回传。共享文件指定一名汇总者。上游交付后由下游验收，失败记录原因和复测条件。',
+    '## 效率部', '跨岗职能，由合伙人汇总。记录信号、资源投入、结果反馈和下游验收；一轮一个主要约束。基模、工具、数据资产、反馈闭环是能力诊断，不是经营成绩。实验记录基线、单一改变、复测与证据，有证据才能证实或证伪。',
+    '只负责运营效率、AI 基建完善度和实际能力，不重复业务复盘。观察执行、决策、信息同步和前置等待，区分没有样本与实测为零。按已证实的证据缺口先选一项基建验证：模型与 Token 路由、电脑 Harness、公司数据、真实业务反馈、IM。用 company_efficiency_update 的 audit 填写实测等级与依据。实际能力 = 基模 × 工具 × 数据资产 × 反馈保真度 × 已验证迭代次数。',
+    '## 经营命脉', '客户需求、产品交付、获客成交、资金与履约、组织协同。缺证据则不填成绩。按插件经营复核表填写真实委托、日期与依据。', table(reviewHeader)].join('\n\n'))
+  put('RESOURCES.md', '# 本机资源库\n\n只记别名和权限状态，不记录凭据。\n\n'+table(resourceHeader))
+}
+
+export function parallel(c, sessionId) {
+  const p = c.positions.find(r => r.sessionId === sessionId)
+  if (!p && sessionId !== c.partner.sessionId) return '不是当前成员，停止执行。'
+  return [
+    '【并行工作指令】先查 company_status、company_context。暂停、交接、目标未确认或身份不符时停止相关执行；先查在途和历史，禁止单进程包办。',
+    p ? `只做 owner=${p.id} 的委托。按职责自主规划、验证和交付，不等合伙人在线；产物写入 work/${p.id}/。跨岗事项交给对应 owner。`
+      : '合伙人负责 owner=partner 的统筹与验收。按结果拆分，查重后用 company_add_commission 同轮分派给不同岗位，独立工作不要串行等待。为每项指定唯一 owner、输入、交付物、边界、验收人和证据要求；亲验再合并。',
+    '独立委托并行推进；只让真实前置写入 dependsOn。受阻只停依赖项，立即切换独立任务。允许委派时同批启动互不冲突的 subagent，限定读写范围和验收条件，收回结果亲自复测。共享文件指定一人合并，同一账号操作、订单或外发不得并抢或重试。',
+    '实质变化用 company_update_commission 回传 source、progress、evidence、next；谁改变事实谁用 company_note 留日期与证据。实时台账优先于最新日期证据、统一摘要和旧简报，矛盾时复核。下游查证后再接手。效率部核对经营结果、运营效率和基建短板，一轮验证一个主要约束，不冻结其他岗位。外发等关键动作须逐项由人拍板。',
+  ].join('\n')
+}
+
+export function verifyTeam(c, ws) {
+  const ids = [c.partner,...c.positions].map(p => p.sessionId)
+  if (!ws?.id || ws.path !== fs.realpathSync(c.dir) || ids.some(id => !id || !ws.sessionIds.includes(id)) || new Set(ids).size !== ids.length)
+    throw new Error('工作区或独立成员会话尚未就绪，请在面板补齐工作区')
+}
+
+// Allocate only new ordinary sessions. The Host checks stored header.cwd at attach.
+export async function provision(ctx, dir, read, write) {
+  const registry = ctx.get('workspaceRegistry'), controller = ctx.get('sessionController')
+  if (!registry?.create || !controller?.create) throw new Error('缺少工作区或会话创建服务，不能交接')
+  const current = () => {
+    const c = read(dir)
+    if (!c?.needsHandoff || !c.paused) throw new Error('仅允许初始化暂停交接中的公司')
+    if (c.positions.length > 32 || new Set(c.positions.map(p=>p.id)).size !== c.positions.length) throw new Error('岗位重复或超过 32 个，请先复核')
+    return c
+  }
+  const ws = await registry.create(dir, current().name)
+  if (!ws?.id || ws.path !== fs.realpathSync(dir)) throw new Error('工作区路径不匹配')
+  // Checkpoint each allocation separately; retry even after a lost create receipt.
+  for (const key of ['partner', ...current().positions.map(p=>p.id)]) {
+    const role = c => key === 'partner' ? c.partner : c.positions.find(p=>p.id === key)
+    let c = current(), r = role(c)
+    if (r.sessionId) {
+      if (!ws.sessionIds.includes(r.sessionId)) throw new Error('已有绑定不在本公司工作区，未替换任何已有成员')
+      continue
+    }
+    const id = r.pendingSession || `session-${randomUUID()}`
+    r.pendingSession = id
+    write(dir,c)
+    if (!ws.sessionIds.includes(id)) {
+      const result = await controller.create({workspaceId:ws.id,sessionId:id})
+      if (result?.sessionId !== id || !ws.sessionIds.includes(id)) throw new Error('新会话未正确挂载，保持暂停')
+    }
+    if (controller.rename) try { await controller.rename({ sessionId:id, title:`${c.name} · ${r.name}`.replace(/[\r\n\t]/g,' ').slice(0,80) }) }
+    catch { ctx.logger?.warn?.('会话已挂载，标题服务不可用；请按成员绑定核对') }
+    c = current(); r = role(c)
+    if (r.sessionId || r.pendingSession !== id) throw new Error('绑定已变更，请重新核对')
+    r.sessionId = id
+    delete r.pendingSession
+    write(dir,c)
+  }
+  const c = current()
+  verifyTeam(c, await registry.resolveByPath(dir))
+  return {ok:true, dir, workspaceId:ws.id, name:c.name, partner:c.partner.sessionId, members:1+c.positions.length}
+}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Agent Company",
+    "description": "Run a persistent AI company in DSH: partner and role sessions share a ledger and schedule their own wake-ups, with a sidebar dashboard that includes manual update checks and one-click updates.",
+    "detail": "docs/DETAIL.md"
+  }
+}

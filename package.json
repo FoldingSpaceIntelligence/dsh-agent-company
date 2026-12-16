@@ -1,0 +1,63 @@
+{
+  "name": "@mootingmozart/dsh-agent-company",
+  "version": "1.5.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "Run a persistent AI company inside DeepSeek Harness: partner and role sessions share a ledger, keep their own schedule, and expose a sidebar dashboard with manual version checking and in-plugin updates.",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "ai-agents",
+    "multi-agent",
+    "agent-company"
+  ],
+  "homepage": "https://github.com/MootingMozart/dsh-agent-company#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MootingMozart/dsh-agent-company.git"
+  },
+  "bugs": {
+    "url": "https://github.com/MootingMozart/dsh-agent-company/issues"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.1"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "updater.js",
+    "im-live.js",
+    "team.js",
+    "efficiency.js",
+    "operations.js",
+    "owner-action.js",
+    "portable.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "scripts",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test *.test.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}
