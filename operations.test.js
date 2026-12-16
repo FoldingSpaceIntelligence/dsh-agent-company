@@ -6,6 +6,7 @@ import path from 'node:path'
 import { apply } from './index.js'
 import { reviewTime, resourceHeader, reviewHeader, operatingReview, contextSections } from './operations.js'
 import { restoreCompany } from './portable.js'
+import { seed } from './team.js'
 const manifest = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
 
 function fixture(t, extra = {}, bootstrap = false) {
@@ -589,11 +590,55 @@ test('partner reviews acknowledge only the current feedback, never grant approva
 })
 test('assignment and completion wake the respective owner once; reject reversed schedule',async t=>{
   const f=fixture(t,{paused:false,autoContinue:true})
-  await f.call('add_commission',{title:'验收',owner:'pos-a',startAt:'2030-01-01',dueAt:'2030-01-02'},'boss')
+  await f.call('add_commission',{title:'验收',owner:'pos-a',startAt:'2030-01-01T09:00:00Z',dueAt:'2030-01-02T09:00:00Z'},'boss')
   const [j]=(await f.state()).commissions
   assert.match(j.dueAt,/2030-01-02/)
-  await assert.rejects(f.call('update_commission',{id:j.id,dueAt:'2029-12-31'}),/截止/)
+  await assert.rejects(f.call('update_commission',{id:j.id,dueAt:'2029-12-31T09:00:00Z'}),/截止/)
+  await assert.rejects(f.call('add_commission',{title:'自然日排期',owner:'pos-a',dueAt:'2030-01-05'}),/须包含时分/)
+  await assert.rejects(f.call('update_commission',{id:j.id,dueAt:'2030-01-05'}),/须包含时分/)
   await f.call('update_commission',{id:j.id,status:'done',evidence:'sample'})
   await f.api({action:'partner_feedback',revision:0,message:'复核'})
   assert.deepEqual(f.wakes.map(w=>w.target.sessionId),['role','boss'])
+})
+
+test('plans default to short horizons and preserve 3-hour checkpoints', async t => {
+  const f = fixture(t, { paused: true })
+  const initial = (await f.state()).plan
+  assert.equal(Date.parse(initial.endAt) - Date.parse(initial.startAt), 3 * 86400000)
+  const start = Date.parse(initial.startAt)
+  const due3h = new Date(start + 3 * 3600000).toISOString()
+  const end6h = new Date(start + 6 * 3600000).toISOString()
+  await assert.rejects(f.call('plan_update', { startAt: '2026-12-16', endAt: end6h }, 'boss'), /须包含时分/)
+  await assert.rejects(f.call('plan_update', { milestones: [{ id: 'bad', title: '自然日节点', dueAt: '2026-12-17' }] }, 'boss'), /须包含时分/)
+  await f.call('plan_update', {
+    startAt: new Date(start).toISOString(), endAt: end6h,
+    milestones: [{ id: 'h3', title: '3小时检查点', owner: 'partner', dueAt: due3h, status: 'active', note: '核对证据、卡点、下一步' }],
+  }, 'boss')
+  const saved = (await f.state()).plan
+  assert.equal(saved.milestones[0].dueAt, due3h)
+  assert.equal(saved.endAt, end6h)
+  const status = await f.call('status', {}, 'boss')
+  assert.match(status, /3 小时就可以是/)
+  assert.match(status, /到期先核对证据/)
+})
+
+test('new company template schedules the first partner review after 3 hours', t => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'company-seed-')))
+  t.after(() => {
+    assert.equal(path.dirname(dir), fs.realpathSync(os.tmpdir()))
+    fs.rmSync(dir, { recursive: true })
+  })
+  const createdAt = new Date().toISOString()
+  const company = { createdAt, dir, positions: [], commissions: [] }
+  const add = (c, title, owner, detail) => {
+    const job = { id: `sample-${c.commissions.length}`, title, owner, detail, status: 'active', createdAt }
+    c.commissions.push(job)
+    return job
+  }
+  seed(company, '核实小时级计划节奏', add)
+  const start = Date.parse(company.createdAt)
+  const firstReview = company.plan.milestones.find(m => m.id === 'ms-first-review')
+  assert.equal(Date.parse(firstReview.dueAt) - start, 3 * 3600000)
+  assert.equal(Date.parse(company.plan.endAt) - Date.parse(company.plan.startAt), 3 * 86400000)
+  assert.match(fs.readFileSync(path.join(dir, 'UNIFIED-CONTEXT.md'), 'utf8'), /3小时就是一个有效时间点/)
 })

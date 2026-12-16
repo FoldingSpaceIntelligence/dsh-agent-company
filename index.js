@@ -141,13 +141,19 @@ function newCompany(companyName, wakeSeconds, dir) {
   }
 }
 
+function scheduleTime(value) {
+  const raw=String(value??'').trim()
+  if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(raw)||!Number.isFinite(Date.parse(raw)))
+    throw new Error('排期须包含时分，使用 ISO 日期时间（如 2026-12-16T15:00:00Z），不能用自然日')
+  return new Date(raw).toISOString()
+}
+
 function setSchedule(job,args) {
   if (args.startAt === undefined && args.dueAt === undefined) return
   for (const key of ['startAt','dueAt']) {
     if (args[key] === undefined) continue
     if (args[key] === '') { delete job[key]; continue }
-    if (!Number.isFinite(Date.parse(args[key]))) throw new Error('排期须使用 ISO 日期时间')
-    job[key]=new Date(args[key]).toISOString()
+    job[key]=scheduleTime(args[key])
   }
   if (Date.parse(job.dueAt)<Date.parse(job.startAt||job.createdAt)) throw new Error('截止不能早于任务开始')
 }
@@ -157,8 +163,8 @@ function normalizePlan(raw) {
   const date = value => { const t = Date.parse(String(value || '')); return Number.isFinite(t) ? new Date(t).toISOString() : null }
   const source = raw && typeof raw === 'object' ? raw : {}
   const startAt = date(source.startAt) || now
-  let endAt = date(source.endAt) || new Date(Date.parse(startAt) + 30 * 86400000).toISOString()
-  if (Date.parse(endAt) <= Date.parse(startAt)) endAt = new Date(Date.parse(startAt) + 30 * 86400000).toISOString()
+  let endAt = date(source.endAt) || new Date(Date.parse(startAt) + 3 * 86400000).toISOString()
+  if (Date.parse(endAt) <= Date.parse(startAt)) endAt = new Date(Date.parse(startAt) + 3 * 86400000).toISOString()
   const milestones = (Array.isArray(source.milestones) ? source.milestones : []).filter(m => m && typeof m === 'object').slice(0, 80).map((m, i) => ({
     id: text(m.id) || `ms-${i + 1}`, title: text(m.title).slice(0, 200), owner: text(m.owner) || 'partner',
     dueAt: date(m.dueAt) || '', status: ['planned', 'active', 'done', 'blocked'].includes(m.status) ? m.status : 'planned', note: text(m.note).slice(0, 500),
@@ -168,7 +174,7 @@ function normalizePlan(raw) {
 function planBrief(company) {
   const p = normalizePlan(company.plan)
   const marks = p.milestones.map(m => `${m.id} ${m.title} · ${m.owner} · ${m.dueAt || '待定日期'} · ${m.status}${m.note ? ` · ${m.note}` : ''}`).join('；') || '尚未列里程碑'
-  return `公司总计划（复盘每 ${Math.round(p.reviewEverySeconds / 60)} 分钟，更新 ${p.updatedAt}）：${p.summary || '尚未填写，合伙人须立即制定'}；时间线 ${p.startAt} → ${p.endAt}；里程碑：${marks}`
+  return `公司总计划（复盘每 ${Math.round(p.reviewEverySeconds / 60)} 分钟，更新 ${p.updatedAt}）：${p.summary || '尚未填写，合伙人须立即制定'}；时间线 ${p.startAt} → ${p.endAt}；里程碑（按小时检查，3 小时就可以是一个可验收时间点，不等自然日结束，到期先核对证据、卡点、下一步并整理计划）：${marks}`
 }
 
 function normalizeCompany(input, wakeSeconds, dir) {
@@ -1061,14 +1067,14 @@ export function apply(ctx, config) {
 
   registerTool({
     name: 'company_plan_update',
-    description: '仅合伙人：更新公司总计划与甘特时间线。summary 写全盘路径；startAt/endAt 为起止日期；reviewEverySeconds 为合伙人复盘节奏；milestones 为整组里程碑 {title,owner,dueAt,status,note}，status=planned/active/done/blocked。每次复盘、收到阶段结果或调整排期后调用。',
+    description: '仅合伙人：更新公司总计划与甘特时间线。summary 写全盘路径；startAt/endAt 为起止日期时间；reviewEverySeconds 为合伙人复盘节奏；milestones 为整组里程碑 {title,owner,dueAt,status,note}，status=planned/active/done/blocked。按小时排检查点，3 小时就可以是一个可验收时间点，不等自然日结束；到期及时核对证据、卡点与下一步，每次复盘、收到阶段结果或调整排期后调用。',
     parameters: { type: 'object', additionalProperties: false, properties: {
       summary: { type: 'string', description: '总目标路线、阶段策略与当前判断' },
-      startAt: { type: 'string', description: '计划开始 ISO 日期' }, endAt: { type: 'string', description: '计划目标完成 ISO 日期' },
+      startAt: { type: 'string', description: '计划开始 ISO 日期时间（含时分）' }, endAt: { type: 'string', description: '计划目标完成 ISO 日期时间（含时分）' },
       reviewEverySeconds: { type: 'number', description: '合伙人复盘周期秒数，120–86400，默认600' },
       review:{type:'object',description:'每轮值班提交结果、差距、下一步；revision 填 company_status 反馈版本，无反馈填0',additionalProperties:false,required:['revision','result','gap','next'],properties:{revision:{type:'integer'},result:{type:'string'},gap:{type:'string'},next:{type:'string'}}},
       milestones: { type: 'array', items: { type: 'object', additionalProperties: false, properties: {
-        id: { type: 'string' }, title: { type: 'string' }, owner: { type: 'string', description: 'partner 或岗位 id' }, dueAt: { type: 'string', description: '里程碑目标日期 ISO' }, status: { type: 'string', enum: ['planned','active','done','blocked'] }, note: { type: 'string' },
+        id: { type: 'string' }, title: { type: 'string' }, owner: { type: 'string', description: 'partner 或岗位 id' }, dueAt: { type: 'string', description: '里程碑目标日期时间 ISO；可精确到小时，3 小时即为有效检查点，不要只用自然日' }, status: { type: 'string', enum: ['planned','active','done','blocked'] }, note: { type: 'string' },
       }, required: ['title'] }, description: '时间线里程碑全量替换；不传则保留原里程碑' },
     }, required: [] },
     output: { schema: OUTPUT_SCHEMA, render: (_args, value) => [{ type: 'text', text: value.summary }] },
@@ -1080,10 +1086,13 @@ export function apply(ctx, config) {
       const current = normalizePlan(company.plan)
       const next = { ...current }
       if (typeof args.summary === 'string') next.summary = args.summary
-      if (typeof args.startAt === 'string') next.startAt = args.startAt
-      if (typeof args.endAt === 'string') next.endAt = args.endAt
+      if (typeof args.startAt === 'string') next.startAt = scheduleTime(args.startAt)
+      if (typeof args.endAt === 'string') next.endAt = scheduleTime(args.endAt)
       if (typeof args.reviewEverySeconds === 'number') next.reviewEverySeconds = args.reviewEverySeconds
-      if (Array.isArray(args.milestones)) next.milestones = args.milestones
+      if (Array.isArray(args.milestones)) next.milestones = args.milestones.map(item => {
+        if (!item || typeof item !== 'object' || typeof item.dueAt !== 'string' || !item.dueAt.trim()) return item
+        return { ...item, dueAt: scheduleTime(item.dueAt) }
+      })
       next.updatedAt=nowIso()
       if(args.review){
         const {revision,result,gap,next:action}=args.review
@@ -1487,7 +1496,7 @@ export function apply(ctx, config) {
           ...operatingBrief(company),
       `老板反馈版本 ${company.ownerFeedback?.revision||0}（不是审批或授权）：${company.ownerFeedback?.message||'暂无'}；最近回应版本 ${company.partnerReview?.revision||0}`,
       ...company.commissions.filter(j=>j.status==='active').map(j=>`排期 ${j.id}：${j.startAt||j.createdAt} → ${j.dueAt||'未排期'}`),
-          ...(position ? [`岗位边界：${position.responsibility}。负责的委托（owner=${position.id}）：${ownList}`] : ['合伙人是总负责人和项目管理者：每轮值班结束调用 company_plan_update 的 review 字段回应最新老板反馈，写出可核实结果、目标差距、下一步；对未排期委托核实后用 company_update_commission 写 startAt、dueAt，不能编造期限。必须用 company_plan_update 制定并持续更新全盘计划、里程碑、时间线、负责人和验收；按复盘节奏检查目标差距，验收岗位回传并立即分派下一步/下一阶段，缺资源或需决定用 company_ask 申请。即使所有当前委托完成，也必须推动下一个里程碑，不能停下等待。']),
+          ...(position ? [`岗位边界：${position.responsibility}。负责的委托（owner=${position.id}）：${ownList}`] : ['合伙人是总负责人和项目管理者：把总计划拆成小时级检查点，建议每 3 小时设一个可验收节点，3 小时就是一个有效时间点，不要用自然日 24 小时当最小单位；每个检查点到期就核对结果、证据、卡点与下一步，及时整理计划并推进下一项，不等自然日结束。每轮值班结束调用 company_plan_update 的 review 字段回应最新老板反馈，写出可核实结果、目标差距、下一步；对未排期委托核实后用 company_update_commission 写 startAt、dueAt，不能编造期限。必须用 company_plan_update 制定并持续更新全盘计划、里程碑、时间线、负责人和验收；按复盘节奏检查目标差距，验收岗位回传并立即分派下一步/下一阶段，缺资源或需决定用 company_ask 申请。即使所有当前委托完成，也必须推动下一个里程碑，不能停下等待。']),
           `并行成员：已绑定 ${parallelCount} 个常驻会话（合伙人 + ${boundPositions.length}/${company.positions.length} 个岗位）。`,
           parallel(company,session.id),
           ...(inputs.length ? ['你的前置输入（核对变化后再解除相关阻塞，不自动验收）：', ...inputs.slice(0,12)] : []),

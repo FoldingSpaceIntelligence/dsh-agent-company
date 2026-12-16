@@ -32,17 +32,17 @@ export function seed(c, initial, addCommission) {
   const t0 = Date.parse(c.createdAt) || Date.now()
   const iso = ms => new Date(t0 + ms).toISOString()
   c.plan = {
-    summary: '先由合伙人完成全盘计划：目标 → 阶段里程碑 → 岗位委托链 → 负责人/日期/验收；按节奏复盘，做完一项立即推进下一步，不停在单次交付。',
-    startAt: iso(0), endAt: iso(30 * 86400000), reviewEverySeconds: 600, updatedAt: iso(0),
+    summary: '先由合伙人完成全盘计划：目标 → 阶段里程碑 → 岗位委托链 → 负责人/验收；把工作拆成小时级检查点，建议最长3小时一个可验收节点，每个节点核对证据、卡点和下一步，及时复盘调整，不等自然日结束。',
+    startAt: iso(0), endAt: iso(3 * 86400000), reviewEverySeconds: 600, updatedAt: iso(0),
     milestones: [
-      { id: 'ms-kickoff', title: '合伙人完成全盘计划、时间线和首轮分派', owner: 'partner', dueAt: iso(2 * 3600000), status: 'planned', note: '调用 company_plan_update；写清每个里程碑的目标、负责人、截止日期和验收。' },
-      { id: 'ms-first-review', title: '首轮岗位结果汇总与合伙人复盘', owner: 'partner', dueAt: iso(86400000), status: 'planned', note: '按证据验收，更新计划与下一批委托；缺资源用 company_ask 向用户申请。' },
+      { id: 'ms-kickoff', title: '合伙人完成全盘计划、时间线和首轮分派', owner: 'partner', dueAt: iso(2 * 3600000), status: 'planned', note: '调用 company_plan_update；写清每个里程碑的目标、负责人、截止时间（含时分）和验收；按不超过3小时拆检查点。' },
+      { id: 'ms-first-review', title: '首个3小时检查点：验收首批回传并整理下一轮', owner: 'partner', dueAt: iso(3 * 3600000), status: 'planned', note: '3小时即可作为一个有效时间点，不等自然日24小时。按证据验收、整理卡点和下一步，更新计划与下一批委托；缺资源用 company_ask 向用户申请。' },
     ],
   }
   const table = h => `|${h}|\n|${h.split('|').map(()=>'---').join('|')}|\n`
   const put = (file, body) => fs.writeFileSync(path.join(c.dir, file), body, {flag:'wx',mode:0o600})
   put('UNIFIED-CONTEXT.md', ['# 公司大脑', '## 目标与分工', `以面板最新目标为准。合伙人 ${goal.id} 统筹验收；以下是待办，不是实绩或授权。`, ...entries,
-    '## 总计划与甘特时间线', '合伙人必须用 company_plan_update 维护总计划与里程碑（负责人、到期日、状态、依据），按 reviewEverySeconds 节奏复盘。任一委托/阶段完成后，合伙人要检查目标差距并分派下一项；缺资源或需决定用 company_ask 申请。岗位完成本岗事项后核对总计划中的下一交接点，继续做自己负责的下一步。',
+    '## 总计划与甘特时间线', '合伙人必须用 company_plan_update 维护总计划与里程碑（负责人、到期时间、状态、依据），按 reviewEverySeconds 节奏复盘。里程碑按小时安排，建议最长3小时一个可验收检查点，3小时就是一个有效时间点，不要用自然日24小时当最小单位；到点先核对证据、卡点和下一步，及时整理计划。任一委托/阶段完成后，合伙人要检查目标差距并分派下一项；缺资源或需决定用 company_ask 申请。岗位完成本岗事项后核对总计划中的下一交接点，继续做自己负责的下一步。',
     '## 并行交接', '合伙人统筹，岗位是各领域的规划与验收者，临时子代理是执行者，对外发声必须另行审批。每岗独立工作，实质变化用委托回传。共享文件指定一名汇总者。上游交付后由下游验收，失败记录原因和复测条件。',
     '## 效率部', '跨岗职能，由合伙人汇总。记录信号、资源投入、结果反馈和下游验收；一轮一个主要约束。基模、工具、数据资产、反馈闭环是能力诊断，不是经营成绩。实验记录基线、单一改变、复测与证据，有证据才能证实或证伪。',
     '只负责运营效率、AI 基建完善度和实际能力，不重复业务复盘。观察执行、决策、信息同步和前置等待，区分没有样本与实测为零。按已证实的证据缺口先选一项基建验证：模型与 Token 路由、电脑 Harness、公司数据、真实业务反馈、IM。用 company_efficiency_update 的 audit 填写实测等级与依据。实际能力 = 基模 × 工具 × 数据资产 × 反馈保真度 × 已验证迭代次数。',

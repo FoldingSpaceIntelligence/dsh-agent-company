@@ -257,7 +257,7 @@ window.__ModuleLoader__.load({
       'map.reload': '当前显示现有台账。请在方便时重启 Harness，以加载新版目标规则和统一上下文章节。',
       'map.auto': '默认', 'map.accept': '逐项满足委托标准并交付可复核证据', 'map.stretch': '验证更好的路径，给出相对基线的实际增益',
       'short.research': '调研', 'short.draft': '草稿', 'short.test': '测试', 'short.download': '下载',
-      'plan.title': '目标与判断规则', 'plan.edit': '编辑目标与规则', 'plan.save': '保存到本公司', 'plan.saved': '已保存，成员下次读取时生效',
+      'plan.title': '目标、验收与记录', 'plan.edit': '编辑目标与规则', 'plan.save': '保存到本公司', 'plan.saved': '已保存，成员下次读取时生效',
       'plan.goal': '公司目标', 'plan.accept': '100 分 · 合格验收（交付物和验证方法）', 'plan.stretch': '120 分 · 挑战（可选）',
       'plan.fallback': '按现有委托的目标和验收标准推进', 'plan.baseline': '75 分只是初稿，不算交付。目标与验收同时留空时，沿用现有委托。',
       'plan.ai': 'AI 判断', 'plan.human': '我判断', 'plan.scope': '仅限目标内、低风险且可逆的工作。系统权限和已有禁令不变。',
@@ -291,7 +291,7 @@ window.__ModuleLoader__.load({
       'map.reload': 'Showing the existing ledger. Restart Harness when convenient to load goal settings and unified context sections.',
       'map.auto': 'Default', 'map.accept': 'Meet commission criteria with verifiable evidence', 'map.stretch': 'Test a better path and measure improvement against baseline',
       'short.research': 'Research', 'short.draft': 'Drafts', 'short.test': 'Tests', 'short.download': 'Downloads',
-      'plan.title': 'Goals & decisions', 'plan.edit': 'Edit goals & rules', 'plan.save': 'Save for this company', 'plan.saved': 'Saved. Applies when members next read the brief.',
+      'plan.title': 'Goals, acceptance & records', 'plan.edit': 'Edit goals & rules', 'plan.save': 'Save for this company', 'plan.saved': 'Saved. Applies when members next read the brief.',
       'plan.goal': 'Company goal', 'plan.accept': '100 · Acceptance criteria and evidence', 'plan.stretch': '120 · Stretch goal (optional)',
       'plan.fallback': 'Use current commissions and their acceptance criteria', 'plan.baseline': '75 is a draft, not delivery. Leave all fields blank to use current commissions.',
       'plan.ai': 'AI decides', 'plan.human': 'I decide', 'plan.scope': 'Only low-risk, reversible work within scope. Existing restrictions and system permissions still apply.',
@@ -424,8 +424,6 @@ window.__ModuleLoader__.load({
 .ac-eff-head, .ac-eff-result, .ac-eff-factor > div:first-child, .ac-eff .ac-row-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
 .ac-eff-head, .ac-eff-factor > div:first-child { justify-content: space-between; }
 .ac-eff-head h2 { margin: 0; }
-.ac-review { background:var(--dsw-alias-bg-layer-2); border-radius:12px; padding:12px 14px; display:grid; gap:6px }
-.ac-review strong { margin-inline-end:8px }
 .ac-eff-factors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
 .ac-eff-factor { border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); border-radius: 10px; padding: 10px 12px; min-width: 0; }
 .ac-eff-factor.low { border-color: var(--dsw-alias-state-warn-primary); }
@@ -439,54 +437,55 @@ window.__ModuleLoader__.load({
 @container (max-width: 290px) { .ac-eff-factors { grid-template-columns: minmax(0, 1fr); } }
 .ac-duty { border-top:1px solid var(--dsw-alias-border-l1); margin-top:12px; padding-top:12px; font-size:13px; line-height:1.6; overflow-wrap:anywhere }
 .ac-duty-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 12px; margin-bottom:10px }
-.ac-duty-title { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
-.ac-duty-live { display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:600; color:var(--dsw-alias-state-success-primary); background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 10%,var(--dsw-alias-bg-layer-2)) }
-.ac-duty-live i { width:6px; height:6px; border-radius:50%; background:currentColor }
-.ac-duty-live.paused { color:var(--dsw-alias-label-secondary) }
-.ac-duty-blocked { font-size:10.5px; color:var(--dsw-alias-state-error-primary); font-weight:600 }
 .ac-duty-meta { font-size:11px; color:var(--dsw-alias-label-secondary) }
-.ac-duty-metrics { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin:10px 0 14px }
-.ac-duty-metric { display:flex; flex-direction:column; gap:2px; min-width:0; padding:10px 12px; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background:var(--dsw-alias-bg-layer-2) }
-.ac-duty-metric strong { font-size:20px; line-height:1.2; font-weight:650; font-variant-numeric:tabular-nums }
-.ac-duty-metric span { font-size:11px; line-height:1.4; color:var(--dsw-alias-label-secondary) }
-.ac-duty-metric.warn strong { color:var(--dsw-alias-state-error-primary) }
-.ac-duty-metric .ac-duty-bar { display:block; height:4px; margin-top:4px; overflow:hidden; border-radius:2px; background:var(--dsw-alias-border-l1) }
-.ac-duty-metric .ac-duty-bar i { display:block; height:100%; border-radius:2px; background:var(--dsw-alias-state-success-primary) }
-.ac-review { padding-top:12px; border-top:1px solid var(--dsw-alias-border-l1) }
-.ac-review-head { display:flex; align-items:center; flex-wrap:wrap; gap:6px 9px; margin-bottom:10px }
-.ac-review-head > b { font-size:12.5px; font-weight:650 }
-.ac-review-head time { font-size:11px; color:var(--dsw-alias-label-secondary) }
-.ac-review-head .ac-duty-meta { margin-left:auto }
-.ac-review-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; align-items:start }
-.ac-review-col { min-width:0; padding:10px; border:1px solid var(--dsw-alias-border-l1); border-top-width:3px; border-radius:12px; background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 70%,var(--dsw-alias-bg-layer-1)) }
-.ac-review-col.result { border-top-color:var(--dsw-alias-state-success-primary) }
-.ac-review-col.gap { border-top-color:var(--dsw-alias-state-warn-primary) }
-.ac-review-col.next { border-top-color:var(--dsw-alias-brand-primary) }
-.ac-review-col-head { display:flex; align-items:center; gap:6px; margin-bottom:8px }
-.ac-review-col-head > b { font-size:12px; font-weight:650 }
-.ac-review-col-head .ac-count { margin-left:auto }
-.ac-review-symbol { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; background:var(--dsw-alias-bg-layer-1); font-size:11px; font-weight:700; color:var(--dsw-alias-brand-primary); flex:none }
-.ac-review-col.result .ac-review-symbol { color:var(--dsw-alias-state-success-primary) }
-.ac-review-col.gap .ac-review-symbol { color:var(--dsw-alias-state-warn-primary) }
-.ac-points { display:flex; flex-direction:column; gap:6px }
-.ac-point { overflow:hidden; border:1px solid var(--dsw-alias-border-l1); border-radius:8px; background:var(--dsw-alias-bg-layer-1) }
-.ac-point[open] { border-color:var(--dsw-alias-brand-primary) }
-.ac-point > summary { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:7px; align-items:start; padding:8px 9px; list-style:none; cursor:pointer; font-size:12px; line-height:1.5 }
-.ac-point > summary::-webkit-details-marker { display:none }
-.ac-point-index { display:inline-flex; align-items:center; justify-content:center; min-width:19px; height:19px; padding:0 4px; border-radius:6px; background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-secondary); font-size:10px; font-weight:650; white-space:nowrap }
-.ac-point-title { overflow-wrap:anywhere }
-.ac-point-toggle { color:var(--dsw-alias-label-secondary); font-size:10px; transition:transform .15s }
-.ac-point[open] .ac-point-toggle { transform:rotate(180deg) }
-.ac-point-detail { padding:8px 10px; border-top:1px solid var(--dsw-alias-border-l1); color:var(--dsw-alias-label-secondary); font-size:11.5px; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere }
-.ac-point-empty { padding:10px; border:1px dashed var(--dsw-alias-border-l1); border-radius:8px; color:var(--dsw-alias-label-secondary); font-size:12px }
 .ac-feedback-state { display:flex; flex-wrap:wrap; gap:5px; margin-top:10px; padding:8px 10px; border-left:3px solid var(--dsw-alias-state-warn-primary); border-radius:8px; background:var(--dsw-alias-bg-layer-2); font-size:12px }
 .ac-feedback-state.ok { border-left-color:var(--dsw-alias-state-success-primary) }
 .ac-duty-feedback { margin-top:12px; padding-top:10px; border-top:1px solid var(--dsw-alias-border-l1) }
 .ac-duty-feedback > summary { cursor:pointer; font-size:12.5px; font-weight:600 }
 .ac-feedback-form { display:flex; flex-wrap:wrap; gap:8px }
 .ac-feedback-form input { flex:1 1 240px; min-width:0; padding:7px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background:var(--dsw-alias-bg-layer-1); color:inherit; font:inherit }
-@container (max-width:760px) { .ac-review-grid { grid-template-columns:minmax(0,1fr); } .ac-review-head .ac-duty-meta { margin-left:0; flex-basis:100%; } }
-@container (max-width:560px) { .ac-duty-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.ac-duty-overview { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); margin:2px 0 12px; overflow:hidden; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background:var(--dsw-alias-bg-layer-2); font-size:12px; line-height:1.55 }
+.ac-duty-blocker { min-width:0; padding:10px 12px; border-right:1px solid var(--dsw-alias-border-l1) }
+.ac-duty-plan { min-width:0; padding:10px 12px }
+.ac-duty-blocker > summary, div.ac-duty-blocker { display:flex; flex-wrap:wrap; align-items:center; gap:5px 8px }
+.ac-duty-blocker > summary { list-style:none; cursor:pointer }
+.ac-duty-blocker > summary::-webkit-details-marker, .ac-duty-review-row > summary::-webkit-details-marker { display:none }
+.ac-duty-kicker { font-size:11px; font-weight:600; color:var(--dsw-alias-label-secondary) }
+.ac-duty-state { display:inline-flex; align-items:center; gap:4px; padding:1px 7px; border-radius:999px; font-size:10.5px; font-weight:650 }
+.ac-duty-state i { width:6px; height:6px; border-radius:50%; background:currentColor }
+.ac-duty-blocker.has-block .ac-duty-state { color:var(--dsw-alias-state-error-primary); background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent) }
+.ac-duty-blocker.has-clear .ac-duty-state { color:var(--dsw-alias-state-success-primary); background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 9%,transparent) }
+.ac-duty-preview { display:block; flex:1 1 180px; min-width:0; overflow:hidden; color:var(--dsw-alias-label-secondary); text-overflow:ellipsis; white-space:nowrap }
+.ac-duty-blocker .ac-duty-preview { white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2 }
+.ac-duty-chev { color:var(--dsw-alias-label-secondary); font-size:10px; transition:transform .15s; align-self:center }
+.ac-duty-blocker[open] > summary .ac-duty-chev, .ac-duty-review-row[open] > summary .ac-duty-chev { transform:rotate(180deg) }
+.ac-duty-full { margin-top:8px; padding-top:8px; border-top:1px solid var(--dsw-alias-border-l1); color:var(--dsw-alias-label-primary); font-size:12px; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere }
+.ac-duty-plan-top { display:flex; align-items:baseline; flex-wrap:wrap; gap:5px 7px }
+.ac-duty-plan-top b { font-size:12.5px; font-weight:650 }
+.ac-duty-step { margin-top:6px; font-weight:550 }
+.ac-duty-step.is-blocked { color:var(--dsw-alias-state-error-primary) }
+.ac-duty-step::before { content:'→ '; color:var(--dsw-alias-label-secondary) }
+.ac-duty-review { margin-top:12px; padding-top:10px; border-top:1px solid var(--dsw-alias-border-l1) }
+.ac-duty-review-head { display:flex; align-items:baseline; flex-wrap:wrap; gap:7px; margin-bottom:3px }
+.ac-duty-review-head b { font-size:12.5px; font-weight:650 }
+.ac-duty-review-head time { color:var(--dsw-alias-label-secondary); font-size:11px; font-variant-numeric:tabular-nums }
+.ac-duty-notes { display:flex; flex-direction:column }
+.ac-duty-review-row { border-bottom:1px solid var(--dsw-alias-border-l1) }
+.ac-duty-review-row > summary { display:grid; grid-template-columns:64px minmax(0,1fr) 12px; gap:8px; align-items:start; padding:7px 0; list-style:none; cursor:pointer; font-size:12px; line-height:1.55 }
+.ac-duty-review-row > summary b { font-weight:600 }
+.ac-duty-review-row .ac-duty-preview { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; line-height:1.55 }
+.ac-duty-review-row .ac-duty-full { margin:0; padding:2px 0 10px 72px; border:0; color:var(--dsw-alias-label-secondary) }
+.ac-duty-rules { margin-top:12px; padding-top:10px; border-top:1px solid var(--dsw-alias-border-l1); font-size:12px; line-height:1.6 }
+.ac-duty-rules-head { display:flex; align-items:center; gap:8px; margin-bottom:5px }
+.ac-duty-rules-head b { font-size:12.5px; font-weight:650 }
+.ac-duty-rules > dl { display:grid; gap:5px; margin:0 }
+.ac-duty-rules > dl > div { display:grid; grid-template-columns:78px minmax(0,1fr); gap:8px; align-items:start }
+.ac-duty-rules dt { padding-top:1px; color:var(--dsw-alias-label-secondary); font-size:11px; font-weight:650; white-space:nowrap }
+.ac-duty-rules dd { margin:0; overflow-wrap:anywhere }
+.ac-duty-admin { margin-top:12px; padding-top:10px; border-top:1px solid var(--dsw-alias-border-l1); font-size:12px }
+.ac-duty-admin > summary { cursor:pointer; font-weight:600 }
+.ac-plan-embedded { margin:10px 0 0 }
+@container (max-width:640px) { .ac-duty-overview { grid-template-columns:minmax(0,1fr) } .ac-duty-blocker { border-right:0; border-bottom:1px solid var(--dsw-alias-border-l1) } .ac-duty-rules > dl > div { grid-template-columns:minmax(0,1fr); gap:2px } .ac-duty-review-row > summary { grid-template-columns:56px minmax(0,1fr) 12px } .ac-duty-review-row .ac-duty-full { padding-left:0 } }
 .ac-board-scroll { position:relative; max-height:480px; overflow:auto }
 .ac-board-head { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px }
 .ac-board-actions { display:flex; align-items:center; gap:8px; margin-left:auto }
@@ -751,7 +750,7 @@ window.__ModuleLoader__.load({
         }))
     }
 
-    const clientVersion='1.9.0'
+    const clientVersion='1.10.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1314,7 +1313,7 @@ window.__ModuleLoader__.load({
           companyEvents.dispatchEvent(new Event('answered'))
         } catch (e) { setError(e.message) } finally { setSaving(false) }
       }
-      return h('section', { className: 'ac-plan ac-card' },
+      return h('section', { className: 'ac-plan ac-plan-embedded' },
         h('div', { className: 'ac-pair' }, h('h2', null, t('plan.title')),
           !draft && h('button', { type: 'button', className: 'ac-btn', onClick: () => { edit(current); setError('') } }, t('plan.edit'))),
         draft ? h('fieldset', { className: 'ac-fields', disabled: saving },
@@ -1516,7 +1515,7 @@ window.__ModuleLoader__.load({
     }
 
     function Duty({entry,t,reload}) {
-      const c=entry.company, r=c.partnerReview, f=c.ownerFeedback
+      const c=entry.company, r=c.partnerReview, f=c.ownerFeedback, policy=c.policy||{rules:{},revision:0}
       const l=(zh,en)=>t('board.gantt')==='任务甘特图'?zh:en
       const [draft,edit]=React.useState(''), [error,fail]=React.useState(''), [saving,save]=React.useState(false)
       const send=async()=>{
@@ -1528,62 +1527,69 @@ window.__ModuleLoader__.load({
           edit(''); reload()
         } catch(e){fail(e.message)} finally {save(false)}
       }
-      const jobs=c.commissions||[], now=Date.now()
-      const active=jobs.filter(j=>j.status==='active').length
-      const done=jobs.filter(j=>j.status==='done').length
-      const blocked=jobs.filter(j=>j.status==='blocked').length
-      const late=jobs.filter(j=>j.dueAt&&Date.parse(j.dueAt)<now&&!['done','paused'].includes(j.status)).length
-      const asks=pendingAsks(c).length
-      const percent=jobs.length?Math.round(done/jobs.length*100):0
-      const metric=(value,label,tone,extra)=>h('div',{className:'ac-duty-metric'+(tone?' '+tone:'')},
-        h('strong',null,String(value)),h('span',null,label),extra)
-      const points=(value,kind)=>{
-        let source=String(value||'').replace(/\r/g,'').trim()
-        if(!source) return []
-        if(kind==='result') source=source.replace(/^\s*\d{1,2}:\d{2}\s*复盘\s*[：:]?\s*/,'')
-        let parts=source.split(/\s*(?=\d+[.)、](?!\d)\s*)/).map(part=>part.trim()).filter(Boolean)
-        if(kind==='gap'&&parts.length<2) parts=source.replace(/([。；;!?！？])\s*(?=G\d+\b)/g,'$1\n').split(/\n+/).map(part=>part.trim()).filter(Boolean)
-        if(!parts.length) parts=[source]
-        return parts.map((part,i)=>{
-          let label=String(i+1), body=part
-          let match=body.match(/^\d+[.)、]\s*(.*)$/s)
-          if(match) body=match[1].trim()
-          if(kind==='gap'){
-            match=body.match(/^(G\d+)\s*[：:·-]?\s*(.*)$/s)
-            if(match){label=match[1]; body=match[2].trim()}
-          }
-          const first=(body.split(/[。！？!?；;]/)[0]||body).trim()||body
-          return {label,headline:first.length>46?first.slice(0,45)+'…':first,body}
-        })
+      const jobs=c.commissions||[], milestones=c.plan?.milestones||[], now=Date.now()
+      const blockedJobs=jobs.filter(j=>j.status==='blocked')
+      const lateJobs=jobs.filter(j=>j.dueAt&&Date.parse(j.dueAt)<now&&!['done','paused','blocked'].includes(j.status))
+      const blockedSteps=milestones.filter(m=>m.status==='blocked')
+      const doneSteps=milestones.filter(m=>m.status==='done')
+      const byDue=(a,b)=>(Date.parse(a.dueAt)||Infinity)-(Date.parse(b.dueAt)||Infinity)
+      const activeSteps=milestones.filter(m=>m.status==='active').sort(byDue)
+      const plannedSteps=milestones.filter(m=>m.status==='planned').sort(byDue)
+      const lateSteps=milestones.filter(m=>!['done','blocked'].includes(m.status)&&Number.isFinite(Date.parse(m.dueAt))&&Date.parse(m.dueAt)<now)
+      const current=blockedSteps.slice().sort(byDue)[0]||activeSteps[0]||plannedSteps[0]||null
+      const openAsks=pendingAsks(c)
+      const blockerLines=[
+        ...blockedJobs.map(j=>`${l('委托阻塞','Blocked task')}：${j.title}`),
+        ...blockedSteps.map(m=>`${l('里程碑阻塞','Blocked milestone')}：${m.title}`),
+        ...lateJobs.map(j=>`${l('任务逾期','Overdue task')}：${j.title}`),
+        ...lateSteps.map(m=>`${l('里程碑逾期','Overdue milestone')}：${m.title}`),
+        ...(openAsks.length?[`${l('待你拍板','Awaiting your decision')} ${openAsks.length} ${l('项','items')}`]:[]),
+      ]
+      const hasBlocker=blockerLines.length>0
+      const oneLine=value=>String(value||'').replace(/\s+/g,' ').trim()
+      const preview=(value,max=92)=>{
+        const source=oneLine(value), first=(source.split(/[。！？!?]/)[0]||source).trim()||source
+        return first.length>max?first.slice(0,max-1)+'…':first
       }
-      const column=(kind,title,value,symbol,tone)=>{
-        const list=points(value,kind)
-        return h('section',{className:'ac-review-col '+tone},
-          h('header',{className:'ac-review-col-head'},h('span',{className:'ac-review-symbol','aria-hidden':'true'},symbol),h('b',null,title),h('span',{className:'ac-count'},String(list.length))),
-          list.length?h('div',{className:'ac-points'},list.map((point,i)=>h('details',{key:i,className:'ac-point'},
-            h('summary',null,h('span',{className:'ac-point-index'},point.label),h('span',{className:'ac-point-title'},point.headline),h('span',{className:'ac-point-toggle','aria-hidden':'true'},'▾')),
-            h('div',{className:'ac-point-detail'},point.body)))):h('div',{className:'ac-point-empty'},l('本轮未填写','Not provided')))
+      const statusLabel=m=>m.status==='planned'?l('计划中','Planned'):t('map.'+m.status)
+      const counts=[blockedJobs.length&&`${l('委托阻塞','blocked tasks')} ${blockedJobs.length}`,blockedSteps.length&&`${l('里程碑阻塞','blocked milestones')} ${blockedSteps.length}`,lateJobs.length&&`${l('任务逾期','overdue tasks')} ${lateJobs.length}`,lateSteps.length&&`${l('里程碑逾期','overdue milestones')} ${lateSteps.length}`,openAsks.length&&`${l('待你拍板','awaiting decision')} ${openAsks.length}`].filter(Boolean)
+      const blockerSummary=hasBlocker?counts.join(' · '):l('暂无已登记卡点','No blockers reported')
+      const blockerDetail=hasBlocker?blockerLines.join('\n'):l('暂无已登记卡点','No blockers reported')
+      const reviewRow=(label,value)=>{
+        const source=oneLine(value)||l('未填写','Not provided')
+        return h('details',{className:'ac-duty-review-row'},
+          h('summary',null,h('b',null,label),h('span',{className:'ac-duty-preview'},preview(source,112)),h('span',{className:'ac-duty-chev','aria-hidden':'true'},'▾')),
+          h('div',{className:'ac-duty-full'},source))
       }
+      const categories=Object.keys(policy.rules||{})
+      const direct=categories.filter(k=>policy.rules[k]==='ai').map(k=>t(`short.${k}`))
+      const askFirst=categories.filter(k=>policy.rules[k]==='human').map(k=>t(`short.${k}`))
       return h('div',{className:'ac-duty'},
-        h('div',{className:'ac-duty-head'},
-          h('div',{className:'ac-duty-title'},h('b',null,t('board.duty')),
-            h('span',{className:'ac-duty-live'+(c.paused?' paused':'')},h('i',{'aria-hidden':'true'}),c.paused?l('已暂停','Paused'):l('持续值班','On duty')),
-            blocked>0&&h('span',{className:'ac-duty-blocked'},l('阻塞 ','Blocked '),blocked)),
+        h('div',{className:'ac-duty-head'},h('b',null,t('board.duty')),
           h('span',{className:'ac-duty-meta'},l('复盘间隔 ','Review every '),Math.round((c.plan?.reviewEverySeconds||600)/60),' min')),
-        h('div',{className:'ac-duty-metrics'},
-          metric(active,l('进行中','In progress'),''),
-          metric(`${done}/${jobs.length}`,l('委托完成','Tasks done'),'progress',h('span',{className:'ac-duty-bar','aria-hidden':'true'},h('i',{style:{width:percent+'%'}}))),
-          metric(late,l('已逾期','Overdue'),late?'warn':''),
-          metric(asks,l('待你拍板','Awaiting decision'),asks?'warn':''),
-          metric(`${c.positions.filter(p=>p.sessionId).length}/${c.positions.length}`,l('岗位已绑定','Roles bound'),'')),
-        h('section',{className:'ac-review'},
-          h('div',{className:'ac-review-head'},h('b',null,l('最近复盘','Latest review')),
-            r?h('time',{dateTime:r.at},formatDateTime(r.at)):h('span',null,l('暂无复盘回报','No review yet')),r&&h('span',{className:'ac-duty-meta'},l('点击分点看详情','Select a point for detail'))),
-          r?h('div',{className:'ac-review-grid'},
-            column('result',l('复盘结果','Reported results'),r.result,'✓','result'),
-            column('gap',l('目标差距','Gaps to target'),r.gap,'△','gap'),
-            column('next',l('下一步','Next steps'),r.next,'→','next')):
-            h('div',{className:'ac-point-empty'},l('合伙人完成第一次复盘后，这里按结果、差距和下一步展示。','The first partner review will appear here as results, gaps and next steps.'))),
+        h('div',{className:'ac-duty-overview'},
+          r?h('details',{className:'ac-duty-blocker'+(hasBlocker?' has-block':' has-clear')},
+            h('summary',null,h('span',{className:'ac-duty-kicker'},l('当前卡点','Blockers')),
+              h('span',{className:'ac-duty-state'},h('i',{'aria-hidden':'true'}),hasBlocker?l('有卡点','Blocked'):l('暂无卡点','Clear')),
+              h('span',{className:'ac-duty-preview'},preview(blockerSummary,72)),h('span',{className:'ac-duty-chev','aria-hidden':'true'},'▾')),
+            h('div',{className:'ac-duty-full'},blockerDetail))
+          :h('div',{className:'ac-duty-blocker '+(hasBlocker?'has-block':'has-clear')},
+            h('span',{className:'ac-duty-kicker'},l('当前卡点','Blockers')),
+            h('span',{className:'ac-duty-state'},h('i',{'aria-hidden':'true'}),hasBlocker?l('有卡点','Blocked'):l('暂无卡点','Clear')),
+            h('span',{className:'ac-duty-preview'},blockerSummary)),
+          h('div',{className:'ac-duty-plan'},
+            h('div',{className:'ac-duty-plan-top'},h('span',{className:'ac-duty-kicker'},l('计划进度','Plan progress')),h('b',null,`${doneSteps.length}/${milestones.length}`,l(' 个里程碑完成',' milestones done'),activeSteps.length?` · ${l('进行中','active')} ${activeSteps.length}`:'')),
+            h('div',{className:'ac-duty-step'+(current?.status==='blocked'?' is-blocked':'')},current?`${current.title} · ${statusLabel(current)}${current.dueAt?' · '+formatDateTime(current.dueAt):''}`:milestones.length?l('全部里程碑已完成','All milestones done'):l('尚未填写里程碑','No milestones yet')))),
+        r?h('section',{className:'ac-duty-review'},
+          h('div',{className:'ac-duty-review-head'},h('b',null,l('最近复盘','Latest review')),h('time',{dateTime:r.at},formatDateTime(r.at))),
+          h('div',{className:'ac-duty-notes'},reviewRow(l('复盘结果','Reported results'),r.result),reviewRow(l('目标差距','Gaps to target'),r.gap),reviewRow(l('下一步','Next steps'),r.next))):
+          h('div',{className:'ac-duty-review ac-row-sub'},l('暂无复盘回报','No review yet')),
+        h('div',{className:'ac-duty-rules'},
+          h('div',{className:'ac-duty-rules-head'},h('b',null,l('合伙人判断规则','Partner decision rules')),h('span',{className:'ac-duty-meta'},`v${policy.revision}`)),
+          h('dl',null,
+            h('div',null,h('dt',null,l('可直接拍板','Decide directly')),h('dd',null,l('已确认目标内的排期、分工、验收与下一步','Scheduling, assignment, acceptance and next steps within the approved goal'),direct.length?' · '+direct.join('、'):'', '。',t('plan.scope'))),
+            h('div',null,h('dt',null,l('先请你拍板','Ask you first')),h('dd',null,t('plan.fixed'),askFirst.length?' '+l('当前须你判断：','Currently yours: ')+askFirst.join('、'):'')))),
+        entry.context&&c.policy&&h('details',{className:'ac-duty-admin'},h('summary',null,l('目标、验收与完整记录','Goals, acceptance & records')),h(PlanCard,{entry,t})),
         f && h('div',{role:'status',className:'ac-feedback-state '+(r?.revision===f.revision?'ok':'wait')},r?.revision===f.revision?l('已回应：','Addressed: '):l('待合伙人回应：','Awaiting partner: '),f.message),
         (!f||r?.revision===f.revision) && h('details',{className:'ac-duty-feedback'},h('summary',null,l('给合伙人反馈','Send direction')),
           h('p',{className:'ac-row-sub'},l('下一轮复盘回应。反馈不代替审批；暂停时不会启动公司。','Addressed at next review. Not an approval or restart.')),
@@ -1683,7 +1689,7 @@ window.__ModuleLoader__.load({
       const plotX=240, plotW=608, width=880
       const x=n=>plotX+(n-lo)/span*plotW
       const ticks=Array.from({length:7},(_,i)=>lo+span*i/6)
-      const axisLabel=n=>span<2*86400000?`${day(n).slice(5)} ${clock(n)}`:day(n)
+      const axisLabel=n=>span<4*86400000?`${day(n).slice(5)} ${clock(n)}`:day(n)
       const rowH=44, top=46, height=top+rows.length*rowH+ms.length*rowH+26
       const rowClass=(r)=>r.late||r.j.status==='blocked'?'ac-bar-error':r.j.status==='done'?'ac-bar-success':r.j.status==='paused'?'ac-bar-muted':'ac-bar-brand'
       const renderRow=(key,y,job)=>{const cy=y+rowH/2; return job&&h('g',{
@@ -1694,7 +1700,7 @@ window.__ModuleLoader__.load({
         h('title',null,`${job.j.title} · ${roleFor(job.j).name} · ${t('map.'+job.j.status)} · ${l('开始','Start')} ${Number.isFinite(job.start)?day(job.start):l('未排期','Unscheduled')} · ${l('截止','Due')} ${Number.isFinite(job.due)?day(job.due):l('未排期','Unscheduled')}${job.late?' · '+l('已逾期','Overdue'):''}${job.j.progress?' · '+job.j.progress:''}`),
         h('rect',{x:0,y,width,height:rowH,className:'ac-chart-hit'}),
         h('text',{x:12,y:cy-1,className:'ac-chart-title'},clip(job.j.title,18)),
-        h('text',{x:12,y:cy+13,className:'ac-chart-meta'},clip(`${roleFor(job.j).name} · ${t('map.'+job.j.status)}${job.late?' · '+l('逾期','Late'):''} · ${Number.isFinite(job.due)?l('截止 ','Due ')+day(job.due).slice(5):l('未排期','Unscheduled')}`,38)),
+        h('text',{x:12,y:cy+13,className:'ac-chart-meta'},clip(`${roleFor(job.j).name} · ${t('map.'+job.j.status)}${job.late?' · '+l('逾期','Late'):''} · ${Number.isFinite(job.due)?l('截止 ','Due ')+day(job.due).slice(5)+' '+clock(job.due):l('未排期','Unscheduled')}`,42)),
         Number.isFinite(job.start)&&Number.isFinite(job.end)&&(Number.isFinite(job.due)
           ? h('rect',{x:Math.min(x(job.start),x(job.due)),y:cy-7,width:Math.max(4,Math.abs(x(job.due)-x(job.start))),height:14,rx:4,className:'ac-bar '+rowClass(job)})
           : h('line',{x1:x(Math.min(job.start,job.end)),x2:x(Math.max(job.start,job.end)),y1:cy,y2:cy,className:'ac-record-seg '+rowClass(job)})),
@@ -1706,12 +1712,12 @@ window.__ModuleLoader__.load({
           h('title',null,`${m.title} · ${roleFor(m).name} · ${m.status==='planned'?l('计划中','Planned'):t('map.'+m.status)} · ${Number.isFinite(due)?day(due):l('未排期','Unscheduled')}${m.note?' · '+m.note:''}`),
           h('rect',{x:0,y,width,height:rowH,className:'ac-chart-hit'}),
           h('text',{x:12,y:cy-1,className:'ac-chart-title'},'◆ '+clip(m.title,16)),
-          h('text',{x:12,y:cy+13,className:'ac-chart-meta'},clip(`${roleFor(m).name} · ${m.status==='planned'?l('计划中','Planned'):t('map.'+m.status)} · ${Number.isFinite(due)?day(due).slice(5):l('未排期','Unscheduled')}`,38)),
+          h('text',{x:12,y:cy+13,className:'ac-chart-meta'},clip(`${roleFor(m).name} · ${m.status==='planned'?l('计划中','Planned'):t('map.'+m.status)} · ${Number.isFinite(due)?day(due).slice(5)+' '+clock(due):l('未排期','Unscheduled')}`,42)),
           Number.isFinite(due)&&h('path',{d:`M ${x(due)} ${cy-7} L ${x(due)+7} ${cy} L ${x(due)} ${cy+7} L ${x(due)-7} ${cy} Z`,className:'ac-ms-dot '+state}),
           h('line',{x1:0,y1:y+rowH,x2:width,y2:y+rowH,className:'ac-chart-line'}))
       })
       const chart=h('svg',{className:'ac-chart ac-gantt-chart',viewBox:`0 0 ${width} ${height}`,role:'group','aria-label':t('board.gantt')},
-        planned&&Number.isFinite(planStart)&&Number.isFinite(planEnd)&&x(planEnd)>x(planStart)&&h('rect',{x:x(planStart),y:28,width:x(planEnd)-x(planStart),height:height-40,className:'ac-plan-span'},h('title',null,`${l('计划区间','Plan range')} ${day(planStart)} → ${day(planEnd)}`)),
+        planned&&Number.isFinite(planStart)&&Number.isFinite(planEnd)&&x(planEnd)>x(planStart)&&h('rect',{x:x(planStart),y:28,width:x(planEnd)-x(planStart),height:height-40,className:'ac-plan-span'},h('title',null,`${l('计划区间','Plan range')} ${day(planStart)} ${clock(planStart)} → ${day(planEnd)} ${clock(planEnd)}`)),
         ticks.map((tick,i)=>h('g',{key:tick+'i'+i},h('line',{x1:x(tick),y1:28,x2:x(tick),y2:height-12,className:'ac-chart-grid'}),h('text',{x:x(tick),y:18,textAnchor:i===0?'start':i===6?'end':'middle',className:'ac-chart-tick'},axisLabel(tick)))),
         h('line',{x1:plotX,y1:28,x2:plotX+plotW,y2:28,className:'ac-chart-axis'}),
         rows.map((job,i)=>renderRow(job.j.id,top+i*rowH,job)),
@@ -1724,7 +1730,7 @@ window.__ModuleLoader__.load({
         legend([['bar-brand',l('排期','Scheduled')],['dashed',l('未排期记录','Unscheduled record')],['milestone',l('里程碑','Milestone')],['error',l('逾期 / 阻塞','Overdue / blocked')],['today',l('今天','Today')]]),
         planned&&h('details',{className:'ac-plan-details'},
           h('summary',null,l('查看总计划','View plan summary')),
-          h('div',{className:'ac-plan-detail-body'},h('time',null,`${day(planStart)} → ${day(planEnd)}`),h('p',null,p.summary||l('计划摘要未填写','Plan summary not provided')))))
+          h('div',{className:'ac-plan-detail-body'},h('time',null,`${day(planStart)} ${clock(planStart)} → ${day(planEnd)} ${clock(planEnd)}`),h('p',null,p.summary||l('计划摘要未填写','Plan summary not provided')))))
     }
 
     function CompanyPage(props) {
@@ -1996,13 +2002,12 @@ window.__ModuleLoader__.load({
                   onChange:e => setReview(e.target.checked ? { dir:selected.dir, confirmPartner:company.partner.sessionId, reviewedAt:company.updatedAt } : null) }),t('handoff.check')),
                 h('button', { type:'button', className:'ac-btn', disabled:!!busy || review?.dir !== selected.dir || review.reviewedAt !== company.updatedAt, onClick:() => runAction('resume') },t('handoff.resume'))))
               : company.paused && h('div', { className: 'ac-warn' }, t('hint.paused')),
+            h(CompanyWork, { key:`work-${selected.dir}`, entry:selected, t, openSession:props.openSession, startPosition:props.startPosition }),
             h(Duty,{key:selected.dir,entry:selected,t,reload}),
           ),
           h(CompanyMap, { key: `map-${selected.dir}`, entry: selected, t, openSession: props.openSession, busy, download, refresh: reload, exportPack:() => { setDownload(null); runAction('export_pack') } }),
-          h('section',{className:'ac-hero'},h(CompanyWork, {entry:selected, t, openSession:props.openSession, startPosition:props.startPosition})),
           receipts.filter(r => r.dir === selected.dir).map(r => h('div', { key:r.key, className:`ac-receipt${r.error ? ' ac-error' : ''}` },
             h('span', { role:r.error ? 'alert' : 'status' }, r.text), h('button', { type:'button', className:'ac-doclink', 'aria-label':t('ask.dismiss'), onClick:() => dismiss(r.key) }, '×'))),
-          selected.context && company.policy && h(PlanCard, { key: selected.dir, entry: selected, t }),
           h(EfficiencyCard, { key: `eff-${selected.dir}`, company, brain:selected.context?.brain, t }),
           h(ActivityCard, { key: `activity-${selected.dir}`, history: company.history, t }),
           h('div', { className: 'ac-foot' },

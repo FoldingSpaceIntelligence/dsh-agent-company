@@ -21,19 +21,24 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   const company = {
     name: '画板样例', paused: false, partner: { id: 'partner', name: '合伙人', sessionId: 'boss' },
     positions: [{ id: 'pos-a', name: '质检', sessionId: 'role' }], asks: [], decisions: [],
+    policy: { revision: 2, goal: '验证画板', accept: '有证据', stretch: '', rules: { research: 'ai', draft: 'ai', test: 'ai', download: 'human' } },
     partnerReview: { revision: 1, at: iso(now), result: '22:02 复盘：1) 已核实 title 脚本 2 正例/38 变异通过，版本 5.4.0 未下载。2) Storefront 未回传，删除 0 份。', gap: 'G1 首要瓶颈是主题库已满。营销 P1 暂缓到 G1 后；由负责人确认。G2 缺沙盒配置。iOS 0.1.82 仍待审。', next: '1) 按已批范围清理 15 份稿，再复验。2) 不下载 Liquid 5.4.0。' },
     reviewLog: [ { at: iso(now), revision: 1, result: '已核验', gap: '缺材料', next: '补齐' } ],
-    plan: { summary: '按日期真实绘制', startAt: iso(now - 2 * 86400000), endAt: iso(now + 5 * 86400000), reviewEverySeconds: 600, milestones: [ { id: 'm1', title: '交付验收', owner: 'pos-a', dueAt: iso(now + 3 * 86400000), status: 'active', note: '核对证据' } ] },
+    plan: { summary: '按日期真实绘制', startAt: iso(now - 2 * 86400000), endAt: iso(now + 5 * 86400000), reviewEverySeconds: 600, milestones: [
+      { id: 'm0', title: '已验收阶段', owner: 'pos-a', dueAt: iso(now - 2 * 3600000), status: 'done', note: '' },
+      { id: 'm1', title: '交付验收', owner: 'pos-a', dueAt: iso(now + 3 * 3600000), status: 'active', note: '核对证据' },
+    ] },
     commissions: [
       { id: 'j1', title: '已完成任务', owner: 'partner', status: 'done', createdAt: iso(now - 3 * 86400000), startAt: iso(now - 2 * 86400000), dueAt: iso(now - 86400000), completedAt: iso(now) },
       { id: 'j2', title: '执行中任务', owner: 'pos-a', status: 'active', createdAt: iso(now - 86400000), startAt: iso(now - 86400000), dueAt: iso(now + 2 * 86400000), updatedAt: iso(now) },
-      { id: 'j3', title: '未排期任务', owner: 'pos-a', status: 'active', createdAt: iso(now - 2 * 86400000), updatedAt: iso(now - 86400000) },
+      { id: 'j3', title: '未排期任务', owner: 'pos-a', status: 'blocked', createdAt: iso(now - 2 * 86400000), updatedAt: iso(now - 86400000) },
     ],
   }
-  state = { data: { reviewTime: false, companies: [{ dir: 'sample', company, context: null }] } }
+  state = { data: { reviewTime: false, companies: [{ dir: 'sample', company, context: { sections: [], resources: { rows: [] } } }] } }
   const walk = (node, visit) => { if (Array.isArray(node)) return node.forEach(child => walk(child, visit)); if (!node || typeof node !== 'object') return; visit(node); (node.children || []).forEach(child => walk(child, visit)) }
   const find = (root, name) => { let found; walk(root, node => { if (!found && typeof node.tag === 'function' && node.tag.name === name) found = node }); return found }
   const nodes = tree => { const values = []; walk(tree, node => { if (node.tag) values.push(node) }); return values }
+  const textOf = tree => { const parts = []; walk(tree, node => { for (const child of node.children || []) if (typeof child === 'string' || typeof child === 'number') parts.push(String(child)) }); return parts.join(' ') }
   const hasClass = (node, name) => String(node.props?.className || '').split(/\s+/).includes(name)
   const board = mode => {
     view = mode
@@ -53,7 +58,7 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   assert.ok(planDetails && JSON.stringify(planDetails).includes('按日期真实绘制'), 'plan summary stays available below the chart without repeating above it')
   assert.equal(gantt.filter(node => hasClass(node, 'ac-bar')).length, 2, 'two scheduled bars')
   assert.equal(gantt.filter(node => hasClass(node, 'ac-record-seg')).length, 1, 'one dashed unscheduled record')
-  assert.equal(gantt.filter(node => hasClass(node, 'ac-ms-dot')).length, 1, 'milestone diamond')
+  assert.equal(gantt.filter(node => hasClass(node, 'ac-ms-dot')).length, 2, 'milestone diamonds')
   assert.equal(gantt.filter(node => hasClass(node, 'ac-today-line')).length, 1, 'today line')
   assert.equal(gantt.filter(node => hasClass(node, 'ac-tl-card')).length, 0, 'Gantt is not a text table')
   const bars = gantt.filter(node => hasClass(node, 'ac-bar'))
@@ -64,8 +69,8 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
 
   const timeline = nodes(board('timeline'))
   const chart = timeline.find(node => node.tag === 'svg'); assert.ok(chart && hasClass(chart, 'ac-timeline'))
-  assert.equal(timeline.filter(node => hasClass(node, 'ac-tl-event')).length, 10, 'all record and plan events')
-  assert.equal(timeline.filter(node => hasClass(node, 'ac-tl-card')).length, 10, 'events drawn as timeline cards')
+  assert.equal(timeline.filter(node => hasClass(node, 'ac-tl-event')).length, 11, 'all record and plan events')
+  assert.equal(timeline.filter(node => hasClass(node, 'ac-tl-card')).length, 11, 'events drawn as timeline cards')
   assert.equal(timeline.filter(node => hasClass(node, 'ac-kind-now')).length, 1, 'now marker')
   assert.equal(timeline.filter(node => hasClass(node, 'ac-tl-axis')).length, 1, 'timeline axis')
   const axis = timeline.find(node => hasClass(node, 'ac-tl-axis'))
@@ -82,12 +87,39 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   assert.ok(timeline.find(node => node.tag === 'button' && node.children?.[0]?.includes?.('刷新')), 'refresh button available')
 
   const page = slots.main({ t, openSession() {}, startPosition() {} })
+  const pageNodes = nodes(page)
+  assert.ok(pageNodes.findIndex(node => typeof node.tag === 'function' && node.tag.name === 'CompanyWork') < pageNodes.findIndex(node => typeof node.tag === 'function' && node.tag.name === 'Duty'), 'commissions come before partner duty')
+  assert.ok(pageNodes.findIndex(node => typeof node.tag === 'function' && node.tag.name === 'Duty') < pageNodes.findIndex(node => typeof node.tag === 'function' && node.tag.name === 'CompanyMap'), 'duty stays with company overview before the map')
+  assert.ok(!pageNodes.some(node => typeof node.tag === 'function' && node.tag.name === 'PlanCard'), 'rule management is no longer a separate card below the page')
   const duty = find(page, 'Duty'); assert.ok(duty, 'partner duty dashboard rendered')
   const dutyTree = nodes(duty.tag(duty.props))
-  assert.equal(dutyTree.filter(node => hasClass(node, 'ac-duty-metric')).length, 5, 'five live company metrics')
-  assert.equal(dutyTree.filter(node => hasClass(node, 'ac-review-col')).length, 3, 'results, gaps and next steps')
-  assert.ok(JSON.stringify(dutyTree).includes('复盘结果') && !JSON.stringify(dutyTree).includes('已核实结果'), 'partner-reported results are not presented as independently verified')
-  assert.equal(dutyTree.filter(node => hasClass(node, 'ac-point')).length, 6, 'numbered and G-prefixed points parsed without splitting version numbers')
-  assert.equal(dutyTree.filter(node => node.tag === 'details' && hasClass(node, 'ac-point')).length, 6, 'long details collapse inside visual point cards')
-  assert.ok(!dutyTree.some(node => node.tag === 'div' && node.props?.className === undefined && String(node.children?.[0]).includes('22:02 复盘')), 'no wall of raw review text')
+  assert.equal(dutyTree.filter(node => hasClass(node, 'ac-duty-metric')).length, 0, 'no oversized metric cards')
+  assert.equal(dutyTree.filter(node => hasClass(node, 'ac-duty-state')).length, 1, 'one clear blocker state')
+  const dutyText = textOf(dutyTree)
+  assert.ok(dutyText.includes('有卡点') && dutyText.includes('委托阻塞') && dutyText.includes('未排期任务'), 'blocker status uses an explicitly blocked task')
+  assert.ok(dutyText.includes('1/2') && dutyText.includes('交付验收') && !dutyText.includes('已验收阶段'), 'plan progress shows completed count and the current milestone')
+  assert.equal(dutyTree.filter(node => hasClass(node, 'ac-duty-review-row')).length, 3, 'result, gap and next step are plain expandable rows')
+  assert.ok(dutyText.includes('目标差距') && dutyText.includes('首要瓶颈'), 'gap narrative is shown as a gap, not as a blocker detector')
+  assert.ok(dutyText.includes('复盘结果') && !dutyText.includes('已核实结果'), 'partner-reported results are not presented as independently verified')
+  assert.ok(dutyText.includes('可直接拍板') && dutyText.includes('先请你拍板') && dutyText.includes('调研') && dutyText.includes('下载'), 'policy is translated into direct decisions and escalation items')
+  assert.ok(dutyTree.some(node => hasClass(node, 'ac-duty-admin')), 'goals and records are folded into the duty panel')
+
+  company.commissions.find(job => job.id === 'j3').status = 'active'
+  company.partnerReview.gap = '暂无重大卡点'
+  assert.ok(textOf(nodes(duty.tag(duty.props))).includes('暂无卡点'), 'plain-language no-blocker gap stays clear')
+  company.partnerReview.gap = '距目标还差两项验收'
+  assert.ok(textOf(nodes(duty.tag(duty.props))).includes('暂无卡点'), 'gap narrative alone does not create a blocker')
+  company.asks = [{ id: 'ask-open', status: 'open' }]
+  const waiting = textOf(nodes(duty.tag(duty.props)))
+  assert.ok(waiting.includes('有卡点') && waiting.includes('待你拍板 1'), 'open owner decisions are counted as blockers')
+  company.asks = []
+  company.plan.milestones = company.plan.milestones.map(step => ({ ...step, status: 'done' }))
+  const allDone = textOf(nodes(duty.tag(duty.props)))
+  assert.ok(allDone.includes('全部里程碑已完成') && !allDone.includes('尚未填写里程碑'), 'completed plan is distinguished from a missing plan')
+  company.plan.milestones = [
+    { id: 'mb', title: '等待账号配置', owner: 'partner', dueAt: iso(now + 3 * 3600000), status: 'blocked', note: '' },
+    { id: 'mp', title: '后续计划', owner: 'partner', dueAt: iso(now + 6 * 3600000), status: 'planned', note: '' },
+  ]
+  const blockedPlan = textOf(nodes(duty.tag(duty.props)))
+  assert.ok(blockedPlan.includes('等待账号配置') && blockedPlan.includes('里程碑阻塞') && !blockedPlan.includes('后续计划'), 'earliest blocked milestone is shown as the current step, ahead of later planned work')
 })
