@@ -19,13 +19,22 @@
    ```
 
    DSH 会通过 Git 读取仓库根目录的 `index.json`。（备用直接 JSON 地址：`https://cdn.jsdelivr.net/gh/FoldingSpaceIntelligence/dsh-agent-company@main/index.json`；镜像有分支缓存，可能滞后；浏览器访问 raw.githubusercontent.com 在部分网络不可用。）
-3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「公司运行」，确认标题旁显示 `v1.5.4`。
+3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「公司运行」，确认标题旁显示 `v1.5.5`。
 4. **以后更新**：打开「公司运行」→ 点 **检查更新** → 看到 `发现新版本 vX.Y.Z` 后点 **更新到 vX.Y.Z**。DSH 插件管理器会从 GitHub 拉取固定提交并替换代码，随后 HMR 自动重载插件与面板（页面可能回到会话页，再点一次「公司运行」即可）。不需要下载或传任何压缩包，也不需要到社区目录找插件。
 5. 已是最新时显示 `已是最新 vX.Y.Z`。
 
 > **同步的边界**：DSH 安装的是固定提交的副本，不会后台自动轮询 GitHub。有新版时需要点一次「检查更新」再点「更新到…」；不点不会自动更新。普通 `git clone` + `link:` 也不是可更新 Git 安装，不要用那种方式代替上面的索引安装。
 >
 > 如果你之前在旧个人仓库或本地 `link:` 装过旧版本：旧包名分别是 `@mootingmozart/dsh-agent-company` 和 `@local/dsh-agent-company`。请先在 DSH 的 **插件** 页移除旧包，再按上面步骤安装组织版 `@foldingspaceintelligence/dsh-agent-company`；不要两份同时启用。公司目录与台账不会被删除。
+
+### 安装后仍显示旧版本，或看到两个「Agent 公司」
+
+这通常是**旧版和新版同时启用**，不是新版没装上。旧版（v1.4.x）的描述是“让合伙人会话持续运行…”、没有「检查更新」按钮；新版描述含“手动检查版本与一键更新”，作者是 FoldingSpace Intelligence。旧版会继续占用同一套「公司运行」面板和工具，所以界面可能停在 `v1.4.1`。
+
+- 在 **插件 → 已安装** 里关闭或移除旧的那一项（旧包名可能是 `@local/dsh-agent-company` 或 `@mootingmozart/dsh-agent-company`），只保留 `@foldingspaceintelligence/dsh-agent-company`；
+- 刷新或重新打开 DSH，再打开「公司运行」，应看到新版版本号和标题旁的「检查更新」。
+
+关闭或卸载旧插件只移除插件包，**不会**删除 `~/Documents/AgentCompanies/` 里的公司目录和台账。
 
 ## 这个仓库怎么支撑双机同步
 
@@ -34,6 +43,34 @@
 - 「检查更新」默认读取 GitHub Contents API 的 `main/index.json`，不经过 jsDelivr 的分支缓存；有新版本且当前是固定提交 Git 安装时，按钮变为「更新到 vX.Y.Z」。
 - 点击更新后调用 DSH 自己的 `pluginManager.updateBundle()`：兼容检查、移除旧版、失败回滚都由 DSH 负责。更新成功后实测 DSH 会自动重载并刷新页面，无需手动重启 DSH；更新只替换插件代码，不动公司目录、台账或会话。
 - 具体发版步骤见 [docs/RELEASING.md](docs/RELEASING.md)。
+
+## 本机维护 → 发布 → 本机拉取
+
+开发源就是这个仓库（`publish/dsh-agent-company`），不是 DSH 的 profile 安装副本。发布和拉取在同一台机器上也可以闭环：
+
+1. 改代码与文档，提升 `package.json`、`client.js`、`docs/DETAIL.md`、`docs/DESIGN.md` 的当前版本号并写本版说明；然后提交：`git add -A && git commit -m "Agent Company vX.Y.Z"`。
+2. 先校验，不写入也不推送：
+
+   ```sh
+   node scripts/release.mjs
+   ```
+
+   确认后发布：
+
+   ```sh
+   node scripts/release.mjs --push
+   ```
+
+   脚本会自动：校验版本标签 → 跑全部测试 → 建/推版本 tag → 推 main → 把**这个 tag 指向的完整提交**追加到 `index.json` → 用 DSH 的 format-1 解析器校验 → 提交并推索引。`git push` / `git tag` 失败会直接报错，不会静默跳过。
+3. 本机打开「公司运行」→ 检查更新 → 更新到 vX.Y.Z（另一台电脑同样操作）。本机也是从 GitHub 的固定提交拉取新版，更新后由 DSH 自动重载，不是只让源码目录“看起来变了”。
+
+没有系统 `node` 时，用 DSH 自带的运行时执行同一脚本：
+
+```sh
+ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" scripts/release.mjs --push
+```
+
+完整发版清单见 [docs/RELEASING.md](docs/RELEASING.md)。
 
 ## 配置
 
@@ -70,6 +107,14 @@
 - 公司面板接口要求 DSH 的 owner 权限；`company_ask` 的答复只能由你本人在面板提交，agent 工具只读核对，不能代答。
 - 公司包导出会过滤常见凭据和敏感字段，但过滤不保证识别所有秘密；分享前请人工检查。导出包不包含登录、定时任务或原始会话。
 - 安装或使用前请审阅源码；遇到问题可在本仓库 [Issues](https://github.com/FoldingSpaceIntelligence/dsh-agent-company/issues) 提出。
+
+## 重装、更新与公司数据
+
+- 插件代码装在 DSH profile 的 `node_modules/@foldingspaceintelligence/dsh-agent-company`；公司数据默认在 `~/Documents/AgentCompanies/<公司名>`，台账是 `.company/company.json`。两者是分开的目录。
+- 在 **插件** 页移除/重装，或在面板点「更新到 vX」，只替换插件代码；**不会删除或改写公司目录、台账、成员会话和定时唤醒**。本机已多次实测（v1.5.0→v1.5.1、v1.5.2→v1.5.3），`MuningRing` 的数据始终保留。
+- 不要将 `companiesRoot` 指向插件源码/安装目录，也不要把公司台账提交到 Git 仓库。
+- `~/.dsh/agent-company/` 存更新状态和可选的飞书桥配置，同样不随插件更新删除。
+- 动插件前仍建议备份 `~/Documents/AgentCompanies/`（或在面板「导出公司包」）。**同一家公司同一时间只让一台主机运行**，重装/升级也一样。
 
 ## 开发与测试
 
