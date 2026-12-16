@@ -11,7 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 // jsDelivr's branch cache can lag for hours; the Contents API reads main immediately.
-export const DEFAULT_UPDATE_INDEX_URL = 'https://api.github.com/repos/MootingMozart/dsh-agent-company/contents/index.json?ref=main'
+export const DEFAULT_UPDATE_INDEX_URL = 'https://api.github.com/repos/FoldingSpaceIntelligence/dsh-agent-company/contents/index.json?ref=main'
 export const UPDATE_STATUS_SCHEMA = 1
 const MAX_INDEX_BYTES = 512 * 1024
 const NUMERIC = '(?:0|[1-9]\\d*)'

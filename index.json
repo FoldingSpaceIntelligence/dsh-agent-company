@@ -1,12 +1,12 @@
 {
   "format": 1,
   "title": {
-    "en": "MootingMozart DSH plugins",
-    "zh": "MootingMozart 的 DSH 插件"
+    "en": "FoldingSpace Intelligence DSH plugins",
+    "zh": "FoldingSpace Intelligence 的 DSH 插件"
   },
   "description": {
-    "en": "Plugins published by MootingMozart for DeepSeek Harness.",
-    "zh": "MootingMozart 发布的 DeepSeek Harness 插件。"
+    "en": "Plugins published by FoldingSpace Intelligence for DeepSeek Harness.",
+    "zh": "FoldingSpace Intelligence 发布的 DeepSeek Harness 插件。"
   },
   "metadata": {
     "categories": {
@@ -29,11 +29,11 @@
         "en": "Run a persistent AI company in DSH with partner and role sessions, a shared ledger, self-scheduled wake-ups, and a manual in-plugin update button.",
         "zh": "在 DSH 里运行持续协作的 AI 公司：合伙人与岗位各有独立会话，共享台账并自动续跑；侧栏看板内置手动检查版本与一键更新。"
       },
-      "icon": "https://cdn.jsdelivr.net/gh/MootingMozart/dsh-agent-company@main/icon.svg",
-      "author": "MootingMozart",
-      "homepage": "https://github.com/MootingMozart/dsh-agent-company#readme",
+      "icon": "https://cdn.jsdelivr.net/gh/FoldingSpaceIntelligence/dsh-agent-company@main/icon.svg",
+      "author": "FoldingSpace Intelligence",
+      "homepage": "https://github.com/FoldingSpaceIntelligence/dsh-agent-company#readme",
       "repository": {
-        "url": "https://github.com/MootingMozart/dsh-agent-company"
+        "url": "https://github.com/FoldingSpaceIntelligence/dsh-agent-company"
       },
       "metadata": {
         "category": "workflow",
@@ -52,7 +52,7 @@
           "publishTimestamp": 1797416601,
           "source": {
             "type": "git",
-            "url": "https://github.com/MootingMozart/dsh-agent-company",
+            "url": "https://github.com/FoldingSpaceIntelligence/dsh-agent-company",
             "commit": "daedf9ad0f458d54eaabe935cd7005be85c5e6b8"
           },
           "engines": {
@@ -64,7 +64,7 @@
           "publishTimestamp": 1797414412,
           "source": {
             "type": "git",
-            "url": "https://github.com/MootingMozart/dsh-agent-company",
+            "url": "https://github.com/FoldingSpaceIntelligence/dsh-agent-company",
             "commit": "dd462988e6e9fbe557b98a081bc949bde685a02c"
           },
           "engines": {

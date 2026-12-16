@@ -2,7 +2,7 @@
 
 在 DeepSeek Harness（DSH）里持续运行一家 AI 公司：**合伙人 + 三个常驻岗位各有独立会话**，共享一份公司台账，任务结束后可自动安排下一次唤醒；你在侧栏「公司运行」看进展、答问题、暂停交接。v1.5.0 起，面板内置**手动检查版本与一键更新**。
 
-- 作者：[MootingMozart](https://github.com/MootingMozart)
+- 作者：[FoldingSpace Intelligence](https://github.com/FoldingSpaceIntelligence)
 - 许可证：[MIT](LICENSE)
 - 最低引擎：DSH `^0.3.0-rc.1`（在 DSH 0.3.0-rc.1 上开发与验证）
 - 纯 JavaScript，无安装期脚本、无第三方依赖
@@ -17,14 +17,14 @@
 2. 打开 **发现** → **添加索引源**，粘贴本仓库地址（推荐；DSH 会通过 Git 读取默认分支根目录的 `index.json`）：
 
    ```
-   https://github.com/MootingMozart/dsh-agent-company
+   https://github.com/FoldingSpaceIntelligence/dsh-agent-company
    ```
 
-   也可以填直接返回索引 JSON 的镜像地址（例如 `https://cdn.jsdelivr.net/gh/MootingMozart/dsh-agent-company@main/index.json`）；jsDelivr 的 `@main` 分支缓存最多可能滞后约 12 小时，刚发新版时请优先用 Git 仓库地址。本机实测 `raw.githubusercontent.com` 不通。
+   也可以填直接返回索引 JSON 的镜像地址（例如 `https://cdn.jsdelivr.net/gh/FoldingSpaceIntelligence/dsh-agent-company@main/index.json`）；jsDelivr 的 `@main` 分支缓存最多可能滞后约 12 小时，刚发新版时请优先用 Git 仓库地址。本机实测 `raw.githubusercontent.com` 不通。
 3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交（不是浮动的 main），装好后即可使用下方的站内更新。
-4. 打开左侧「公司运行」，核对标题旁显示 `v1.5.1`。首次启用且公司根目录为空时，会创建一份**暂停中**的默认公司、一个 DSH 工作区及四个独立成员会话；目标与成员要由你本人在面板确认后才会开始运行。
+4. 打开左侧「公司运行」，核对标题旁显示 `v1.5.2`。首次启用且公司根目录为空时，会创建一份**暂停中**的默认公司、一个 DSH 工作区及四个独立成员会话；目标与成员要由你本人在面板确认后才会开始运行。
 
-也支持在 DSH 里从 **插件 → 添加插件** 输入 `github:MootingMozart/dsh-agent-company#<40 位完整提交>`，或从 [Releases](https://github.com/MootingMozart/dsh-agent-company/releases) 下载 `dsh-agent-company-1.5.1.tgz` 后添加本地文件。注意：`link:`、npm 或本地压缩包安装不是「固定提交的 Git 安装」，**不能**用插件内的更新按钮；需要时请改用上面的索引安装。
+也支持在 DSH 里从 **插件 → 添加插件** 输入 `github:FoldingSpaceIntelligence/dsh-agent-company#<40 位完整提交>`，或从 [Releases](https://github.com/FoldingSpaceIntelligence/dsh-agent-company/releases) 下载 `dsh-agent-company-1.5.2.tgz` 后添加本地文件。注意：`link:`、npm 或本地压缩包安装不是「固定提交的 Git 安装」，**不能**用插件内的更新按钮；需要时请改用上面的索引安装。
 
 > 从旧的本地 `link:` 安装切换时，请先在 DSH 插件页移除/替换旧包（旧的本地包名是 `@local/dsh-agent-company`，新包名是 `@mootingmozart/dsh-agent-company`），不要两份同时启用。公司目录和台账不会被卸载插件删除。
 
@@ -56,7 +56,7 @@
     bootstrap: true                         # 空公司根时初始化默认暂停公司
     companiesRoot: ~/Documents/AgentCompanies
     wakeMinutes: 15                         # 自动续跑间隔，最小 60 秒
-    updateIndexUrl: https://api.github.com/repos/MootingMozart/dsh-agent-company/contents/index.json?ref=main
+    updateIndexUrl: https://api.github.com/repos/FoldingSpaceIntelligence/dsh-agent-company/contents/index.json?ref=main
     updateTimeoutMs: 12000                  # 检查更新的网络超时，1000–60000
 ```
 
@@ -79,7 +79,7 @@
 - 联网操作只有两类：① 你点击「检查更新」时读取公开索引；② 你主动开启飞书 IM 接入后，通过本机 lark-cli 连接飞书。无需飞书也可以只用面板。
 - 公司面板接口要求 DSH 的 owner 权限；`company_ask` 的答复只能由你本人在面板提交，agent 工具只读核对，不能代答。
 - 公司包导出会过滤常见凭据和敏感字段，但过滤不保证识别所有秘密；分享前请人工检查。导出包不包含登录、定时任务或原始会话。
-- 安装或使用前请审阅源码；遇到问题在本仓库 [Issues](https://github.com/MootingMozart/dsh-agent-company/issues) 提出。
+- 安装或使用前请审阅源码；遇到问题在本仓库 [Issues](https://github.com/FoldingSpaceIntelligence/dsh-agent-company/issues) 提出。
 
 ## 开发与测试
 
@@ -97,6 +97,6 @@ node --test *.test.js
 
 **Agent Company** is a personal-use DSH bundle that runs a persistent multi-session AI company in your DeepSeek Harness workspace. This public repository doubles as a DSH format-1 plugin index for syncing two machines.
 
-Install: enable **Custom plugin indexes** in DSH, add the Git repository URL `https://github.com/MootingMozart/dsh-agent-company` under **Discover** (or a direct JSON mirror such as `https://cdn.jsdelivr.net/gh/MootingMozart/dsh-agent-company@main/index.json`), then install **Agent Company**. After installation, open the **Company** panel in the sidebar and use **Check for updates** in the header. When a newer version is listed, the button becomes **Update to vX.Y.Z** and calls DSH's own plugin manager to install the version pinned in the index.
+Install: enable **Custom plugin indexes** in DSH, add the Git repository URL `https://github.com/FoldingSpaceIntelligence/dsh-agent-company` under **Discover** (or a direct JSON mirror such as `https://cdn.jsdelivr.net/gh/FoldingSpaceIntelligence/dsh-agent-company@main/index.json`), then install **Agent Company**. After installation, open the **Company** panel in the sidebar and use **Check for updates** in the header. When a newer version is listed, the button becomes **Update to vX.Y.Z** and calls DSH's own plugin manager to install the version pinned in the index.
 
 The in-plugin updater works for Git installations pinned to a full commit (the index install path). It does not silently update `link:` or npm installs; those installations see an explanation. No telemetry is sent. The optional Feishu bridge only connects after you sign in through DSH's Feishu plugin and turn it on yourself. MIT licensed. See [docs/RELEASING.md](docs/RELEASING.md) for the maintainer release checklist.

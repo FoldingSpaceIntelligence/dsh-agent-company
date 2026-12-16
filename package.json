@@ -1,6 +1,6 @@
 {
   "name": "@mootingmozart/dsh-agent-company",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "type": "module",
   "license": "MIT",
   "description": "Run a persistent AI company inside DeepSeek Harness: partner and role sessions share a ledger, keep their own schedule, and expose a sidebar dashboard with manual version checking and in-plugin updates.",
@@ -12,13 +12,13 @@
     "multi-agent",
     "agent-company"
   ],
-  "homepage": "https://github.com/MootingMozart/dsh-agent-company#readme",
+  "homepage": "https://github.com/FoldingSpaceIntelligence/dsh-agent-company#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/MootingMozart/dsh-agent-company.git"
+    "url": "git+https://github.com/FoldingSpaceIntelligence/dsh-agent-company.git"
   },
   "bugs": {
-    "url": "https://github.com/MootingMozart/dsh-agent-company/issues"
+    "url": "https://github.com/FoldingSpaceIntelligence/dsh-agent-company/issues"
   },
   "engines": {
     "dsh": "^0.3.0-rc.1"

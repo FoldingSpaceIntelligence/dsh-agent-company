@@ -12,7 +12,7 @@ const COMMIT = 'd'.repeat(40)
 function updateIndex(version) {
   return { format: 1, title: 'Agent Company', plugins: [{ name: manifest.name, versions: [{
     version, publishTimestamp: 1790000000,
-    source: { type: 'git', url: 'https://github.com/MootingMozart/dsh-agent-company', commit: COMMIT },
+    source: { type: 'git', url: 'https://github.com/FoldingSpaceIntelligence/dsh-agent-company', commit: COMMIT },
     engines: { dsh: '^0.3.0-rc.1' },
   }] }] }
 }
@@ -90,7 +90,7 @@ test('update routes: check, apply through the DSH manager, persist result and re
   assert.equal(applied.body.to, '9.8.7')
   assert.equal(updated.name, manifest.name)
   assert.equal(updated.version, '9.8.7')
-  assert.match(updated.options.spec, new RegExp(`^git\\+https://github\\.com/MootingMozart/dsh-agent-company\\.git#${COMMIT}$`))
+  assert.match(updated.options.spec, new RegExp(`^git\\+https://github\\.com/FoldingSpaceIntelligence/dsh-agent-company\\.git#${COMMIT}$`))
   assert.match(updated.options.requestId, /^agent-company-update-/)
 
   const status = JSON.parse(fs.readFileSync(h.statusFile, 'utf8'))

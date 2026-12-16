@@ -32,11 +32,11 @@
    ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" -e "
      const fs=require('node:fs'),path=require('node:path');
      const p=require.resolve('@deepseek-ai/dsh-plugin-market-index',{paths:[process.env.DSH_INSTALL_DIR]});
-     import(require('node:url').pathToFileURL(p)).then(m=>{const i=m.parseMarketIndex(JSON.parse(fs.readFileSync('index.json','utf8')),'https://cdn.jsdelivr.net/gh/MootingMozart/dsh-agent-company@main/index.json'); console.log(i.title,i.plugins[0].versions.map(v=>v.version))})
+     import(require('node:url').pathToFileURL(p)).then(m=>{const i=m.parseMarketIndex(JSON.parse(fs.readFileSync('index.json','utf8')),'https://cdn.jsdelivr.net/gh/FoldingSpaceIntelligence/dsh-agent-company@main/index.json'); console.log(i.title,i.plugins[0].versions.map(v=>v.version))})
    "
    ```
 
-   然后提交并推送 `index.json`。这台机器上的插件「检查更新」默认读取 GitHub Contents API 的 `main/index.json`，推送后即可读到新版本；另一台设备也一样。社区「发现」若添加的是本仓库 Git 地址，也会读到 `index.json`。若给「发现」添加的是 jsDelivr `@main` 镜像，它的分支缓存最多可能滞后约 12 小时；可用 `https://purge.jsdelivr.net/gh/MootingMozart/dsh-agent-company@main` 请求刷新，但不要依赖它即时生效。
+   然后提交并推送 `index.json`。这台机器上的插件「检查更新」默认读取 GitHub Contents API 的 `main/index.json`，推送后即可读到新版本；另一台设备也一样。社区「发现」若添加的是本仓库 Git 地址，也会读到 `index.json`。若给「发现」添加的是 jsDelivr `@main` 镜像，它的分支缓存最多可能滞后约 12 小时；可用 `https://purge.jsdelivr.net/gh/FoldingSpaceIntelligence/dsh-agent-company@main` 请求刷新，但不要依赖它即时生效。
 6. 打一个 GitHub Release（例如 `v1.6.0`），说明本版变化，并附上 `dsh-agent-company-1.6.0.tgz` 与 `SHA256SUMS`。离线包用来手动安装或留档；**可站内更新的是索引安装的固定提交 Git 源**。
 7. 用旧版（例如 v1.5.0 的固定提交安装）实测一次：点「检查更新」显示 `发现新版本 v1.6.0` → 点「更新到 v1.6.0」→ 页面刷新后标题显示 `v1.6.0`，并且 `pluginManager.listBundles()` 的版本与 `update` 字段仍然正确。把结果记到 Release 或 commit message。
 
@@ -44,7 +44,7 @@
 
 - [ ] `node --test *.test.js` 全部通过
 - [ ] `package.json`、`client.js`、`docs/DETAIL.md` 版本一致
-- [ ] `index.json` 新版本的 `source.commit` 是 40 位小写 SHA，`source.url` 是 `https://github.com/MootingMozart/dsh-agent-company`
+- [ ] `index.json` 新版本的 `source.commit` 是 40 位小写 SHA，`source.url` 是 `https://github.com/FoldingSpaceIntelligence/dsh-agent-company`
 - [ ] 已确认更新按钮的默认地址（GitHub Contents API）能立即返回刚推送的索引；如在 Discover 用镜像，镜像可能滞后已说明
 - [ ] `engines.dsh` 覆盖目标 DSH 版本（没有用豁免绕过兼容检查）
 - [ ] Release 包含说明与 tgz；校验和对得上
@@ -53,6 +53,6 @@
 
 ## 社区收录
 
-社区目录条目在 [awesome-dsh-plugin/awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 的 `data/plugins/MootingMozart__dsh-agent-company.yml`。之后标题、描述或仓库地址不变时，不需要每次改条目；目录会跟着 GitHub 仓库更新。若仓库搬家或改名，要同步更新条目。
+社区目录条目在 [awesome-dsh-plugin/awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 的 `data/plugins/FoldingSpaceIntelligence__dsh-agent-company.yml`。之后标题、描述或仓库地址不变时，不需要每次改条目；目录会跟着 GitHub 仓库更新。若仓库搬家或改名，要同步更新条目。
 
 DSH 的社区「发现」/dsh-market 不依赖本仓库的索引：它们从各自社区目录读取本仓库。**本仓库的 `index.json` 才是站内更新按钮读取的源**，每次发新版都要更新它。

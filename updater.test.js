@@ -12,7 +12,7 @@ const NAME = '@mootingmozart/dsh-agent-company'
 const COMMIT = 'a'.repeat(40)
 const NEXT = {
   version: '1.6.0', publishTimestamp: 1790000000,
-  source: { type: 'git', url: 'https://github.com/MootingMozart/dsh-agent-company', commit: COMMIT },
+  source: { type: 'git', url: 'https://github.com/FoldingSpaceIntelligence/dsh-agent-company', commit: COMMIT },
   engines: { dsh: '^0.3.0-rc.1' },
 }
 const INDEX = { format: 1, title: 'Agent Company', plugins: [{ name: NAME, versions: [NEXT] }] }
@@ -50,7 +50,7 @@ test('the newest listed version is chosen regardless of index order', () => {
 })
 
 test('install specs are pinned to the full commit and mirror the DSH market format', () => {
-  assert.equal(installSpecFor(NEXT), `git+https://github.com/MootingMozart/dsh-agent-company.git#${COMMIT}`)
+  assert.equal(installSpecFor(NEXT), `git+https://github.com/FoldingSpaceIntelligence/dsh-agent-company.git#${COMMIT}`)
   assert.equal(
     installSpecFor({ ...NEXT, source: { ...NEXT.source, url: 'https://github.com/example/monorepo.git', path: 'packages/agent-company' } }),
     `git+https://github.com/example/monorepo.git#${COMMIT}&path:/packages/agent-company`,
@@ -189,7 +189,7 @@ test('update results distinguish success, restart-required and failure with diag
 
 test('update options default to the published index and stay inside their bounds', () => {
   const defaults = resolveUpdateOptions({})
-  assert.equal(defaults.indexUrl, 'https://api.github.com/repos/MootingMozart/dsh-agent-company/contents/index.json?ref=main')
+  assert.equal(defaults.indexUrl, 'https://api.github.com/repos/FoldingSpaceIntelligence/dsh-agent-company/contents/index.json?ref=main')
   assert.equal(defaults.timeoutMs, 12000)
   const custom = resolveUpdateOptions({ updateIndexUrl: 'https://example.test/index.json', updateTimeoutMs: 999999, updateStatusFile: '/tmp/custom-update-status.json' })
   assert.equal(custom.indexUrl, 'https://example.test/index.json')
