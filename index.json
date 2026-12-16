@@ -1,0 +1,65 @@
+{
+  "format": 1,
+  "title": {
+    "en": "MootingMozart DSH plugins",
+    "zh": "MootingMozart 的 DSH 插件"
+  },
+  "description": {
+    "en": "Plugins published by MootingMozart for DeepSeek Harness.",
+    "zh": "MootingMozart 发布的 DeepSeek Harness 插件。"
+  },
+  "metadata": {
+    "categories": {
+      "workflow": {
+        "title": {
+          "en": "Workflow",
+          "zh": "工作流"
+        }
+      }
+    }
+  },
+  "plugins": [
+    {
+      "name": "@mootingmozart/dsh-agent-company",
+      "title": {
+        "en": "Agent Company",
+        "zh": "Agent 公司"
+      },
+      "description": {
+        "en": "Run a persistent AI company in DSH with partner and role sessions, a shared ledger, self-scheduled wake-ups, and a manual in-plugin update button.",
+        "zh": "在 DSH 里运行持续协作的 AI 公司：合伙人与岗位各有独立会话，共享台账并自动续跑；侧栏看板内置手动检查版本与一键更新。"
+      },
+      "icon": "https://cdn.jsdelivr.net/gh/MootingMozart/dsh-agent-company@main/icon.svg",
+      "author": "MootingMozart",
+      "homepage": "https://github.com/MootingMozart/dsh-agent-company#readme",
+      "repository": {
+        "url": "https://github.com/MootingMozart/dsh-agent-company"
+      },
+      "metadata": {
+        "category": "workflow",
+        "keywords": [
+          "deepseek-harness",
+          "dsh-plugin",
+          "agent-company",
+          "multi-agent",
+          "multi-session",
+          "workflow"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.5.0",
+          "publishTimestamp": 1797413792,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/MootingMozart/dsh-agent-company",
+            "commit": "88b0d243fc391841036d727a2634469f59f451ca"
+          },
+          "engines": {
+            "dsh": "^0.3.0-rc.1"
+          }
+        }
+      ]
+    }
+  ]
+}
