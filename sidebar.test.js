@@ -43,7 +43,10 @@ test('sidebar and company page: 24h approvals, paused teams, answers, withdrawal
   const renderText = node => typeof node === 'string' ? node : Array.isArray(node) ? node.map(renderText).join('') : node?.children ? renderText(node.children) : ''
   const capabilityText = renderText(capability)
   for (const s of ['基模 × 工具 × 数据资产 × 反馈保真度 × 已验证迭代次数', '前四项为 0–5 自评', '证实、证伪均须留证，次数不封顶', '最低项：数据资产 / 反馈保真度']) assert.ok(capabilityText.includes(s), s)
-  assert.ok(!JSON.stringify(infrastructure).includes('基模 × 工具'), 'infrastructure card stays independent')
+  const infrastructureText = renderText(infrastructure)
+  assert.ok(infrastructure.children.length === 3 && infrastructure.children[2].props.className === 'ac-eff-explain', 'the infrastructure definition belongs inside the AI infrastructure card')
+  for (const s of ['AI 基建是以 Agent 为核心构建的公司神经网络', '在已授权边界内让信息自由流动', '看见事实、使用工具并带回结果', '它是智能公司自主运转的关键基础']) assert.ok(infrastructureText.includes(s), s)
+  assert.ok(!infrastructureText.includes('基模 × 工具'), 'infrastructure card stays independent')
   assert.ok(!renderText(explained.children.slice(1)).includes('最低项：'), 'formula explanation is not a detached row below the cards')
   const cardOutput=JSON.stringify(card.tag({...card.props,brain:{lab,review:{focus:'获客成交',rows:[{name:'客户需求'}]}}}))
   for (const s of ['经营命脉','获客成交','客户需求','Business outcomes']) assert.ok(!cardOutput.includes(s),s)

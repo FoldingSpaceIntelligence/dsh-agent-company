@@ -792,7 +792,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.20.0'
+    const clientVersion='1.21.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -830,7 +830,10 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
               h('div',null,labels.join(' × '),' × ',t('efficiency.iterations')),
               h('div',null,l('前四项为 0–5 自评；证实、证伪均须留证，次数不封顶。','First four are 0–5 self-ratings; documented positive and negative results both count, uncapped.')),
               low!==null && h('div',null,h('strong',null,l('最低项：','Lowest: '),labels.filter((_,i)=>d.values[i]===low).join(' / '))))),
-          card(l('AI 基建完善度','AI infrastructure'),!d.assessed?unknown:(d.assessed<5?'≥ ':'')+d.points+'/100',l(`有据 ${d.assessed}/5 项${d.assessed<5?' · 仅列可证下限，未知不判零':''}`,`Coverage ${d.assessed}/5 · evidence floor`))),
+          card(l('AI 基建完善度','AI infrastructure'),!d.assessed?unknown:(d.assessed<5?'≥ ':'')+d.points+'/100',l(`有据 ${d.assessed}/5 项${d.assessed<5?' · 仅列可证下限，未知不判零':''}`,`Coverage ${d.assessed}/5 · evidence floor`),
+            h('div',{className:'ac-eff-explain'},
+              h('div',null,l('AI 基建是以 Agent 为核心构建的公司神经网络：在已授权边界内让信息自由流动，让 Agent 能进入公司的每一个角落，看见事实、使用工具并带回结果。','AI infrastructure is a company-wide neural network built around Agents: within granted permissions, information flows freely so Agents can reach every corner, see the facts, use tools and bring results back.')),
+              h('div',null,h('strong',null,l('它是智能公司自主运转的关键基础。','It is the essential foundation for a self-running AI company.')))))),
         h('div',{className:'ac-lab-title'},l('基建明细 · 展开查看等级、证据与下一步','Infrastructure · expand for levels and evidence')),
         d.infra.map(r=>h('details',{className:'ac-lab-row',key:r.track},h('summary',null,h('b',null,l(r.name,names[r.track])),' ',r.level===null?unknown:`L${r.level}/5`,' · ',r.next),
           h('small',null,r.reason,' · ',l('建议顺序','Priority'),' ',r.priority?d.ranked.indexOf(r.track)+1:'—'),
