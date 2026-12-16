@@ -17,7 +17,7 @@ test('sidebar and company page: 24h approvals, paused teams, answers, withdrawal
   assert.equal(pulse(true).children[0],'待审批 3');assert.equal(pulse(false).props['aria-label'],'待审批 3')
   const page=slots.main({t}), inner=page.children[1]
   const titlebar=inner.children[0].children[0].children[1]
-  assert.deepEqual(titlebar.children[0].children,['公司运行'])
+  assert.deepEqual(titlebar.children[0].children,['智能公司'])
   const control=titlebar.children[1]
   assert.equal(control.tag.name,'UpdateControl')
   assert.equal(control.tag(control.props).children[0].children[0].children[0],`v${version}`)

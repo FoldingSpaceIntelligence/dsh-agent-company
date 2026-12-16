@@ -6,9 +6,9 @@ window.__ModuleLoader__.load({
     const NS = 'agent-company'
 
     const zh = {
-      panel: '公司运行',
+      panel: '智能公司',
       'panel.pending': '待审批',
-      title: '公司运行',
+      title: '智能公司',
       kicker: 'AGNET COMPANY',
       subtitle: '合伙人持续值班：任务结束或遇阻时，自动安排下一次唤醒继续推进。',
       'status.running': '运行中',
@@ -96,7 +96,7 @@ window.__ModuleLoader__.load({
       'history.empty': '暂无动态',
       'empty.title': '还没有公司',
       'empty.body': '创建独立工作区、合伙人和三个常驻岗位。先核对目标与规则，确认后各岗独立续跑。',
-      'empty.hint': '所有状态保存在公司目录的 .company/company.json 里，左侧“公司运行”随时可查看与暂停。',
+      'empty.hint': '所有状态保存在公司目录的 .company/company.json 里，左侧“智能公司”随时可查看与暂停。',
       'create.title': '新建一家公司',
       'create.hint': '创建工作区和四个独立会话，不启动业务。已存在的同名公司不会被覆盖。',
       'create.placeholder': '公司名称',
@@ -121,7 +121,7 @@ window.__ModuleLoader__.load({
     const en = {
       panel: 'Company',
       'panel.pending': 'Review',
-      title: 'Company operations',
+      title: 'Intelligent company',
       kicker: 'AGNET COMPANY',
       subtitle: 'Your partner keeps watch: when a turn ends or work stalls, it schedules its own next wake.',
       'status.running': 'Running',
@@ -249,7 +249,7 @@ window.__ModuleLoader__.load({
       'handoff.path':'在安装会话调用下方工具，替换为已核对快照的绝对路径及新目录名。', 'handoff.off':'暂停期间不会自动唤醒', 'brain.redacted':'过滤行数', 'brain.lost':'被过滤的回传字段', 'brain.exporting':'正在生成…', 'brain.proof':'核对来源、证据与答复',
       'map.fit': '适应全图', 'map.plus': '放大', 'map.minus': '缩小', 'map.reset': '原始大小', 'map.canvas': '公司架构图，方向键平移，加减号缩放，0 适应全图', 'map.dep': '前置依赖', 'map.jobs': '委托',
       'board.gantt':'任务甘特图', 'board.timeline':'时间线', 'board.duty':'合伙人值班', 'board.next':'合伙人下次唤醒', 'board.interval':'岗位续跑',
-      'map.title': '公司运行地图', 'map.context': '统一上下文', 'map.line': '业务线', 'map.flow': '信息线', 'map.team': '负责节点', 'map.source': '信息来源', 'map.more': '查看章节', 'map.close': '收起详情',
+      'map.title': '智能公司地图', 'map.context': '统一上下文', 'map.line': '业务线', 'map.flow': '信息线', 'map.team': '负责节点', 'map.source': '信息来源', 'map.more': '查看章节', 'map.close': '收起详情',
       'map.noWork': '未分配当前委托', 'map.noOwner': '未关联岗位', 'map.free': '暂无关联信息', 'map.noSession': '未绑定会话', 'map.bound': '已绑定', 'map.missing': '实时台账可用 · 暂无文档',
       'map.in': '前置', 'map.out': '下游', 'map.progress': '当前进展', 'map.archived': '已完成与暂停', 'map.done': '已完成', 'map.paused': '已暂停', 'map.active': '进行中', 'map.blocked': '受阻',
       'map.doc': '文档为背景资料，状态以实时台账为准。', 'map.hint': '拖动平移 · 双指捏合或 Ctrl/⌘ + 滚轮缩放 · 点节点看详情', 'map.queued': '已入队', 'map.replied': '已记录本次答复',
@@ -444,24 +444,15 @@ window.__ModuleLoader__.load({
 .ac-duty-feedback > summary { cursor:pointer; font-size:12.5px; font-weight:600 }
 .ac-feedback-form { display:flex; flex-wrap:wrap; gap:8px }
 .ac-feedback-form input { flex:1 1 240px; min-width:0; padding:7px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background:var(--dsw-alias-bg-layer-1); color:inherit; font:inherit }
-.ac-duty-overview { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); margin:2px 0 12px; overflow:hidden; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background:var(--dsw-alias-bg-layer-2); font-size:12px; line-height:1.55 }
-.ac-duty-blocker { min-width:0; padding:10px 12px; border-right:1px solid var(--dsw-alias-border-l1) }
-.ac-duty-plan { min-width:0; padding:10px 12px }
-.ac-duty-blocker > summary, div.ac-duty-blocker { display:flex; flex-wrap:wrap; align-items:center; gap:5px 8px }
-.ac-duty-blocker > summary { list-style:none; cursor:pointer }
-.ac-duty-blocker > summary::-webkit-details-marker, .ac-duty-review-row > summary::-webkit-details-marker { display:none }
-.ac-duty-kicker { font-size:11px; font-weight:600; color:var(--dsw-alias-label-secondary) }
+.ac-duty-review-row > summary::-webkit-details-marker { display:none }
 .ac-duty-state { display:inline-flex; align-items:center; gap:4px; padding:1px 7px; border-radius:999px; font-size:10.5px; font-weight:650 }
 .ac-duty-state i { width:6px; height:6px; border-radius:50%; background:currentColor }
-.ac-duty-blocker.has-block .ac-duty-state { color:var(--dsw-alias-state-error-primary); background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent) }
-.ac-duty-blocker.has-clear .ac-duty-state { color:var(--dsw-alias-state-success-primary); background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 9%,transparent) }
+.ac-duty-check.has-block .ac-duty-state { color:var(--dsw-alias-state-error-primary); background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent) }
+.ac-duty-check.has-clear .ac-duty-state { color:var(--dsw-alias-state-success-primary); background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 9%,transparent) }
 .ac-duty-preview { display:block; flex:1 1 180px; min-width:0; overflow:hidden; color:var(--dsw-alias-label-secondary); text-overflow:ellipsis; white-space:nowrap }
-.ac-duty-blocker .ac-duty-preview { white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2 }
 .ac-duty-chev { color:var(--dsw-alias-label-secondary); font-size:10px; transition:transform .15s; align-self:center }
-.ac-duty-blocker[open] > summary .ac-duty-chev, .ac-duty-review-row[open] > summary .ac-duty-chev { transform:rotate(180deg) }
+.ac-duty-review-row[open] > summary .ac-duty-chev { transform:rotate(180deg) }
 .ac-duty-full { margin-top:8px; padding-top:8px; border-top:1px solid var(--dsw-alias-border-l1); color:var(--dsw-alias-label-primary); font-size:12px; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere }
-.ac-duty-plan-top { display:flex; align-items:baseline; flex-wrap:wrap; gap:5px 7px }
-.ac-duty-plan-top b { font-size:12.5px; font-weight:650 }
 .ac-duty-step { margin-top:6px; font-weight:550 }
 .ac-duty-step.is-blocked { color:var(--dsw-alias-state-error-primary) }
 .ac-duty-step::before { content:'→ '; color:var(--dsw-alias-label-secondary) }
@@ -485,7 +476,7 @@ window.__ModuleLoader__.load({
 .ac-duty-admin { margin-top:12px; padding-top:10px; border-top:1px solid var(--dsw-alias-border-l1); font-size:12px }
 .ac-duty-admin > summary { cursor:pointer; font-weight:600 }
 .ac-plan-embedded { margin:10px 0 0 }
-@container (max-width:640px) { .ac-duty-overview { grid-template-columns:minmax(0,1fr) } .ac-duty-blocker { border-right:0; border-bottom:1px solid var(--dsw-alias-border-l1) } .ac-duty-rules > dl > div { grid-template-columns:minmax(0,1fr); gap:2px } .ac-duty-review-row > summary { grid-template-columns:56px minmax(0,1fr) 12px } .ac-duty-review-row .ac-duty-full { padding-left:0 } }
+@container (max-width:640px) { .ac-duty-rules > dl > div { grid-template-columns:minmax(0,1fr); gap:2px } .ac-duty-review-row > summary { grid-template-columns:56px minmax(0,1fr) 12px } .ac-duty-review-row .ac-duty-full { padding-left:0 } }
 .ac-board-scroll { position:relative; max-height:480px; overflow:auto }
 .ac-board-head { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px }
 .ac-board-actions { display:flex; align-items:center; gap:8px; margin-left:auto }
@@ -750,7 +741,7 @@ window.__ModuleLoader__.load({
         }))
     }
 
-    const clientVersion='1.10.0'
+    const clientVersion='1.11.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1553,7 +1544,7 @@ window.__ModuleLoader__.load({
       }
       const statusLabel=m=>m.status==='planned'?l('计划中','Planned'):t('map.'+m.status)
       const counts=[blockedJobs.length&&`${l('委托阻塞','blocked tasks')} ${blockedJobs.length}`,blockedSteps.length&&`${l('里程碑阻塞','blocked milestones')} ${blockedSteps.length}`,lateJobs.length&&`${l('任务逾期','overdue tasks')} ${lateJobs.length}`,lateSteps.length&&`${l('里程碑逾期','overdue milestones')} ${lateSteps.length}`,openAsks.length&&`${l('待你拍板','awaiting decision')} ${openAsks.length}`].filter(Boolean)
-      const blockerSummary=hasBlocker?counts.join(' · '):l('暂无已登记卡点','No blockers reported')
+      const blockerSummary=hasBlocker?counts.join(' · '):''
       const blockerDetail=hasBlocker?blockerLines.join('\n'):l('暂无已登记卡点','No blockers reported')
       const reviewRow=(label,value)=>{
         const source=oneLine(value)||l('未填写','Not provided')
@@ -1561,25 +1552,27 @@ window.__ModuleLoader__.load({
           h('summary',null,h('b',null,label),h('span',{className:'ac-duty-preview'},preview(source,112)),h('span',{className:'ac-duty-chev','aria-hidden':'true'},'▾')),
           h('div',{className:'ac-duty-full'},source))
       }
+      const progress=`${doneSteps.length}/${milestones.length}${l(' 个里程碑完成',' milestones done')}`
+      const stepText=current?`${current.title} · ${statusLabel(current)}${current.dueAt?' · '+formatDateTime(current.dueAt):''}`:milestones.length?l('全部里程碑已完成','All milestones done'):l('尚未填写里程碑','No milestones yet')
+      const blockerRow=h('details',{className:'ac-duty-review-row ac-duty-check '+(hasBlocker?'has-block':'has-clear')},
+        h('summary',null,h('b',null,l('当前卡点','Blockers')),
+          h('span',{className:'ac-duty-preview'},h('span',{className:'ac-duty-state'},h('i',{'aria-hidden':'true'}),hasBlocker?l('有卡点','Blocked'):l('暂无卡点','Clear')),blockerSummary?' '+preview(blockerSummary,100):''),
+          h('span',{className:'ac-duty-chev','aria-hidden':'true'},'▾')),
+        h('div',{className:'ac-duty-full'},blockerDetail))
+      const planRow=h('details',{className:'ac-duty-review-row ac-duty-plan-row'},
+        h('summary',null,h('b',null,l('计划进度','Plan progress')),
+          h('span',{className:'ac-duty-preview'},progress,stepText?' → '+preview(stepText,112):''),
+          h('span',{className:'ac-duty-chev','aria-hidden':'true'},'▾')),
+        h('div',{className:'ac-duty-full'},h('div',null,progress),
+          stepText&&h('div',{className:'ac-duty-step'+(current?.status==='blocked'?' is-blocked':'')},stepText),
+          h('div',{className:'ac-duty-meta'},`${l('进行中','Active')} ${activeSteps.length} · ${l('计划中','Planned')} ${plannedSteps.length} · ${l('受阻','Blocked')} ${blockedSteps.length}`)))
       const categories=Object.keys(policy.rules||{})
       const direct=categories.filter(k=>policy.rules[k]==='ai').map(k=>t(`short.${k}`))
       const askFirst=categories.filter(k=>policy.rules[k]==='human').map(k=>t(`short.${k}`))
       return h('div',{className:'ac-duty'},
         h('div',{className:'ac-duty-head'},h('b',null,t('board.duty')),
           h('span',{className:'ac-duty-meta'},l('复盘间隔 ','Review every '),Math.round((c.plan?.reviewEverySeconds||600)/60),' min')),
-        h('div',{className:'ac-duty-overview'},
-          r?h('details',{className:'ac-duty-blocker'+(hasBlocker?' has-block':' has-clear')},
-            h('summary',null,h('span',{className:'ac-duty-kicker'},l('当前卡点','Blockers')),
-              h('span',{className:'ac-duty-state'},h('i',{'aria-hidden':'true'}),hasBlocker?l('有卡点','Blocked'):l('暂无卡点','Clear')),
-              h('span',{className:'ac-duty-preview'},preview(blockerSummary,72)),h('span',{className:'ac-duty-chev','aria-hidden':'true'},'▾')),
-            h('div',{className:'ac-duty-full'},blockerDetail))
-          :h('div',{className:'ac-duty-blocker '+(hasBlocker?'has-block':'has-clear')},
-            h('span',{className:'ac-duty-kicker'},l('当前卡点','Blockers')),
-            h('span',{className:'ac-duty-state'},h('i',{'aria-hidden':'true'}),hasBlocker?l('有卡点','Blocked'):l('暂无卡点','Clear')),
-            h('span',{className:'ac-duty-preview'},blockerSummary)),
-          h('div',{className:'ac-duty-plan'},
-            h('div',{className:'ac-duty-plan-top'},h('span',{className:'ac-duty-kicker'},l('计划进度','Plan progress')),h('b',null,`${doneSteps.length}/${milestones.length}`,l(' 个里程碑完成',' milestones done'),activeSteps.length?` · ${l('进行中','active')} ${activeSteps.length}`:'')),
-            h('div',{className:'ac-duty-step'+(current?.status==='blocked'?' is-blocked':'')},current?`${current.title} · ${statusLabel(current)}${current.dueAt?' · '+formatDateTime(current.dueAt):''}`:milestones.length?l('全部里程碑已完成','All milestones done'):l('尚未填写里程碑','No milestones yet')))),
+        h('div',{className:'ac-duty-notes ac-duty-checks'},blockerRow,planRow),
         r?h('section',{className:'ac-duty-review'},
           h('div',{className:'ac-duty-review-head'},h('b',null,l('最近复盘','Latest review')),h('time',{dateTime:r.at},formatDateTime(r.at))),
           h('div',{className:'ac-duty-notes'},reviewRow(l('复盘结果','Reported results'),r.result),reviewRow(l('目标差距','Gaps to target'),r.gap),reviewRow(l('下一步','Next steps'),r.next))):

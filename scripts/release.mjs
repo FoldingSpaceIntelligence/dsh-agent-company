@@ -202,7 +202,7 @@ async function main(argv) {
     git(['push', 'origin', 'main'])
   }
   process.stdout.write(`已推送到 GitHub：${tag} 和 index.json。\n`)
-  process.stdout.write('本机拉取：打开 DSH「公司运行」→ 检查更新 → 更新到 v' + version + '。\n')
+  process.stdout.write('本机拉取：打开 DSH「智能公司」→ 检查更新 → 更新到 v' + version + '。\n')
   process.stdout.write('公司数据位于公司目录（默认 ~/Documents/AgentCompanies），不会被动到。\n')
 }
 

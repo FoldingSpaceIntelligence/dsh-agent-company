@@ -51,6 +51,7 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
 
   view = undefined
   assert.equal(t('kicker'), 'AGNET COMPANY')
+  assert.equal(t('title'), '智能公司')
   const gantt = nodes(board('gantt'))
   const svg = gantt.find(node => node.tag === 'svg'); assert.ok(svg && hasClass(svg, 'ac-gantt-chart'))
   assert.ok(!JSON.stringify(gantt).includes('横轴是日期'), 'instruction paragraph is removed')
@@ -98,7 +99,9 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   const dutyText = textOf(dutyTree)
   assert.ok(dutyText.includes('有卡点') && dutyText.includes('委托阻塞') && dutyText.includes('未排期任务'), 'blocker status uses an explicitly blocked task')
   assert.ok(dutyText.includes('1/2') && dutyText.includes('交付验收') && !dutyText.includes('已验收阶段'), 'plan progress shows completed count and the current milestone')
-  assert.equal(dutyTree.filter(node => hasClass(node, 'ac-duty-review-row')).length, 3, 'result, gap and next step are plain expandable rows')
+  assert.equal(dutyTree.filter(node => hasClass(node, 'ac-duty-review-row')).length, 5, 'blockers, plan progress, result, gap and next steps all use the same plain row layout')
+  assert.ok(!dutyTree.some(node => hasClass(node, 'ac-duty-overview')), 'blockers and plan progress are no longer a separate status box')
+  assert.equal(dutyTree.filter(node => node.tag === 'details' && hasClass(node, 'ac-duty-review-row')).length, 5, 'all five rows expand like the review rows')
   assert.ok(dutyText.includes('目标差距') && dutyText.includes('首要瓶颈'), 'gap narrative is shown as a gap, not as a blocker detector')
   assert.ok(dutyText.includes('复盘结果') && !dutyText.includes('已核实结果'), 'partner-reported results are not presented as independently verified')
   assert.ok(dutyText.includes('可直接拍板') && dutyText.includes('先请你拍板') && dutyText.includes('调研') && dutyText.includes('下载'), 'policy is translated into direct decisions and escalation items')

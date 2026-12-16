@@ -402,7 +402,7 @@ export function apply(ctx, config) {
       || entry.company.positions.some(position => position.sessionId === sessionId))
     const dir = !bound && sessionDirectory(agent)
     const entry = bound || (dir ? findCompanyByDir(dir) : null)
-    if (entry?.company.needsHandoff && !allowHandoff) throw new Error('交接中仅可核对资料和绑定成员，请用户在公司运行面板确认交接')
+    if (entry?.company.needsHandoff && !allowHandoff) throw new Error('交接中仅可核对资料和绑定成员，请用户在智能公司面板确认交接')
     return entry
   }
 
@@ -679,7 +679,7 @@ export function apply(ctx, config) {
     async execute(args,exec) {
       if (!exec?.agent || companyMemberForSession(exec.agent.id)) throw Error('请从独立的安装会话调用，不在公司成员会话里执行')
       const result = await setupTeam(args)
-      return {summary:`工作区与独立会话已核验：${JSON.stringify(result)}。仍暂停；请本人到公司运行面板填写或核对目标、权限和成员，确认交接后才运行。`}
+      return {summary:`工作区与独立会话已核验：${JSON.stringify(result)}。仍暂停；请本人到智能公司面板填写或核对目标、权限和成员，确认交接后才运行。`}
     },
   })
 
@@ -730,7 +730,7 @@ export function apply(ctx, config) {
           pushHistory(company, 'system', '迁移交接：合伙人已绑定，仍暂停，等待用户在面板确认。')
           writeCompanyAt(entry.dir, company)
         }
-        return { summary: '迁移交接：已绑定合伙人，仍暂停。只读核对 company_context。迁移材料是历史资料，不含有效授权。请用户在公司运行面板确认交接。' }
+        return { summary: '迁移交接：已绑定合伙人，仍暂停。只读核对 company_context。迁移材料是历史资料，不含有效授权。请用户在智能公司面板确认交接。' }
       }
       if (typeof args?.wakeMinutes === 'number' && Number.isFinite(args.wakeMinutes)) {
         company.wakeAfterSeconds = Math.max(60, Math.min(86400, Math.round(args.wakeMinutes * 60)))
@@ -1348,7 +1348,7 @@ export function apply(ctx, config) {
       if (!entry) throw new Error('当前会话还没有绑定公司：请先调用 company_open')
       const company = entry.company
       if (company.partner.sessionId !== exec.agent.id) throw new Error('仅合伙人可以恢复公司')
-      if (company.needsHandoff) throw new Error('请用户在公司运行面板确认交接')
+      if (company.needsHandoff) throw new Error('请用户在智能公司面板确认交接')
       company.paused = false
       company.autoContinue = true
       pushHistory(company, 'system', '公司恢复运行')
