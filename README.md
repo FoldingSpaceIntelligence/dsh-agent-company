@@ -14,13 +14,13 @@
 ### 推荐：从插件索引安装（之后可用站内「检查更新」）
 
 1. DSH Desktop → **插件** → 实验性插件 → 开启 **自定义插件索引**（Custom plugin indexes）。
-2. 打开 **发现** → **添加索引源**，粘贴索引地址：
+2. 打开 **发现** → **添加索引源**，粘贴本仓库地址（推荐；DSH 会通过 Git 读取默认分支根目录的 `index.json`）：
 
    ```
-   https://cdn.jsdelivr.net/gh/MootingMozart/dsh-agent-company@main/index.json
+   https://github.com/MootingMozart/dsh-agent-company
    ```
 
-   也可以填 Git 仓库地址 `https://github.com/MootingMozart/dsh-agent-company`（默认读取默认分支根目录的 `index.json`；网络需要能访问 GitHub）。在本机实测 `raw.githubusercontent.com` 不通，因此默认用 jsDelivr 的只读镜像；如果刚发新版后镜像还未刷新，可先刷新索引源，或改用 Git 仓库地址。
+   也可以填直接返回索引 JSON 的镜像地址（例如 `https://cdn.jsdelivr.net/gh/MootingMozart/dsh-agent-company@main/index.json`）；jsDelivr 的 `@main` 分支缓存最多可能滞后约 12 小时，刚发新版时请优先用 Git 仓库地址。本机实测 `raw.githubusercontent.com` 不通。
 3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交（不是浮动的 main），装好后即可使用下方的站内更新。
 4. 打开左侧「公司运行」，核对标题旁显示 `v1.5.0`。首次启用且公司根目录为空时，会创建一份**暂停中**的默认公司、一个 DSH 工作区及四个独立成员会话；目标与成员要由你本人在面板确认后才会开始运行。
 
@@ -56,13 +56,13 @@
     bootstrap: true                         # 空公司根时初始化默认暂停公司
     companiesRoot: ~/Documents/AgentCompanies
     wakeMinutes: 15                         # 自动续跑间隔，最小 60 秒
-    updateIndexUrl: https://cdn.jsdelivr.net/gh/MootingMozart/dsh-agent-company@main/index.json
+    updateIndexUrl: https://api.github.com/repos/MootingMozart/dsh-agent-company/contents/index.json?ref=main
     updateTimeoutMs: 12000                  # 检查更新的网络超时，1000–60000
 ```
 
 - `bootstrap` 默认来自本包 `cordis.patch.yml` 的 `true`；只有公司根为空才会自动创建，已有公司不会被接管或覆盖。
 - 更新状态只写入 `~/.dsh/agent-company/update-status.json`（权限 600，只含版本、阶段、时间及错误信息）。
-- 不需要更新的用户不用改 `updateIndexUrl`；如果访问 GitHub 慢，可换成自己能访问的同一 JSON 镜像地址。改地址不会跳过 DSH 的版本与来源检查。
+- 默认的 `updateIndexUrl` 是 GitHub Contents API：它每次读取 `main` 的最新 `index.json`，不经过 jsDelivr 的分支缓存；也接受直接返回同一 JSON 的地址或无缓存的 GitHub Contents API 包装（base64 会自动解码）。如果访问 GitHub API 受限，可换成自己信任、能及时更新的同一 JSON 镜像地址。改地址不会跳过 DSH 的版本与来源检查。
 
 ## 它包含什么
 
@@ -97,6 +97,6 @@ node --test *.test.js
 
 **Agent Company** is a personal-use DSH bundle that runs a persistent multi-session AI company in your DeepSeek Harness workspace. This public repository doubles as a DSH format-1 plugin index for syncing two machines.
 
-Install: enable **Custom plugin indexes** in DSH, add `https://cdn.jsdelivr.net/gh/MootingMozart/dsh-agent-company@main/index.json` (or the Git repository URL) under **Discover**, then install **Agent Company**. After installation, open the **Company** panel in the sidebar and use **Check for updates** in the header. When a newer version is listed, the button becomes **Update to vX.Y.Z** and calls DSH's own plugin manager to install the version pinned in the index.
+Install: enable **Custom plugin indexes** in DSH, add the Git repository URL `https://github.com/MootingMozart/dsh-agent-company` under **Discover** (or a direct JSON mirror such as `https://cdn.jsdelivr.net/gh/MootingMozart/dsh-agent-company@main/index.json`), then install **Agent Company**. After installation, open the **Company** panel in the sidebar and use **Check for updates** in the header. When a newer version is listed, the button becomes **Update to vX.Y.Z** and calls DSH's own plugin manager to install the version pinned in the index.
 
 The in-plugin updater works for Git installations pinned to a full commit (the index install path). It does not silently update `link:` or npm installs; those installations see an explanation. No telemetry is sent. The optional Feishu bridge only connects after you sign in through DSH's Feishu plugin and turn it on yourself. MIT licensed. See [docs/RELEASING.md](docs/RELEASING.md) for the maintainer release checklist.

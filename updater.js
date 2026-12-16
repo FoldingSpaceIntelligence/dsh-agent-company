@@ -10,7 +10,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-export const DEFAULT_UPDATE_INDEX_URL = 'https://cdn.jsdelivr.net/gh/MootingMozart/dsh-agent-company@main/index.json'
+// jsDelivr's branch cache can lag for hours; the Contents API reads main immediately.
+export const DEFAULT_UPDATE_INDEX_URL = 'https://api.github.com/repos/MootingMozart/dsh-agent-company/contents/index.json?ref=main'
 export const UPDATE_STATUS_SCHEMA = 1
 const MAX_INDEX_BYTES = 512 * 1024
 const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/
@@ -112,13 +113,26 @@ export async function fetchUpdateIndex(indexUrl, { fetchImpl = globalThis.fetch,
   try {
     const response = await fetchImpl(url.href, {
       method: 'GET',
-      headers: { accept: 'application/json', 'cache-control': 'no-cache' },
+      headers: {
+        accept: 'application/json',
+        'cache-control': 'no-cache',
+        'user-agent': 'dsh-agent-company-updater',
+      },
       signal: controller.signal,
     })
     if (!response || !response.ok) throw new UpdateError(`读取更新索引失败（HTTP ${response?.status ?? '?'}）`, 'index-http')
     const text = await response.text()
     if (text.length > MAX_INDEX_BYTES) throw new UpdateError('更新索引文件过大', 'index-too-large')
-    try { return JSON.parse(text) } catch { throw new UpdateError('更新索引不是有效的 JSON', 'invalid-index') }
+    let parsed
+    try { parsed = JSON.parse(text) } catch { throw new UpdateError('更新索引不是有效的 JSON', 'invalid-index') }
+    // GitHub's contents API wraps a file as base64 JSON. Accept that wrapper as
+    // well as a direct format-1 index, so the default URL stays fresh.
+    if (parsed && typeof parsed === 'object' && parsed.encoding === 'base64' && typeof parsed.content === 'string') {
+      try {
+        parsed = JSON.parse(Buffer.from(parsed.content.replace(/\s+/g, ''), 'base64').toString('utf8'))
+      } catch { throw new UpdateError('GitHub 返回的更新索引无法解码', 'invalid-index') }
+    }
+    return parsed
   } catch (error) {
     if (error instanceof UpdateError) throw error
     if (error?.name === 'AbortError') throw new UpdateError('读取更新索引超时，请检查网络后重试', 'index-timeout')

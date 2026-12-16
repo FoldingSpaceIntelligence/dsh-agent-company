@@ -64,6 +64,19 @@ test('index fetch reports HTTP, JSON, size and network failures without throwing
   await assert.rejects(fetchUpdateIndex('not a url', { fetchImpl: async () => reply(INDEX) }), /地址无效/)
 })
 
+test('index fetch also accepts a GitHub contents API base64 wrapper', async () => {
+  const wrapped = {
+    name: 'index.json', type: 'file', encoding: 'base64',
+    content: Buffer.from(JSON.stringify(INDEX), 'utf8').toString('base64').replace(/(.{60})/g, '$1\n'),
+  }
+  const result = await fetchUpdateIndex('https://api.github.com/repos/example/repo/contents/index.json?ref=main', {
+    fetchImpl: async () => reply(wrapped),
+  })
+  assert.equal(result.format, 1)
+  assert.equal(result.plugins[0].name, NAME)
+  await assert.rejects(fetchUpdateIndex('https://api.github.com/contents/index.json', { fetchImpl: async () => reply({ encoding: 'base64', content: 'bm90IGpzb24=' }) }), /无法解码/)
+})
+
 test('checkForUpdate reports an available Git update and the exact DSH install spec', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-company-updater-'))
   try {
@@ -150,7 +163,7 @@ test('update results distinguish success, restart-required and failure with diag
 
 test('update options default to the published index and stay inside their bounds', () => {
   const defaults = resolveUpdateOptions({})
-  assert.equal(defaults.indexUrl, 'https://cdn.jsdelivr.net/gh/MootingMozart/dsh-agent-company@main/index.json')
+  assert.equal(defaults.indexUrl, 'https://api.github.com/repos/MootingMozart/dsh-agent-company/contents/index.json?ref=main')
   assert.equal(defaults.timeoutMs, 12000)
   const custom = resolveUpdateOptions({ updateIndexUrl: 'https://example.test/index.json', updateTimeoutMs: 999999, updateStatusFile: '/tmp/custom-update-status.json' })
   assert.equal(custom.indexUrl, 'https://example.test/index.json')
