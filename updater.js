@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-export const DEFAULT_UPDATE_INDEX_URL = 'https://raw.githubusercontent.com/MootingMozart/dsh-agent-company/main/index.json'
+export const DEFAULT_UPDATE_INDEX_URL = 'https://cdn.jsdelivr.net/gh/MootingMozart/dsh-agent-company@main/index.json'
 export const UPDATE_STATUS_SCHEMA = 1
 const MAX_INDEX_BYTES = 512 * 1024
 const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/

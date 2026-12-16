@@ -37,7 +37,7 @@ test('the public source does not carry machine paths or private workspace refere
 
 test('README documents installation and the manual update path', () => {
   const readme = read('README.md')
-  assert.match(readme, /dsh-agent-company\/main\/index\.json/)
+  assert.match(readme, /dsh-agent-company@main\/index\.json/)
   assert.match(readme, /检查更新/)
   assert.match(readme, /更新到 v/)
   assert.match(readme, /updateIndexUrl/)

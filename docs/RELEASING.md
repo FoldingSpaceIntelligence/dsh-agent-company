@@ -32,11 +32,11 @@
    ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" -e "
      const fs=require('node:fs'),path=require('node:path');
      const p=require.resolve('@deepseek-ai/dsh-plugin-market-index',{paths:[process.env.DSH_INSTALL_DIR]});
-     import(require('node:url').pathToFileURL(p)).then(m=>{const i=m.parseMarketIndex(JSON.parse(fs.readFileSync('index.json','utf8')),'https://raw.githubusercontent.com/MootingMozart/dsh-agent-company/main/index.json'); console.log(i.title,i.plugins[0].versions.map(v=>v.version))})
+     import(require('node:url').pathToFileURL(p)).then(m=>{const i=m.parseMarketIndex(JSON.parse(fs.readFileSync('index.json','utf8')),'https://cdn.jsdelivr.net/gh/MootingMozart/dsh-agent-company@main/index.json'); console.log(i.title,i.plugins[0].versions.map(v=>v.version))})
    "
    ```
 
-   然后提交并推送 `index.json`。这台机器上的插件「检查更新」会从 `main` 分支读到新版本；另一台设备也一样。
+   然后提交并推送 `index.json`。这台机器上的插件「检查更新」会从 `main` 分支读到新版本；另一台设备也一样。默认索引地址是 jsDelivr 的 `@main` 只读镜像（本机实测 GitHub raw 不通）；jsDelivr 会缓存分支，推送后可以调用 `https://purge.jsdelivr.net/gh/MootingMozart/dsh-agent-company@main` 立即刷新缓存，或等缓存自然过期。也可把 `updateIndexUrl` 指到你信任的同一 JSON 镜像。
 6. 打一个 GitHub Release（例如 `v1.6.0`），说明本版变化，并附上 `dsh-agent-company-1.6.0.tgz` 与 `SHA256SUMS`。离线包用来手动安装或留档；**可站内更新的是索引安装的固定提交 Git 源**。
 7. 用旧版（例如 v1.5.0 的固定提交安装）实测一次：点「检查更新」显示 `发现新版本 v1.6.0` → 点「更新到 v1.6.0」→ 页面刷新后标题显示 `v1.6.0`，并且 `pluginManager.listBundles()` 的版本与 `update` 字段仍然正确。把结果记到 Release 或 commit message。
 
@@ -45,6 +45,7 @@
 - [ ] `node --test *.test.js` 全部通过
 - [ ] `package.json`、`client.js`、`docs/DETAIL.md` 版本一致
 - [ ] `index.json` 新版本的 `source.commit` 是 40 位小写 SHA，`source.url` 是 `https://github.com/MootingMozart/dsh-agent-company`
+- [ ] 推送后已刷新 jsDelivr 的 `@main` 缓存（或确认镜像已经返回新版本）
 - [ ] `engines.dsh` 覆盖目标 DSH 版本（没有用豁免绕过兼容检查）
 - [ ] Release 包含说明与 tgz；校验和对得上
 - [ ] 旧版本真实点击更新成功，版本号与面板刷新可见

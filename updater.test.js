@@ -150,7 +150,7 @@ test('update results distinguish success, restart-required and failure with diag
 
 test('update options default to the published index and stay inside their bounds', () => {
   const defaults = resolveUpdateOptions({})
-  assert.match(defaults.indexUrl, /^https:\/\/raw\.githubusercontent\.com\/MootingMozart\/dsh-agent-company\/main\/index\.json$/)
+  assert.equal(defaults.indexUrl, 'https://cdn.jsdelivr.net/gh/MootingMozart/dsh-agent-company@main/index.json')
   assert.equal(defaults.timeoutMs, 12000)
   const custom = resolveUpdateOptions({ updateIndexUrl: 'https://example.test/index.json', updateTimeoutMs: 999999, updateStatusFile: '/tmp/custom-update-status.json' })
   assert.equal(custom.indexUrl, 'https://example.test/index.json')
