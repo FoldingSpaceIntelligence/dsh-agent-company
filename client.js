@@ -438,7 +438,6 @@ window.__ModuleLoader__.load({
 .ac-eff-head, .ac-eff-result, .ac-eff-factor > div:first-child, .ac-eff .ac-row-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
 .ac-eff-head, .ac-eff-factor > div:first-child { justify-content: space-between; }
 .ac-eff-head h2 { margin: 0; }
-.ac-eff-factors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
 .ac-eff-factor { border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); border-radius: 10px; padding: 10px 12px; min-width: 0; }
 .ac-eff-factor.low { border-color: var(--dsw-alias-state-warn-primary); }
 .ac-eff-factor b, .ac-eff-result b { font-size: 17px; font-variant-numeric: tabular-nums; }
@@ -447,8 +446,6 @@ window.__ModuleLoader__.load({
 .ac-eff-next { margin-top: 8px; }
 .ac-eff .ac-log, .ac-method { margin-top: 12px; border-top: 1px solid var(--dsw-alias-border-l1); padding-top: 10px; }
 .ac-method > summary { color: var(--dsw-alias-label-secondary); font-size: 12px; }
-@container (max-width: 660px) { .ac-eff-factors { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@container (max-width: 290px) { .ac-eff-factors { grid-template-columns: minmax(0, 1fr); } }
 .ac-duty { border-top:1px solid var(--dsw-alias-border-l1); margin-top:12px; padding-top:12px; font-size:12px; line-height:1.6; overflow-wrap:anywhere }
 .ac-duty-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 12px; margin-bottom:6px }
 .ac-duty-head > b { font-size:14px; font-weight:650 }
@@ -792,7 +789,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.16.0'
+    const clientVersion='1.17.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -818,19 +815,10 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
     function Lab({d,t}) {
       const en=t('section.efficiency')==='Efficiency Lab', l=(zh,eng)=>en?eng:zh
       if (!d) return h('p',{className:'ac-warn'},l('请重载插件服务以启用运营效率与基建诊断。','Reload the plugin host to enable diagnostics.'))
-      const f=d.flow, unknown=l('待测','No data'), first=d.infra.find(r=>r.track===d.ranked[0])
+      const unknown=l('待测','No data')
       const names={routing:'Model & token routing',harness:'Computer & Harness',assets:'Company data',outcomes:'Business feedback',im:'IM integration'}
-      const time=x=>{
-        if(!x.n) return unknown
-        const seconds=Math.round(x.ms/1000)
-        if(seconds<60) return seconds+l(' 秒','s')
-        if(seconds<3600) return Math.floor(seconds/60)+l(' 分 ','m ')+seconds%60+l(' 秒','s')
-        return +(seconds/3600).toFixed(1)+l(' 小时','h')
-      }
       const card=(label,value,note)=>h('div',{className:'ac-eff-factor'},h('div',null,h('span',null,label),h('b',null,value)),h('small',null,note))
-      const tile=(label,x,note)=>card(label,time(x),`${note} · n=${x.n}`)
       const labels=['model','tools','data','feedback'].map(k=>t('efficiency.'+k))
-      const ratio=(n,total)=>total?`${n}/${total}`:unknown
       const low=d.values.includes(null)?null:Math.min(...d.values)
       return h('div',null,
         h('div',{className:'ac-lab'},
@@ -838,14 +826,6 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           card(l('AI 基建完善度','AI infrastructure'),!d.assessed?unknown:(d.assessed<5?'≥ ':'')+d.points+'/100',l(`有据 ${d.assessed}/5 项${d.assessed<5?' · 仅列可证下限，未知不判零':''}`,`Coverage ${d.assessed}/5 · evidence floor`))),
         h('div',{className:'ac-row-sub'},labels.join(' × '),' × ',t('efficiency.iterations'),l('。前四项为 0–5 自评；证实、证伪均须留证，次数不封顶。',' · 0–5 self-ratings; uncapped, documented positive and negative results.'),
           low!==null && h('b',null,' ',l('最低项：','Lowest: '),labels.filter((_,i)=>d.values[i]===low).join(' / '))),
-        first && h('div',{className:'ac-review',style:{marginTop:10}},h('div',null,h('strong',null,first.level===null?l('优先取证','Verify first'):l('优先改善','Improve first')),l(first.name,names[first.track]),' · ',first.reason),h('div',null,h('strong',null,l('验收','Check')),first.next),h('small',null,l('建议先记录基线与投入，改一项后对照业务结果。','Compare cost and outcomes before and after one change.'))),
-        h('div',{className:'ac-lab-title'},l('运营效率 · 近 30 天中位时长','Operations · 30-day medians')),
-        h('div',{className:'ac-eff-factors'},
-          tile(l('执行','Execution'),f.execution,l('立项 → 带证据完成','Start → evidenced completion')),
-          tile(l('决策','Decision'),f.decision,l(`提请 → 答复 · 现待答 ${f.open}`,`Ask → answer · ${f.open} open`)),
-          tile(l('信息同步','Sync'),f.sync,l(`答复 → 首次证据回传 · 关联 ${f.linked}`,`Answer → first report · ${f.linked} linked`)),
-          card(l('协作 · 当前','Handoffs now'),ratio(f.covered,f.live),l(`回传齐全 / 在办 · 等前置 ${f.waiting} · 受阻 ${f.blocked}`,`Complete reports / live · ${f.waiting} waiting, ${f.blocked} blocked`))),
-        h('div',{className:'ac-row-sub'},l('仅计有起止时间的样本，含等待，历史缺失不倒推。同步只代表回传，不代表已执行或已读。','Elapsed time includes waits. Missing timestamps are not inferred. Reporting is not proof of action.')),
         h('div',{className:'ac-lab-title'},l('基建明细 · 展开查看等级、证据与下一步','Infrastructure · expand for levels and evidence')),
         d.infra.map(r=>h('details',{className:'ac-lab-row',key:r.track},h('summary',null,h('b',null,l(r.name,names[r.track])),' ',r.level===null?unknown:`L${r.level}/5`,' · ',r.next),
           h('small',null,r.reason,' · ',l('建议顺序','Priority'),' ',r.priority?d.ranked.indexOf(r.track)+1:'—'),
