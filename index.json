@@ -49,11 +49,11 @@
       "versions": [
         {
           "version": "1.5.0",
-          "publishTimestamp": 1797413792,
+          "publishTimestamp": 1797413935,
           "source": {
             "type": "git",
             "url": "https://github.com/MootingMozart/dsh-agent-company",
-            "commit": "88b0d243fc391841036d727a2634469f59f451ca"
+            "commit": "f0abb6dbf58cb396ec22921bc7b067f6bdae06ee"
           },
           "engines": {
             "dsh": "^0.3.0-rc.1"
