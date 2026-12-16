@@ -123,6 +123,58 @@ export function resourceBrief(lib) {
     resourceHeader, ...lib.rows.map(row => Object.values(row).join(' | '))].filter(Boolean).join('\n')
 }
 
+// Optional company-owned Feishu directory. It describes people, purposes,
+// Wiki spaces and mailboxes only; credentials and private message bodies
+// never belong in this file.
+export function normalizeImInfo(raw) {
+  if (!raw || typeof raw !== 'object' || raw.version !== 1) return null
+  const list = (value, limit) => Array.isArray(value) ? value.slice(0, limit) : []
+  const line = (value, max) => text(value).slice(0, max)
+  const contacts = list(raw.contacts, 30).map(item => ({
+    name: line(item?.name, 80), role: line(item?.role, 100), work: line(item?.work, 300),
+  })).filter(item => item.name)
+  const channels = list(raw.channels, 40).map(item => ({
+    name: line(item?.name, 120), mode: ['bot', 'user_branded', 'observe_only'].includes(item?.mode) ? item.mode : '',
+    work: line(item?.work, 240), ...(typeof item?.chatId === 'string' && /^oc_[A-Za-z0-9_-]{1,100}$/.test(item.chatId) ? { chatId: item.chatId } : {}),
+  })).filter(item => item.name)
+  const mailboxes = list(raw.mailboxes, 40).map(item => ({
+    address: line(item?.address, 200), kind: line(item?.kind, 40), access: line(item?.access, 40), work: line(item?.work, 300),
+  })).filter(item => item.address)
+  const wikis = list(raw.wikis, 40).map(item => ({
+    name: line(item?.name, 120), description: line(item?.description, 200),
+    pages: list(item?.pages, 60).map(page => line(page, 120)).filter(Boolean),
+  })).filter(item => item.name)
+  return {
+    version: 1, updatedAt: line(raw.updatedAt, 40), contacts, channels, mailboxes, wikis,
+    assistantNote: line(raw.assistantNote, 800), liveNote: line(raw.liveNote, 500),
+  }
+}
+
+export function imInfoBrief(info) {
+  if (!info) return ''
+  const mode = { bot: '机器人', user_branded: '助手用户账号', observe_only: '只观察' }
+  const lines = [`公司 IM 信息 · 飞书（本机整理于 ${info.updatedAt || '未记录'}；仅目录与边界，不是授权）`]
+  if (info.contacts.length) {
+    lines.push('对接人：')
+    for (const item of info.contacts) lines.push(`- ${item.name}${item.role ? ` · ${item.role}` : ''}${item.work ? ` — 对接：${item.work}` : ''}`)
+  }
+  if (info.assistantNote) lines.push(`助手身份：${info.assistantNote}`)
+  if (info.liveNote) lines.push(`实时范围：${info.liveNote}`)
+  if (info.channels.length) {
+    lines.push('工作群：')
+    for (const item of info.channels) lines.push(`- ${item.name}${item.mode ? `（${mode[item.mode] || item.mode}）` : ''}${item.work ? ` — ${item.work}` : ''}`)
+  }
+  if (info.mailboxes.length) {
+    lines.push('邮箱：')
+    for (const item of info.mailboxes) lines.push(`- ${item.address}${item.kind ? ` · ${item.kind}` : ''}${item.access ? ` · ${item.access}` : ''}${item.work ? ` — ${item.work}` : ''}`)
+  }
+  if (info.wikis.length) {
+    lines.push('Wiki：')
+    for (const item of info.wikis) lines.push(`- ${item.name}${item.description ? ` — ${item.description}` : ''}${item.pages.length ? `：${item.pages.join('、')}` : ''}`)
+  }
+  return lines.join('\n')
+}
+
 export function sectionIndex(rows, company) {
   const roles = new Set(company.positions.map(p => p.id))
   const jobs = new Set(company.commissions.map(c => c.id))

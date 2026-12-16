@@ -11,6 +11,8 @@ test('company import uses an inline panel instead of unsupported browser prompt'
   assert.match(source, /pack\.inventory\?\.schema !== undefined && pack\.inventory\?\.schema !== 2/)
   assert.match(source, /version\.mismatch[\s\S]*?完全退出并重新打开 DSH[\s\S]*?@local\/dsh-agent-company/)
   assert.match(source, /update\.verifyFailed[\s\S]*?只保留新版 @foldingspaceintelligence\/dsh-agent-company/)
+  assert.ok(!source.includes("foreign && h('div', { role:'status', className:'ac-im-notice' }, t('im.bridgeOther'))"), 'redundant foreign-bridge notice stays removed')
+  for (const signal of ['ac-im-info-card', 'directory.contacts', 'directory.channels', 'directory.wikis', 'directory.mailboxes']) assert.ok(source.includes(signal), signal)
 })
 test('sidebar and company page: 24h approvals, paused teams, answers, withdrawals and stale states',async()=>{
   let module, state, zh

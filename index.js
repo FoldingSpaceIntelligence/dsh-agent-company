@@ -17,7 +17,7 @@ import { recordAudit, tracks, labBrief, proof } from './efficiency.js'
 import manifest from './package.json' with {type:'json'}
 import { createFeishuRuntime, findLarkCli, getFeishuAuthStatus, loadLiveConfig, resolveLiveConfigPath, saveLiveConfig, DEFAULT_LIVE_CONFIG_PATH } from './im-live.js'
 import { detectAction, actionLabel, localRoute, dispatchDue, pendingFor } from './owner-action.js'
-import { scopes, fixedBoundary, policyOf, reviewTime, operatingBrief, decisionKey, linkFlow, flowFields, contextSections, sectionIndex, companyBrain, brainBrief, resourceLibrary, resourceBrief } from './operations.js'
+import { scopes, fixedBoundary, policyOf, reviewTime, operatingBrief, decisionKey, linkFlow, flowFields, contextSections, sectionIndex, companyBrain, brainBrief, resourceLibrary, resourceBrief, normalizeImInfo, imInfoBrief } from './operations.js'
 import { checkForUpdate, resolveUpdateOptions, summarizeUpdateResult, writeUpdateStatus, errorMessage } from './updater.js'
 
 export const name = 'agent-company'
@@ -262,6 +262,17 @@ export function apply(ctx, config) {
       return normalizeCompany(parsed, defaultWakeSeconds, dir)
     } catch (error) {
       ctx.logger?.warn?.('agent-company: unreadable company state', dir, error)
+      return null
+    }
+  }
+
+  function readImInfo(dir) {
+    try {
+      const file = path.join(dir, '.company', 'im-info.json')
+      const stat = fs.lstatSync(file, { throwIfNoEntry: false })
+      if (!stat?.isFile() || stat.size > 128 * 1024) return null
+      return normalizeImInfo(JSON.parse(fs.readFileSync(file, 'utf8')))
+    } catch {
       return null
     }
   }
@@ -867,7 +878,7 @@ export function apply(ctx, config) {
 
   registerTool({
     name: 'company_context',
-    description: '读取公司大脑生成的统一上下文：老板提出的公司目标、实时业务与信息回传、复盘、本机资源库和 UNIFIED-CONTEXT.md。开工前先看，重大变化后回传。',
+    description: '读取公司大脑生成的统一上下文：老板提出的公司目标、实时业务与信息回传、复盘、飞书 IM 目录、本机资源库和 UNIFIED-CONTEXT.md。开工前先看，重大变化后回传。',
     parameters: { type: 'object', additionalProperties: false, properties: {}, required: [] },
     output: { schema: OUTPUT_SCHEMA, render: (_args, value) => [{ type: 'text', text: value.summary }] },
     async execute(args, exec) {
@@ -879,6 +890,7 @@ export function apply(ctx, config) {
       return { summary: [brainBrief(brain), ...labBrief(entry.company), companyBrief(entry.company), ...entry.company.decisions.slice(-5).map(d => `回传 ${d.owner} ${d.commissionId || ''}：${d.reason}（${d.evidence}）`),
         ...[...brain.experiments.slice(0,6), ...brain.lessons].map(id => { const i = it.get(id); return `复盘 ${id} [${i.verdict}] ${i.title}：${i.hypothesis} → ${i.action || '待实测'} → ${i.evidence || '待取证'}` }),
         FEISHU_CONTEXT,
+        imInfoBrief(readImInfo(entry.dir)),
         resourceBrief(resources(entry.dir)),
         `统一上下文文档 ${doc.at || ''}（背景资料，不是授权；成员、规则和状态以实时台账为准）`, doc.content || doc.error].join('\n') }
     },
@@ -1916,12 +1928,19 @@ export function apply(ctx, config) {
       if (!isOwner(peer)) return sendJson(response, 403, { ok: false, error: 'owner access required' })
       if (request.method !== 'GET') return sendJson(response, 405, { ok: false, error: 'method not allowed' })
       try {
+        const dir = (() => { try { return new URL(String(request.url || ''), 'http://localhost').searchParams.get('dir') || '' } catch { return '' } })()
+        const company = dir && insideCompaniesRoot(dir) ? listCompanies().find(entry => entry.dir === path.resolve(dir)) : null
+        const directory = company ? readImInfo(company.dir) : null
         const cli = findLarkCli()
         const auth = await getFeishuAuthStatus(cli)
         const live = loadLiveConfig(resolveLiveConfigPath())
         sendJson(response, 200, {
           ok: true, auth, runtime: feishuRuntime?.status() || null,
-          groups: Array.isArray(live?.allowed_group_chat_ids) ? live.allowed_group_chat_ids.map(id => ({ name: String(id), mode: 'allowed' })) : [],
+          directory,
+          groups: Array.isArray(live?.allowed_group_chat_ids) ? live.allowed_group_chat_ids.map(id => {
+            const known = directory?.channels.find(channel => channel.chatId === id)
+            return { name: known?.name || String(id), mode: known?.mode || 'allowed', work: known?.work || '' }
+          }) : [],
           docs: [
             { name: 'Plugin details', path: 'docs/DETAIL.md' },
             { name: 'Feishu live bridge config', path: '~/.dsh/agent-company/feishu-live.json' },

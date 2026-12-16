@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { apply } from './index.js'
-import { reviewTime, resourceHeader, reviewHeader, operatingReview, contextSections } from './operations.js'
+import { reviewTime, resourceHeader, reviewHeader, operatingReview, contextSections, normalizeImInfo, imInfoBrief } from './operations.js'
 import { restoreCompany } from './portable.js'
 import { seed } from './team.js'
 const manifest = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
@@ -153,6 +153,30 @@ test('unified context carries Feishu access instructions and keeps login and bot
   for (const phrase of ['飞书接入（统一上下文 → 飞书通信）', 'DSH 的飞书插件提供', 'DSH 的机器人插件提供',
     '插件 → 机器人 → 添加机器人', '扫码创建', '本插件只统一管理公司实时桥', '本插件不保存飞书账号密码或机器人凭据',
     'company_im_setup(action="status|enable|disable")']) assert.ok(output.includes(phrase), phrase)
+})
+
+test('curated company IM directory flows into unified context without raw chat ids or secrets', async t => {
+  const f = fixture(t)
+  const file = path.join(path.dirname(f.file), 'im-info.json')
+  fs.writeFileSync(file, JSON.stringify({
+    version: 1, updatedAt: '2026-12-16T17:05:09.000Z',
+    contacts: [{ name: '张俊林John', role: '创始人/老板 · 业务判断人', work: '公司方向、资源、商业判断与交付验收' }],
+    assistantNote: 'Mooting 是助手用户账号；deepseek-harness 是机器人身份，不是人类判断人。',
+    liveNote: '实时桥只接收私聊与 GTM-Muning Ring；其余工作群巡检兜底。',
+    channels: [{ name: 'GTM-Muning Ring', mode: 'bot', work: '默认交付与双判断人评审', chatId: 'oc_test_private_route' }],
+    wikis: [{ name: 'Mooting沐听', description: '产品资料', pages: ['项目规划', '市场调研'] }],
+    mailboxes: [{ address: 'business@foldingspace.tech', kind: '公共邮箱', access: '只读', work: '商务合作与渠道机会' }],
+  }))
+  const output = await f.call('context')
+  for (const text of ['公司 IM 信息 · 飞书', '张俊林John · 创始人/老板 · 业务判断人 — 对接：公司方向、资源、商业判断与交付验收',
+    'Mooting 是助手用户账号', 'GTM-Muning Ring（机器人） — 默认交付与双判断人评审',
+    'Mooting沐听 — 产品资料：项目规划、市场调研', 'business@foldingspace.tech · 公共邮箱 · 只读 — 商务合作与渠道机会']) assert.ok(output.includes(text), text)
+  assert.ok(!output.includes('oc_test_private_route'), 'chat routing ids stay out of the model context brief')
+  const normalized = normalizeImInfo({ version: 1, channels: [{ name: 'x', mode: 'unexpected', chatId: '../secret' }, { name: '', mode: 'bot' }], mailboxes: [{ address: ' a@b.test ' }, null], wikis: [{ name: 'Wiki', pages: ['ok', 7] }] })
+  assert.deepEqual(normalized.channels, [{ name: 'x', mode: '', work: '' }])
+  assert.deepEqual(normalized.mailboxes, [{ address: 'a@b.test', kind: '', access: '', work: '' }])
+  assert.deepEqual(normalized.wikis, [{ name: 'Wiki', description: '', pages: ['ok'] }])
+  assert.equal(imInfoBrief(null), '')
 })
 
 test('local inventory omits raw notes, phone numbers, credentials, duplicate and invalid rows', async t => {
