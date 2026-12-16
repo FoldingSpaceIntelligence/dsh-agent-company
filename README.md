@@ -22,9 +22,9 @@
 
    也可以填直接返回索引 JSON 的镜像地址（例如 `https://cdn.jsdelivr.net/gh/MootingMozart/dsh-agent-company@main/index.json`）；jsDelivr 的 `@main` 分支缓存最多可能滞后约 12 小时，刚发新版时请优先用 Git 仓库地址。本机实测 `raw.githubusercontent.com` 不通。
 3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交（不是浮动的 main），装好后即可使用下方的站内更新。
-4. 打开左侧「公司运行」，核对标题旁显示 `v1.5.0`。首次启用且公司根目录为空时，会创建一份**暂停中**的默认公司、一个 DSH 工作区及四个独立成员会话；目标与成员要由你本人在面板确认后才会开始运行。
+4. 打开左侧「公司运行」，核对标题旁显示 `v1.5.1`。首次启用且公司根目录为空时，会创建一份**暂停中**的默认公司、一个 DSH 工作区及四个独立成员会话；目标与成员要由你本人在面板确认后才会开始运行。
 
-也支持在 DSH 里从 **插件 → 添加插件** 输入 `github:MootingMozart/dsh-agent-company#<40 位完整提交>`，或从 [Releases](https://github.com/MootingMozart/dsh-agent-company/releases) 下载 `dsh-agent-company-1.5.0.tgz` 后添加本地文件。注意：`link:`、npm 或本地压缩包安装不是「固定提交的 Git 安装」，**不能**用插件内的更新按钮；需要时请改用上面的索引安装。
+也支持在 DSH 里从 **插件 → 添加插件** 输入 `github:MootingMozart/dsh-agent-company#<40 位完整提交>`，或从 [Releases](https://github.com/MootingMozart/dsh-agent-company/releases) 下载 `dsh-agent-company-1.5.1.tgz` 后添加本地文件。注意：`link:`、npm 或本地压缩包安装不是「固定提交的 Git 安装」，**不能**用插件内的更新按钮；需要时请改用上面的索引安装。
 
 > 从旧的本地 `link:` 安装切换时，请先在 DSH 插件页移除/替换旧包（旧的本地包名是 `@local/dsh-agent-company`，新包名是 `@mootingmozart/dsh-agent-company`），不要两份同时启用。公司目录和台账不会被卸载插件删除。
 

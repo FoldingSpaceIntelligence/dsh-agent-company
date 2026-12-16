@@ -631,7 +631,7 @@ window.__ModuleLoader__.load({
         }))
     }
 
-    const clientVersion='1.5.0'
+    const clientVersion='1.5.1'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
