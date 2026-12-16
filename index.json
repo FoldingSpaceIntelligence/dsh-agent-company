@@ -53,7 +53,7 @@
           "source": {
             "type": "git",
             "url": "https://github.com/MootingMozart/dsh-agent-company",
-            "commit": "f0abb6dbf58cb396ec22921bc7b067f6bdae06ee"
+            "commit": "59304776d5df6aee0d27312bec2d15ff46cead5b"
           },
           "engines": {
             "dsh": "^0.3.0-rc.1"
