@@ -439,10 +439,56 @@ window.__ModuleLoader__.load({
 @container (max-width: 290px) { .ac-eff-factors { grid-template-columns: minmax(0, 1fr); } }
 .ac-duty { border-top:1px solid var(--dsw-alias-border-l1); margin-top:12px; padding-top:10px; font-size:13px; line-height:1.7; overflow-wrap:anywhere }
 .ac-board-scroll { position:relative; max-height:480px; overflow:auto }
-.ac-gantt,.ac-event { display:grid; align-items:center; gap:14px; padding:9px 4px; border-bottom:1px solid var(--dsw-alias-border-l1); overflow-wrap:anywhere }
-.ac-gantt { min-width:710px; grid-template-columns:minmax(230px,1fr) minmax(340px,1.5fr) 110px }
-.ac-gantt .ac-doclink,.ac-event .ac-doclink { white-space:normal; text-align:left; height:auto }
-.ac-event { grid-template-columns:120px 86px 1fr; min-width:440px; border-left:2px solid var(--dsw-alias-brand-primary); padding-left:14px }
+.ac-board-head { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px }
+.ac-board-head .ac-doclink { margin-left:auto; height:28px; padding:0 9px; white-space:nowrap }
+.ac-board-head .ac-row-sub { margin:0 }
+.ac-chart { display:block; width:100%; height:auto; min-width:760px; font-family:inherit }
+.ac-chart-title { fill:var(--dsw-alias-label-primary); font-size:12px; font-weight:600 }
+.ac-chart-meta { fill:var(--dsw-alias-label-secondary); font-size:10.5px }
+.ac-chart-time { fill:var(--dsw-alias-label-secondary); font-size:11px; font-variant-numeric:tabular-nums }
+.ac-chart-tick { fill:var(--dsw-alias-label-secondary); font-size:10.5px; font-variant-numeric:tabular-nums }
+.ac-chart-grid { stroke:var(--dsw-alias-border-l1); stroke-width:1; opacity:.6 }
+.ac-chart-axis { stroke:var(--dsw-alias-border-l2); stroke-width:1 }
+.ac-chart-line { stroke:var(--dsw-alias-border-l1); stroke-width:1 }
+.ac-plan-span { fill:var(--dsw-alias-brand-primary); opacity:.05 }
+.ac-chart-hit { fill:transparent; stroke:transparent; stroke-width:1.5 }
+.ac-chart-row:focus { outline:none }
+.ac-chart-row:hover .ac-chart-hit { fill:var(--dsw-alias-bg-layer-2); opacity:.65 }
+.ac-chart-row:focus .ac-chart-hit { fill:var(--dsw-alias-bg-layer-2); stroke:var(--dsw-alias-brand-primary) }
+.ac-bar-brand { fill:var(--dsw-alias-brand-primary); stroke:var(--dsw-alias-brand-primary) }
+.ac-bar-success { fill:var(--dsw-alias-state-success-primary); stroke:var(--dsw-alias-state-success-primary) }
+.ac-bar-error { fill:var(--dsw-alias-state-error-primary); stroke:var(--dsw-alias-state-error-primary) }
+.ac-bar-muted { fill:var(--dsw-alias-state-idle-primary); stroke:var(--dsw-alias-state-idle-primary) }
+.ac-record-seg { fill:none; stroke-width:8; stroke-dasharray:6 4; stroke-linecap:round; opacity:.62 }
+.ac-ms-dot.ac-ms-plan { fill:var(--dsw-alias-brand-primary); stroke:var(--dsw-alias-brand-primary) }
+.ac-ms-dot.ac-ms-success { fill:var(--dsw-alias-state-success-primary); stroke:var(--dsw-alias-state-success-primary) }
+.ac-ms-dot.ac-ms-error { fill:var(--dsw-alias-state-error-primary); stroke:var(--dsw-alias-state-error-primary) }
+.ac-actual-dot { fill:var(--dsw-alias-bg-layer-1); stroke:var(--dsw-alias-label-primary); stroke-width:1.5 }
+.ac-today-line { stroke:var(--dsw-alias-state-warn-primary); stroke-width:1.5; stroke-dasharray:4 3 }
+.ac-today-dot { fill:var(--dsw-alias-state-warn-primary) }
+.ac-tl-axis { stroke:var(--dsw-alias-border-l2); stroke-width:2 }
+.ac-tl-link { stroke:var(--dsw-alias-border-l2); stroke-width:1.5 }
+.ac-tl-dot { fill:var(--dsw-alias-brand-primary); stroke:var(--dsw-alias-bg-layer-1); stroke-width:2 }
+.ac-kind-created .ac-tl-dot,.ac-kind-updated .ac-tl-dot { fill:var(--dsw-alias-label-secondary) }
+.ac-kind-completed .ac-tl-dot { fill:var(--dsw-alias-state-success-primary) }
+.ac-kind-due .ac-tl-dot { fill:var(--dsw-alias-state-warn-primary) }
+.ac-kind-review .ac-tl-dot { fill:var(--dsw-alias-brand-primary) }
+.ac-kind-now .ac-tl-dot { fill:var(--dsw-alias-state-warn-primary); stroke:var(--dsw-alias-bg-base) }
+.ac-tl-card { fill:var(--dsw-alias-bg-layer-2); stroke:var(--dsw-alias-border-l1); stroke-width:1 }
+.ac-tl-event[role=button]:hover .ac-tl-card,.ac-tl-event[role=button]:focus .ac-tl-card { stroke:var(--dsw-alias-brand-primary); stroke-width:1.5 }
+.ac-tl-event:focus { outline:none }
+.ac-chart-legend { margin:8px 0; font-size:11px; color:var(--dsw-alias-label-secondary) }
+.ac-legend-item { display:inline-flex; align-items:center; gap:5px }
+.ac-swatch { display:inline-block; width:16px; height:8px; border-radius:3px; background:var(--dsw-alias-brand-primary); flex:none }
+.ac-swatch.dashed { height:0; border-radius:0; border-top:3px dashed var(--dsw-alias-brand-primary); background:none }
+.ac-swatch.milestone { width:8px; height:8px; margin:0 4px; border-radius:1px; transform:rotate(45deg) }
+.ac-swatch.error { background:var(--dsw-alias-state-error-primary) }
+.ac-swatch.today { width:2px; height:14px; border-radius:0; background:var(--dsw-alias-state-warn-primary) }
+.ac-swatch.created { background:var(--dsw-alias-label-secondary) }
+.ac-swatch.completed { background:var(--dsw-alias-state-success-primary) }
+.ac-swatch.due { background:var(--dsw-alias-state-warn-primary) }
+.ac-swatch.review { background:var(--dsw-alias-brand-primary) }
+.ac-swatch.now { background:var(--dsw-alias-state-warn-primary) }
 .ac-map { --wire:color-mix(in srgb,var(--dsw-alias-brand-primary) 48%,var(--dsw-alias-border-l2)); font-size:13px; line-height:1.55; margin-bottom:16px }
 .ac-map .ac-row-sub { margin:0 }
 .ac-node,.ac-doclink { color:inherit; font:inherit; cursor:pointer; text-align:left; border:1px solid var(--dsw-alias-border-l2); background:var(--dsw-alias-bg-layer-1); padding:8px 10px; border-radius:10px; min-width:0; overflow-wrap:anywhere }
@@ -645,7 +691,7 @@ window.__ModuleLoader__.load({
         }))
     }
 
-    const clientVersion='1.7.0'
+    const clientVersion='1.8.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1004,7 +1050,7 @@ window.__ModuleLoader__.load({
         error && h('div', { role: 'alert', className: 'ac-error' }, error))
     }
 
-    function CompanyMap({ entry, t, openSession, exportPack, busy, download }) {
+    function CompanyMap({ entry, t, openSession, exportPack, busy, download, refresh }) {
       const { company: c, context: doc } = entry
       const [view, switchView] = React.useState('map')
       const [focus, select] = React.useState(null)
@@ -1150,7 +1196,7 @@ window.__ModuleLoader__.load({
         h('nav', {className:'ac-refs', style:{marginBottom:14}, 'aria-label':t('map.title')},
           [['map',t('map.title')],['gantt',t('board.gantt')],['timeline',t('board.timeline')]].map(([id,label]) =>
             h('button',{type:'button',key:id,className:'ac-doclink','aria-pressed':view===id,onClick:()=>{switchView(id);select(null)}},label))),
-        view !== 'map' ? h(WorkBoard,{c,t,view,roleFor,jump}) : h(GraphView, { t, width, height, nodes, paths, dependencies, title:h('h2', null,t('map.title'), h('span', { className:'ac-count' }, c.name)) }),
+        view !== 'map' ? h(WorkBoard,{c,t,view,roleFor,onSelect:job=>choose(roleFor(job),job),onRefresh:refresh}) : h(GraphView, { t, width, height, nodes, paths, dependencies, title:h('h2', null,t('map.title'), h('span', { className:'ac-count' }, c.name)) }),
         brain && h('div', { className:'ac-brain' },
           h('button', { type:'button', className:'ac-doclink', onClick:focus?.origin ? () => {clear();select(null)} : openBrain, 'aria-expanded':!!focus?.origin }, `${t('brain.title')} · ${t('brain.done')} ${brain.complete}/${brain.rows.length} ${focus?.origin ? '↑' : '↓'}`),
           h('span', { className:'ac-row-sub' }, `${t('map.blocked')} ${brain.blocked} · ${t('section.asks')} ${brain.open} · ${t('brain.pending')} ${brain.experiments.length}`)),
@@ -1432,47 +1478,116 @@ window.__ModuleLoader__.load({
           h('button',{type:'button',className:'ac-btn',disabled:saving||!draft.trim(),onClick:send},saving?'…':l('提交反馈','Send'))),error&&h('div',{role:'alert'},error)))
     }
 
-    function WorkBoard({c,t,view,roleFor,jump}) {
+    function WorkBoard({c,t,view,roleFor,onSelect,onRefresh}) {
       const l=(zh,en)=>t('board.gantt')==='任务甘特图'?zh:en
-      const p=c.plan||{}, ms=p.milestones||[], jobs=c.commissions, now=Date.now()
-      const day=n=>new Date(n).toLocaleDateString(undefined,{year:'numeric',month:'2-digit',day:'2-digit'})
+      const p=c.plan||{}, ms=p.milestones||[], jobs=c.commissions||[], now=Date.now()
+      const pad=n=>String(n).padStart(2,'0')
+      const day=n=>{const d=new Date(n); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`}
+      const clock=n=>{const d=new Date(n); return `${pad(d.getHours())}:${pad(d.getMinutes())}`}
+      const clip=(value,max)=>{const text=String(value||'').replace(/\s+/g,' ').trim(); return text.length>max?text.slice(0,max-1)+'…':text}
+      const scrollBox=React.useRef(null), nowMark=React.useRef(null)
+      React.useEffect(()=>{
+        if(view!=='timeline') return
+        const box=scrollBox.current, mark=nowMark.current
+        if(!box||!mark) return
+        box.scrollTop=Math.max(0,box.scrollTop+mark.getBoundingClientRect().top-box.getBoundingClientRect().top-box.clientHeight*.38)
+      },[view])
       const rows=jobs.map(j=>{
         const start=Date.parse(j.startAt||j.createdAt), due=Date.parse(j.dueAt), done=Date.parse(j.completedAt)
-        const end=Number.isFinite(due)?due:Number.isFinite(done)?done:Date.parse(j.updatedAt)
-        return {j,start,end,due,late:due<now&&!['done','paused'].includes(j.status)}
+        const end=Number.isFinite(due)?due:Number.isFinite(done)?done:Number.isFinite(Date.parse(j.updatedAt))?Date.parse(j.updatedAt):start
+        return {j,start,end,due,late:Number.isFinite(due)&&due<now&&!['done','paused'].includes(j.status)}
       })
-      const marker=React.useRef(null)
-      React.useEffect(()=>{const el=marker.current; if(view==='timeline'&&el) el.parentElement.scrollTop=el.offsetTop-160},[view])
-      const dates=[now,...(p.summary||ms.length?[Date.parse(p.startAt),Date.parse(p.endAt)]:[]),...rows.flatMap(r=>[r.start,r.end]),...ms.map(m=>Date.parse(m.dueAt))].filter(Number.isFinite)
-      const lo=Math.min(...dates), hi=Math.max(...dates,lo+86400000), pct=n=>(n-lo)/(hi-lo)*100
-      const header=h('div',{className:'ac-duty'},h('b',null,view==='timeline'?t('board.timeline'):t('board.gantt')),' · ',l('委托完成 ','Tasks done '),jobs.filter(j=>j.status==='done').length,'/',jobs.length,' · ',l('逾期 ','Overdue '),rows.filter(r=>r.late).length,
-        h('div',{className:'ac-row-sub'},(p.summary||ms.length)?[day(Date.parse(p.startAt)), ' → ', day(Date.parse(p.endAt)), ' · ',p.summary]:l('合伙人尚未提交总计划，以下为台账记录。','No plan yet. Showing ledger records.')))
+      const planned=Boolean(p.summary||ms.length), planStart=Date.parse(p.startAt), planEnd=Date.parse(p.endAt)
+      const header=h('div',{className:'ac-duty'},
+        h('div',{className:'ac-board-head'},h('b',null,view==='timeline'?t('board.timeline'):t('board.gantt')),
+          h('span',{className:'ac-row-sub'},l('委托完成 ','Tasks done '),jobs.filter(j=>j.status==='done').length,'/',jobs.length,' · ',l('逾期 ','Overdue '),rows.filter(r=>r.late).length),
+          h('button',{type:'button',className:'ac-doclink',onClick:onRefresh,title:l('立即刷新台账与排期','Reload ledger and schedule now')},'↻ '+l('刷新','Refresh'))),
+        h('div',{className:'ac-row-sub'},planned?[day(planStart),' → ',day(planEnd),' · ',p.summary].join(''):l('合伙人尚未提交总计划，画板展示真实台账记录。','No plan yet. The board shows ledger records.')))
+      const legend=items=>h('div',{className:'ac-legend ac-chart-legend'},items.map(([cls,text])=>h('span',{key:text,className:'ac-legend-item'},h('i',{className:'ac-swatch '+cls}),text)))
       if(view==='timeline') {
         const events=[]
-        const add=(at,label,node,key)=>{if(Number.isFinite(Date.parse(at))) events.push({at,label,node,key})}
-        for(const j of jobs){
-          add(j.createdAt,l('建立','Created'),jump(j),j.id+'c')
-          if(j.updatedAt!==j.createdAt&&!j.completedAt) add(j.updatedAt,l('最近更新','Last update'),jump(j),j.id+'u')
-          add(j.completedAt,l('完成','Closed'),jump(j),j.id+'d')
-          if(j.status!=='done') add(j.dueAt,l('计划截止','Due'),jump(j),j.id+'p')
+        const add=(at,kind,title,detail,job)=>{
+          const time=typeof at==='number'?at:Date.parse(at)
+          if(Number.isFinite(time)) events.push({time,kind,title,detail,job})
         }
-        for(const m of ms) add(m.dueAt,l('里程碑','Milestone'),[m.title,roleFor(m).name,m.status==='planned'?l('计划中','Planned'):t('map.'+m.status),m.note].filter(Boolean).join(' · '),'ms'+m.id)
-        for(const r of c.reviewLog||[]) add(r.at,l('合伙人复盘','Review'),[r.result,r.gap,r.next].join(' · '),'r'+r.at)
-        add(new Date(now).toISOString(),l('现在','Now'),null,'now')
-        return h('div',null,header,h('div',{className:'ac-board-scroll'},events.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at)).map(e=>h('div',{className:'ac-event',key:e.key,ref:e.key==='now'?marker:null},h('time',null,formatDateTime(e.at)),h('b',null,e.label),e.node))))
+        for(const j of jobs){
+          const role=roleFor(j).name
+          add(j.createdAt,'created',j.title,`${role} · ${l('委托建立','Created')}`,j)
+          if(j.updatedAt&&j.updatedAt!==j.createdAt&&!j.completedAt) add(j.updatedAt,'updated',j.title,`${role} · ${l('最近更新','Last update')}${j.progress?' · '+clip(j.progress,48):''}`,j)
+          if(j.completedAt) add(j.completedAt,'completed',j.title,`${role} · ${l('已完成','Completed')}${j.evidence?' · '+clip(j.evidence,40):''}`,j)
+          if(j.status!=='done') add(j.dueAt,'due',`${l('计划截止','Due')} · ${j.title}`,`${role} · ${rows.find(r=>r.j===j).late?l('已逾期','Overdue'):l('计划中','Planned')}`,j)
+        }
+        for(const m of ms) add(m.dueAt,'milestone',m.title,`${roleFor(m).name} · ${m.status==='planned'?l('计划中','Planned'):t('map.'+m.status)}${m.note?' · '+clip(m.note,48):''}`)
+        for(const r of c.reviewLog||[]) add(r.at,'review',r.result,`${l('差距：','Gap: ')}${r.gap} · ${l('下一步：','Next: ')}${r.next}`)
+        add(now,'now',l('现在','Now'),l('此处是当前时间；之前是记录，之后是计划。','Current time: history above, planned work below.'))
+        events.sort((a,b)=>a.time-b.time)
+        const width=880, axisX=168, cardX=196, cardW=674, rowH=64, top=28
+        const height=top+events.length*rowH+48
+        const kindLabel={created:l('建立','Created'),updated:l('更新','Updated'),completed:l('完成','Completed'),due:l('截止','Due'),milestone:l('里程碑','Milestone'),review:l('复盘','Review'),now:l('现在','Now')}
+        const chart=h('svg',{className:'ac-chart ac-timeline',viewBox:`0 0 ${width} ${height}`,role:'group','aria-label':t('board.timeline')},
+          events.length>1&&h('line',{x1:axisX,y1:top+24,x2:axisX,y2:top+24+(events.length-1)*rowH,className:'ac-tl-axis'}),
+          events.map((e,i)=>{
+            const rowTop=top+i*rowH+8, cy=rowTop+24, clickable=Boolean(e.job&&onSelect)
+            const activate=()=>e.job&&onSelect&&onSelect(e.job)
+            const attrs={key:e.kind+'-'+e.time+'-'+i,className:'ac-tl-event '+('ac-kind-'+e.kind),ref:e.kind==='now'?nowMark:null}
+            if(clickable) Object.assign(attrs,{role:'button',tabIndex:0,style:{cursor:'pointer'},onClick:activate,onKeyDown:ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();activate()}},'aria-label':`${kindLabel[e.kind]} · ${e.title} · ${day(e.time)} ${clock(e.time)}`})
+            return h('g',attrs,h('title',null,`${kindLabel[e.kind]} · ${e.title} · ${e.detail} · ${day(e.time)} ${clock(e.time)}`),
+              h('text',{x:141,y:cy-2,textAnchor:'end',className:'ac-chart-time'},day(e.time)),
+              h('text',{x:141,y:cy+12,textAnchor:'end',className:'ac-chart-time'},clock(e.time)),
+              h('line',{x1:axisX,y1:cy,x2:cardX,y2:cy,className:'ac-tl-link'}),
+              h('circle',{cx:axisX,cy,r:e.kind==='now'?7:5,className:'ac-tl-dot'}),
+              h('rect',{x:cardX,y:rowTop,width:cardW,height:48,rx:9,className:'ac-tl-card'}),
+              h('text',{x:cardX+12,y:rowTop+19,className:'ac-chart-title'},clip(e.title,52)),
+              h('text',{x:cardX+12,y:rowTop+37,className:'ac-chart-meta'},clip(e.detail,62)))
+          }))
+        return h('div',null,header,legend([['created',l('建立 / 更新','Created / updated')],['completed',l('完成','Completed')],['due',l('计划截止','Due')],['milestone',l('里程碑','Milestone')],['review',l('合伙人复盘','Review')],['now',l('现在','Now')]]),
+          h('div',{className:'ac-board-scroll',ref:scrollBox},events.length?chart:l('暂无时间线事件','No timeline events')))
       }
-      return h('div',null,header,h('p',{className:'ac-row-sub'},l('实线为排期，虚线为建立至最近更新或完成的记录。竖线为今天。点击任务查看依赖和证据。','Solid: schedule. Dashed: record through last update or completion. Vertical: today. Select a task for dependencies and evidence.')),
-        !rows.length&&!ms.length?l('暂无委托','No tasks'):h('div',{className:'ac-board-scroll'},
-          h('div',{className:'ac-gantt'},h('b',null,l('任务 · 负责人 · 状态','Task · Owner · Status')),h('div',{style:{display:'flex',justifyContent:'space-between'}},[lo,(lo+hi)/2,hi].map(n=>h('time',{key:n},day(n)))),l('截止','Due')),
-          ms.map(m=>h('div',{key:'milestone-'+m.id,className:'ac-gantt'},
-            h('b',{title:m.note},m.title,' · ',roleFor(m).name,' · ',m.status==='planned'?l('计划中','Planned'):t('map.'+m.status)),
-            h('div',{style:{position:'relative',height:22}},m.dueAt&&h('span',{style:{position:'absolute',left:pct(Date.parse(m.dueAt))+'%',transform:'translateX(-50%)',color:'var(--dsw-alias-brand-primary)'}},'◆')),
-            m.dueAt?day(Date.parse(m.dueAt)):l('未排期','Unscheduled'))),
-          rows.map(({j,start,end,due,late})=>h('div',{key:j.id,className:'ac-gantt'},jump(j),
-            h('div',{style:{position:'relative',height:24,borderInline:'1px solid var(--dsw-alias-border-l1)'}},
-              Number.isFinite(start)&&Number.isFinite(end)&&h('span',{title:day(start)+' → '+day(end),style:{position:'absolute',top:8,left:pct(start)+'%',width:Math.max(0,pct(end)-pct(start))+'%',minWidth:3,borderTop:`8px ${Number.isFinite(due)?'solid':'dashed'} ${late||j.status==='blocked'?'var(--dsw-alias-state-error-primary,currentColor)':j.status==='done'?'var(--dsw-alias-state-success-primary,currentColor)':'var(--dsw-alias-brand-primary)'}`,opacity:Number.isFinite(due)?1:.55}}),
-              h('i',{style:{position:'absolute',left:pct(now)+'%',height:'100%',borderLeft:'2px solid currentColor'}})),
-            h('span',null,late&&l('逾期 ','Late '),Number.isFinite(due)?day(due):l('未排期','Unscheduled'))))))
+      const dates=[now,...(planned?[planStart,planEnd]:[]),...rows.flatMap(r=>[r.start,r.end]),...ms.map(m=>Date.parse(m.dueAt))].filter(Number.isFinite)
+      const lo=Math.min(...dates), hi=Math.max(...dates,lo+86400000), span=hi-lo
+      const plotX=240, plotW=608, width=880
+      const x=n=>plotX+(n-lo)/span*plotW
+      const ticks=Array.from({length:7},(_,i)=>lo+span*i/6)
+      const axisLabel=n=>span<2*86400000?`${day(n).slice(5)} ${clock(n)}`:day(n)
+      const rowH=44, top=46, height=top+rows.length*rowH+ms.length*rowH+26
+      const rowClass=(r)=>r.late||r.j.status==='blocked'?'ac-bar-error':r.j.status==='done'?'ac-bar-success':r.j.status==='paused'?'ac-bar-muted':'ac-bar-brand'
+      const renderRow=(key,y,job)=>{const cy=y+rowH/2; return job&&h('g',{
+        key:key,className:'ac-chart-row',role:'button',tabIndex:0,style:{cursor:'pointer'},
+        'aria-label':`${job.j.title} · ${roleFor(job.j).name} · ${t('map.'+job.j.status)} · ${Number.isFinite(job.start)?day(job.start):l('未排期','Unscheduled')} → ${Number.isFinite(job.due)?day(job.due):l('未排期','Unscheduled')}`,
+        onClick:()=>onSelect&&onSelect(job.j),onKeyDown:ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();onSelect&&onSelect(job.j)}},
+      },
+        h('title',null,`${job.j.title} · ${roleFor(job.j).name} · ${t('map.'+job.j.status)} · ${l('开始','Start')} ${Number.isFinite(job.start)?day(job.start):l('未排期','Unscheduled')} · ${l('截止','Due')} ${Number.isFinite(job.due)?day(job.due):l('未排期','Unscheduled')}${job.late?' · '+l('已逾期','Overdue'):''}${job.j.progress?' · '+job.j.progress:''}`),
+        h('rect',{x:0,y,width,height:rowH,className:'ac-chart-hit'}),
+        h('text',{x:12,y:cy-1,className:'ac-chart-title'},clip(job.j.title,18)),
+        h('text',{x:12,y:cy+13,className:'ac-chart-meta'},clip(`${roleFor(job.j).name} · ${t('map.'+job.j.status)}${job.late?' · '+l('逾期','Late'):''} · ${Number.isFinite(job.due)?l('截止 ','Due ')+day(job.due).slice(5):l('未排期','Unscheduled')}`,38)),
+        Number.isFinite(job.start)&&Number.isFinite(job.end)&&(Number.isFinite(job.due)
+          ? h('rect',{x:Math.min(x(job.start),x(job.due)),y:cy-7,width:Math.max(4,Math.abs(x(job.due)-x(job.start))),height:14,rx:4,className:'ac-bar '+rowClass(job)})
+          : h('line',{x1:x(Math.min(job.start,job.end)),x2:x(Math.max(job.start,job.end)),y1:cy,y2:cy,className:'ac-record-seg '+rowClass(job)})),
+        Number.isFinite(job.done)&&Number.isFinite(job.due)&&job.done>=lo&&job.done<=hi&&h('circle',{cx:x(job.done),cy,r:3.5,className:'ac-actual-dot'},h('title',null,`${l('实际完成','Completed')} ${day(job.done)} ${clock(job.done)}`)),
+        h('line',{x1:0,y1:y+rowH,x2:width,y2:y+rowH,className:'ac-chart-line'}))}
+      const marks=ms.map((m,i)=>{
+        const y=top+rows.length*rowH+i*rowH, cy=y+rowH/2, due=Date.parse(m.dueAt), state=m.status==='done'?'ac-ms-success':m.status==='blocked'?'ac-ms-error':'ac-ms-plan'
+        return h('g',{key:'ms-'+m.id,className:'ac-chart-row'},
+          h('title',null,`${m.title} · ${roleFor(m).name} · ${m.status==='planned'?l('计划中','Planned'):t('map.'+m.status)} · ${Number.isFinite(due)?day(due):l('未排期','Unscheduled')}${m.note?' · '+m.note:''}`),
+          h('rect',{x:0,y,width,height:rowH,className:'ac-chart-hit'}),
+          h('text',{x:12,y:cy-1,className:'ac-chart-title'},'◆ '+clip(m.title,16)),
+          h('text',{x:12,y:cy+13,className:'ac-chart-meta'},clip(`${roleFor(m).name} · ${m.status==='planned'?l('计划中','Planned'):t('map.'+m.status)} · ${Number.isFinite(due)?day(due).slice(5):l('未排期','Unscheduled')}`,38)),
+          Number.isFinite(due)&&h('path',{d:`M ${x(due)} ${cy-7} L ${x(due)+7} ${cy} L ${x(due)} ${cy+7} L ${x(due)-7} ${cy} Z`,className:'ac-ms-dot '+state}),
+          h('line',{x1:0,y1:y+rowH,x2:width,y2:y+rowH,className:'ac-chart-line'}))
+      })
+      const chart=h('svg',{className:'ac-chart ac-gantt-chart',viewBox:`0 0 ${width} ${height}`,role:'group','aria-label':t('board.gantt')},
+        planned&&Number.isFinite(planStart)&&Number.isFinite(planEnd)&&x(planEnd)>x(planStart)&&h('rect',{x:x(planStart),y:28,width:x(planEnd)-x(planStart),height:height-40,className:'ac-plan-span'},h('title',null,`${l('计划区间','Plan range')} ${day(planStart)} → ${day(planEnd)}`)),
+        ticks.map((tick,i)=>h('g',{key:tick+'i'+i},h('line',{x1:x(tick),y1:28,x2:x(tick),y2:height-12,className:'ac-chart-grid'}),h('text',{x:x(tick),y:18,textAnchor:i===0?'start':i===6?'end':'middle',className:'ac-chart-tick'},axisLabel(tick)))),
+        h('line',{x1:plotX,y1:28,x2:plotX+plotW,y2:28,className:'ac-chart-axis'}),
+        rows.map((job,i)=>renderRow(job.j.id,top+i*rowH,job)),
+        marks,
+        h('line',{x1:x(now),y1:28,x2:x(now),y2:height-12,className:'ac-today-line'},h('title',null,`${l('今天','Today')} ${day(now)}`)),
+        h('circle',{cx:x(now),cy:28,r:3.5,className:'ac-today-dot'},h('title',null,`${l('今天','Today')} ${day(now)}`)))
+      return h('div',null,header,
+        h('p',{className:'ac-row-sub'},l('横轴是日期。实心条是排期，虚线是未排期任务从建立到最近更新或完成的记录；◆是里程碑，竖虚线是今天。点击任务条或左侧任务名查看依赖和证据。','The axis is time. Solid bars are schedules; dashed lines show unscheduled records from creation to last update or completion; diamonds are milestones; the dashed vertical line is today. Select a task for dependencies and evidence.')),
+        legend([['bar-brand',l('排期','Scheduled')],['dashed',l('未排期记录','Unscheduled record')],['milestone',l('里程碑','Milestone')],['error',l('逾期 / 阻塞','Overdue / blocked')],['today',l('今天','Today')]]),
+        !rows.length&&!ms.length?h('div',{className:'ac-row-sub'},l('暂无任务或里程碑','No tasks or milestones')):
+          h('div',{className:'ac-board-scroll'},chart))
     }
 
     function CompanyPage(props) {
@@ -1746,7 +1861,7 @@ window.__ModuleLoader__.load({
               : company.paused && h('div', { className: 'ac-warn' }, t('hint.paused')),
             h(Duty,{key:selected.dir,entry:selected,t,reload}),
           ),
-          h(CompanyMap, { key: `map-${selected.dir}`, entry: selected, t, openSession: props.openSession, busy, download, exportPack:() => { setDownload(null); runAction('export_pack') } }),
+          h(CompanyMap, { key: `map-${selected.dir}`, entry: selected, t, openSession: props.openSession, busy, download, refresh: reload, exportPack:() => { setDownload(null); runAction('export_pack') } }),
           h('section',{className:'ac-hero'},h(CompanyWork, {entry:selected, t, openSession:props.openSession, startPosition:props.startPosition})),
           receipts.filter(r => r.dir === selected.dir).map(r => h('div', { key:r.key, className:`ac-receipt${r.error ? ' ac-error' : ''}` },
             h('span', { role:r.error ? 'alert' : 'status' }, r.text), h('button', { type:'button', className:'ac-doclink', 'aria-label':t('ask.dismiss'), onClick:() => dismiss(r.key) }, '×'))),
