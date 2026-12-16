@@ -31,7 +31,7 @@ window.__ModuleLoader__.load({
       'action.openPartner': '打开合伙人会话',
       'action.create': '创建 AI 公司',
       'action.newCompany': '新建公司',
-      'action.import': '导入公司包', 'im.title': '飞书通信', 'im.intro': '飞书应用授权和机器人接入由 DSH 的飞书 / 机器人插件提供；这里统一查看接入状态并管理本公司的实时桥。', 'im.howto': '接入飞书', 'im.stepUser': '在 DSH「插件 → 飞书」登录并授权你的飞书用户账号。', 'im.stepBot': '在「插件 → 机器人」添加飞书 / Lark 机器人，选择「扫码创建」，一次批准消息、事件及所需权限。', 'im.stepCheck': '完成后点「刷新状态」。机器人就绪后开启实时桥，接收即时消息并唤醒相关会话。', 'im.enable': '开启实时桥', 'im.disable': '关闭实时桥', 'im.inUse': '其他会话占用中', 'im.other': '由其他会话使用', 'im.bridgeOther': '实时桥目前绑定其他会话，请先到对应公司的面板关闭。', 'im.starting': '正在启动…', 'im.working': '正在处理…', 'im.bridgeOn': '飞书实时桥已开启，私聊或群内 @ 机器人会唤醒合伙人。', 'im.bridgeOff': '飞书实时桥已关闭，已有授权保留。', 'im.pausedHint': '公司暂停中，恢复运行后可开启实时桥。', 'im.refresh': '刷新状态', 'im.loading': '正在检查飞书连接…', 'im.guide': '设置机器人（插件方式）：在 DSH 插件页的「机器人」添加机器人，选「飞书 / Lark」→ 选择「扫码创建（推荐）」，用手机飞书扫码；一次申请消息、事件、回调及所需权限。也可在插件页「飞书」一次登录飞书用户。完成后刷新本页。', 'im.user': '用户账号', 'im.authorized': '已授权用户', 'im.bot': '机器人', 'im.bridge': '实时桥', 'im.chat': '已允许的群', 'im.docs': '文档资源', 'im.ready': '就绪', 'im.not': '未就绪', 'im.directory':'公司 IM 信息', 'im.updated':'核对', 'im.contacts':'对接人', 'im.workgroups':'工作通道', 'im.wikis':'Wiki 空间', 'im.mailboxes':'邮箱', 'im.assistant':'助手身份', 'im.work':'对接', 'im.wikiPages':'顶层页面', 'im.mode.bot':'机器人', 'im.mode.user_branded':'助手账号', 'im.mode.observe_only':'只观察', 'im.mode.allowed':'已允许', 'im.directoryEmpty':'尚未整理该公司的 IM 信息。', 'im.prefix': '设置机器人插件：DSH「插件 → 机器人 → 添加机器人 → 飞书/Lark → 扫码创建」，一次申请权限。',  'import.title':'导入公司包', 'import.hint':'确认新公司名称后导入。原公司保持不变；导入会创建新公司并保持暂停交接，等待你核对目标、规则、计划和成员后再确认运行。', 'import.file':'包文件', 'import.source':'原公司', 'import.nameLabel':'新公司名称', 'import.defaultName':'导入公司', 'import.confirm':'确认并导入', 'import.cancel':'取消', 'import.busy':'正在导入…', 'import.summary':'包内容', 'import.positions':'岗位', 'import.commissions':'委托', 'import.milestones':'里程碑', 'import.dated':'含排期委托', 'import.iterations':'已验证实验', 'import.pending':'待确认', 'import.filtered':'过滤处数', 'import.legacy':'这是旧版导出包：可以导入，但旧包不包含公司计划、里程碑、任务排期和最近复盘，导入后需要重新制定这些内容。', 'import.missing':'包内缺少文档：', 'import.nameRequired':'请输入新公司名称', 'import.invalid':'请选择本插件导出的公司包（.company.json）', 'import.unsupported':'公司包数据版本较新，请先更新智能公司插件', 'import.tooLarge':'公司包超出 12 MB 上限', 'import.failed':'导入失败',
+      'action.import': '导入公司包', 'im.title': '飞书通信', 'im.intro': '飞书应用授权和机器人接入由 DSH 的飞书 / 机器人插件提供；这里统一查看接入状态并管理本公司的实时桥。', 'im.howto': '接入飞书', 'im.stepUser': '在 DSH「插件 → 飞书」登录并授权你的飞书用户账号。', 'im.stepBot': '在「插件 → 机器人」添加飞书 / Lark 机器人，选择「扫码创建」，一次批准消息、事件及所需权限。', 'im.stepCheck': '完成后点「刷新状态」。机器人就绪后开启实时桥，接收即时消息并唤醒相关会话。', 'im.enable': '开启实时桥', 'im.disable': '关闭实时桥', 'im.inUse': '其他会话占用中', 'im.other': '由其他会话使用', 'im.bridgeOther': '实时桥目前绑定其他会话，请先到对应公司的面板关闭。', 'im.starting': '正在启动…', 'im.working': '正在处理…', 'im.bridgeOn': '飞书实时桥已开启，私聊或群内 @ 机器人会唤醒合伙人。', 'im.bridgeOff': '飞书实时桥已关闭，已有授权保留。', 'im.pausedHint': '公司暂停中，恢复运行后可开启实时桥。', 'im.refresh': '刷新状态', 'im.loading': '正在检查飞书连接…', 'im.guide': '设置机器人（插件方式）：在 DSH 插件页的「机器人」添加机器人，选「飞书 / Lark」→ 选择「扫码创建（推荐）」，用手机飞书扫码；一次申请消息、事件、回调及所需权限。也可在插件页「飞书」一次登录飞书用户。完成后刷新本页。', 'im.user': '用户账号', 'im.authorized': '已授权用户', 'im.bot': '机器人', 'im.bridge': '实时桥', 'im.chat': '已允许的群', 'im.docs': '文档资源', 'im.ready': '就绪', 'im.not': '未就绪', 'im.directory':'公司 IM 信息', 'im.boardMeta':'公司 IM 资源', 'im.boardHint':'点击节点查看明细', 'im.updated':'核对', 'im.contacts':'对接人', 'im.workgroups':'工作通道', 'im.wikis':'Wiki 空间', 'im.mailboxes':'邮箱', 'im.assistant':'助手身份', 'im.work':'对接', 'im.wikiPages':'顶层页面', 'im.mode.bot':'机器人', 'im.mode.user_branded':'助手账号', 'im.mode.observe_only':'只观察', 'im.mode.allowed':'已允许', 'im.directoryEmpty':'尚未整理该公司的 IM 信息。', 'im.prefix': '设置机器人插件：DSH「插件 → 机器人 → 添加机器人 → 飞书/Lark → 扫码创建」，一次申请权限。',  'import.title':'导入公司包', 'import.hint':'确认新公司名称后导入。原公司保持不变；导入会创建新公司并保持暂停交接，等待你核对目标、规则、计划和成员后再确认运行。', 'import.file':'包文件', 'import.source':'原公司', 'import.nameLabel':'新公司名称', 'import.defaultName':'导入公司', 'import.confirm':'确认并导入', 'import.cancel':'取消', 'import.busy':'正在导入…', 'import.summary':'包内容', 'import.positions':'岗位', 'import.commissions':'委托', 'import.milestones':'里程碑', 'import.dated':'含排期委托', 'import.iterations':'已验证实验', 'import.pending':'待确认', 'import.filtered':'过滤处数', 'import.legacy':'这是旧版导出包：可以导入，但旧包不包含公司计划、里程碑、任务排期和最近复盘，导入后需要重新制定这些内容。', 'import.missing':'包内缺少文档：', 'import.nameRequired':'请输入新公司名称', 'import.invalid':'请选择本插件导出的公司包（.company.json）', 'import.unsupported':'公司包数据版本较新，请先更新智能公司插件', 'import.tooLarge':'公司包超出 12 MB 上限', 'import.failed':'导入失败',
       'action.openPosition': '打开岗位会话',
       'action.spawnPosition': '新建岗位会话',
       'action.refresh': '刷新',
@@ -145,7 +145,7 @@ window.__ModuleLoader__.load({
       'action.openPartner': 'Open partner session',
       'action.create': 'Create AI company',
       'action.newCompany': 'New company',
-      'action.import': 'Import company pack', 'im.title': 'Feishu communications', 'im.intro': 'Feishu app authorization and bots are provided by DSH Feishu / Bot plugins. Manage connection status and this company’s live bridge from this single entry point.', 'im.howto': 'Connect Feishu', 'im.stepUser': 'Open Plugins → Feishu in DSH and sign in to authorize your Feishu user account.', 'im.stepBot': 'Open Plugins → Bots and add a Feishu / Lark bot using Scan to create. Approve message, event and required permissions once.', 'im.stepCheck': 'Click Refresh status. When the bot is ready, enable the live bridge to receive messages and wake the relevant sessions.', 'im.enable': 'Enable live bridge', 'im.disable': 'Disable live bridge', 'im.inUse': 'Used by another session', 'im.other': 'Used by another session', 'im.bridgeOther': 'The live bridge belongs to another session. Disable it in that company’s panel first.', 'im.starting': 'Starting…', 'im.working': 'Working…', 'im.bridgeOn': 'The Feishu live bridge is on. Private messages and group mentions will wake the partner.', 'im.bridgeOff': 'The Feishu live bridge is off. Existing authorization is kept.', 'im.pausedHint': 'Company is paused. Resume it before enabling the live bridge.', 'im.refresh': 'Refresh status', 'im.loading': 'Checking Feishu connection…', 'im.guide': 'Set up a bot (plugin route): open Plugins → Bots → Add bot → Feishu / Lark → Scan to create (recommended). Scan with the Feishu mobile app to request message, event and callback permissions once. You can also sign in with your Feishu user once from Plugins → Feishu. Then refresh this tab.', 'im.user': 'User account', 'im.authorized': 'Authorized user', 'im.bot': 'Bot', 'im.bridge': 'Live bridge', 'im.chat': 'Allowed groups', 'im.docs': 'Document resources', 'im.ready': 'ready', 'im.not': 'not ready', 'im.directory':'Company IM directory', 'im.updated':'Checked', 'im.contacts':'Contacts', 'im.workgroups':'Work channels', 'im.wikis':'Wiki spaces', 'im.mailboxes':'Mailboxes', 'im.assistant':'Assistant identity', 'im.work':'Works on', 'im.wikiPages':'Top-level pages', 'im.mode.bot':'Bot', 'im.mode.user_branded':'Assistant account', 'im.mode.observe_only':'Observe only', 'im.mode.allowed':'Allowed', 'im.directoryEmpty':'No IM directory has been curated for this company yet.', 'im.prefix': 'Bot plugin setup: Plugins → Bots → Add bot → Feishu/Lark → Scan to create. Permissions are requested once.',  'import.title':'Import company pack', 'import.hint':'Confirm the new company name to import. The original stays unchanged. The new company keeps its goals, rules, plan and tasks, and waits paused in handoff until you review members and confirm.', 'import.file':'Pack file', 'import.source':'Original company', 'import.nameLabel':'New company name', 'import.defaultName':'Imported company', 'import.confirm':'Confirm and import', 'import.cancel':'Cancel', 'import.busy':'Importing…', 'import.summary':'Pack contents', 'import.positions':'Positions', 'import.commissions':'Tasks', 'import.milestones':'Milestones', 'import.dated':'Dated tasks', 'import.iterations':'Supported experiments', 'import.pending':'Pending decisions', 'import.filtered':'Filtered occurrences', 'import.legacy':'This is an older export: it can be imported, but it does not contain the company plan, milestones, task dates or latest review. Those must be recreated after import.', 'import.missing':'Documents missing from pack: ', 'import.nameRequired':'Enter a new company name', 'import.invalid':'Choose a company pack exported by this plugin (.company.json)', 'import.unsupported':'This pack has a newer data version. Update the Agent Company plugin first.', 'import.tooLarge':'Company pack exceeds the 12 MB limit', 'import.failed':'Import failed',
+      'action.import': 'Import company pack', 'im.title': 'Feishu communications', 'im.intro': 'Feishu app authorization and bots are provided by DSH Feishu / Bot plugins. Manage connection status and this company’s live bridge from this single entry point.', 'im.howto': 'Connect Feishu', 'im.stepUser': 'Open Plugins → Feishu in DSH and sign in to authorize your Feishu user account.', 'im.stepBot': 'Open Plugins → Bots and add a Feishu / Lark bot using Scan to create. Approve message, event and required permissions once.', 'im.stepCheck': 'Click Refresh status. When the bot is ready, enable the live bridge to receive messages and wake the relevant sessions.', 'im.enable': 'Enable live bridge', 'im.disable': 'Disable live bridge', 'im.inUse': 'Used by another session', 'im.other': 'Used by another session', 'im.bridgeOther': 'The live bridge belongs to another session. Disable it in that company’s panel first.', 'im.starting': 'Starting…', 'im.working': 'Working…', 'im.bridgeOn': 'The Feishu live bridge is on. Private messages and group mentions will wake the partner.', 'im.bridgeOff': 'The Feishu live bridge is off. Existing authorization is kept.', 'im.pausedHint': 'Company is paused. Resume it before enabling the live bridge.', 'im.refresh': 'Refresh status', 'im.loading': 'Checking Feishu connection…', 'im.guide': 'Set up a bot (plugin route): open Plugins → Bots → Add bot → Feishu / Lark → Scan to create (recommended). Scan with the Feishu mobile app to request message, event and callback permissions once. You can also sign in with your Feishu user once from Plugins → Feishu. Then refresh this tab.', 'im.user': 'User account', 'im.authorized': 'Authorized user', 'im.bot': 'Bot', 'im.bridge': 'Live bridge', 'im.chat': 'Allowed groups', 'im.docs': 'Document resources', 'im.ready': 'ready', 'im.not': 'not ready', 'im.directory':'Company IM directory', 'im.boardMeta':'Company IM resources', 'im.boardHint':'Select a node for details', 'im.updated':'Checked', 'im.contacts':'Contacts', 'im.workgroups':'Work channels', 'im.wikis':'Wiki spaces', 'im.mailboxes':'Mailboxes', 'im.assistant':'Assistant identity', 'im.work':'Works on', 'im.wikiPages':'Top-level pages', 'im.mode.bot':'Bot', 'im.mode.user_branded':'Assistant account', 'im.mode.observe_only':'Observe only', 'im.mode.allowed':'Allowed', 'im.directoryEmpty':'No IM directory has been curated for this company yet.', 'im.prefix': 'Bot plugin setup: Plugins → Bots → Add bot → Feishu/Lark → Scan to create. Permissions are requested once.',  'import.title':'Import company pack', 'import.hint':'Confirm the new company name to import. The original stays unchanged. The new company keeps its goals, rules, plan and tasks, and waits paused in handoff until you review members and confirm.', 'import.file':'Pack file', 'import.source':'Original company', 'import.nameLabel':'New company name', 'import.defaultName':'Imported company', 'import.confirm':'Confirm and import', 'import.cancel':'Cancel', 'import.busy':'Importing…', 'import.summary':'Pack contents', 'import.positions':'Positions', 'import.commissions':'Tasks', 'import.milestones':'Milestones', 'import.dated':'Dated tasks', 'import.iterations':'Supported experiments', 'import.pending':'Pending decisions', 'import.filtered':'Filtered occurrences', 'import.legacy':'This is an older export: it can be imported, but it does not contain the company plan, milestones, task dates or latest review. Those must be recreated after import.', 'import.missing':'Documents missing from pack: ', 'import.nameRequired':'Enter a new company name', 'import.invalid':'Choose a company pack exported by this plugin (.company.json)', 'import.unsupported':'This pack has a newer data version. Update the Agent Company plugin first.', 'import.tooLarge':'Company pack exceeds the 12 MB limit', 'import.failed':'Import failed',
       'action.openPosition': 'Open position session',
       'action.spawnPosition': 'New position session',
       'action.refresh': 'Refresh',
@@ -625,17 +625,31 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
 .ac-im-directory { display:grid; gap:8px; min-width:0 }
 .ac-im-directory-head { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:4px 12px }
 .ac-im-directory-head h3 { margin:0; font-size:14px; font-weight:650 }
-.ac-im-info-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); gap:10px; align-items:start }
-.ac-im-info-card { min-width:0; padding:10px 12px; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; font-size:12px; line-height:1.6; overflow-wrap:anywhere }
-.ac-im-info-card h4 { display:flex; align-items:center; gap:6px; margin:0 0 6px; font-size:13px; font-weight:650 }
+.ac-im-board { --im-wire:color-mix(in srgb,var(--dsw-alias-brand-primary) 42%,var(--dsw-alias-border-l2)); position:relative; padding:14px 14px 16px; border:1px solid var(--dsw-alias-border-l1); border-radius:12px; background:radial-gradient(var(--dsw-alias-border-l2) .8px,transparent 1px) 0 0 / 18px 18px var(--dsw-alias-bg-layer-1); overflow:hidden }
+.ac-im-board-origin { position:relative; z-index:1; display:grid; gap:2px; width:min(100%,260px); margin:0 auto 18px; padding:8px 12px; border:1px solid var(--dsw-alias-brand-primary); border-radius:10px; background:var(--dsw-alias-bg-base); text-align:center }
+.ac-im-board-origin strong { font-size:14px; font-weight:650 }
+.ac-im-board-origin small { color:var(--dsw-alias-brand-primary); font-size:11px }
+.ac-im-board-origin::after { content:''; position:absolute; left:50%; top:100%; width:1px; height:18px; background:var(--im-wire) }
+.ac-im-board-spokes { position:relative; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; padding-top:12px }
+.ac-im-board-spokes::before { content:''; position:absolute; left:12.5%; right:12.5%; top:0; height:1px; background:var(--im-wire) }
+.ac-im-spoke { position:relative; display:grid; gap:2px; min-width:0; padding:8px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background:var(--dsw-alias-bg-base); color:inherit; font:inherit; text-align:left; cursor:pointer; overflow-wrap:anywhere }
+.ac-im-spoke::before { content:''; position:absolute; left:50%; top:-12px; width:1px; height:12px; background:var(--im-wire) }
+.ac-im-spoke:hover,.ac-im-spoke[aria-pressed=true] { border-color:var(--dsw-alias-brand-primary); background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,var(--dsw-alias-bg-layer-1)) }
+.ac-im-spoke[aria-pressed=true] { box-shadow:inset 0 0 0 1px var(--dsw-alias-brand-primary) }
+.ac-im-spoke:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px }
+.ac-im-spoke-label { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:13px; font-weight:600 }
+.ac-im-spoke-label b { color:var(--dsw-alias-label-secondary); font-size:12px; font-weight:600; font-variant-numeric:tabular-nums }
+.ac-im-spoke small { color:var(--dsw-alias-label-secondary); font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.ac-im-board-detail { margin-top:10px; padding:12px 14px; border-radius:10px; background:var(--dsw-alias-bg-layer-2); font-size:12px; line-height:1.6; overflow-wrap:anywhere }
+.ac-im-board-detail h4 { display:flex; align-items:center; gap:6px; margin:0 0 6px; font-size:13px; font-weight:650 }
 .ac-im-info-list { display:grid; gap:6px; margin:0; padding:0; list-style:none }
 .ac-im-info-list > li { min-width:0 }
 .ac-im-info-line { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 8px; min-width:0 }
 .ac-im-info-tag { color:var(--dsw-alias-label-secondary); font-size:11px }
-.ac-im-info-card .ac-row-sub { margin-top:1px }
-.ac-im-info-note { margin:8px 0 0; padding-top:7px; border-top:1px solid var(--dsw-alias-border-l1); color:var(--dsw-alias-label-secondary); font-size:11.5px }
+.ac-im-board-detail .ac-row-sub { margin-top:1px }
+.ac-im-info-note { margin:0 0 8px; padding-bottom:7px; border-bottom:1px solid var(--dsw-alias-border-l1); color:var(--dsw-alias-label-secondary); font-size:11.5px }
 .ac-im-info-note strong { color:var(--dsw-alias-label-primary) }
-@container (max-width:640px) { .ac-context-tabs { width:100% } .ac-im-status { grid-template-columns:minmax(0,1fr) } }
+@container (max-width:640px) { .ac-context-tabs { width:100% } .ac-im-status { grid-template-columns:minmax(0,1fr) } .ac-im-board-spokes { grid-template-columns:repeat(2,minmax(0,1fr)) } .ac-im-board-spokes::before,.ac-im-spoke::before,.ac-im-board-origin::after { display:none } }
 .ac-library > :not(header):not([hidden]) { margin-top:12px }
 .ac-resource-warning { display:flex; align-items:flex-start; gap:10px }
 .ac-resource-warning > span { flex:1; min-width:0 }
@@ -805,7 +819,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.22.0'
+    const clientVersion='1.23.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1143,6 +1157,45 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             h('div',{className:'ac-row-sub'},`${t('lib.next')} · ${r.next}`),h('div',{className:'ac-row-sub'},`${r.category} · ${r.owner} · ${t('lib.checked')} ${r.date}`)))))
     }
 
+    function ImBoard({ directory, t }) {
+      const modes = { bot: t('im.mode.bot'), user_branded: t('im.mode.user_branded'), observe_only: t('im.mode.observe_only') }
+      const cards = [
+        { id: 'contacts', label: t('im.contacts'), count: directory.contacts.length, preview: directory.contacts.map(item => item.name).join('、') },
+        { id: 'channels', label: t('im.workgroups'), count: directory.channels.length, preview: directory.channels.slice(0, 1).map(item => item.name).join('、') },
+        { id: 'wikis', label: t('im.wikis'), count: directory.wikis.length, preview: directory.wikis.map(item => item.name).join('、') },
+        { id: 'mailboxes', label: t('im.mailboxes'), count: directory.mailboxes.length, preview: directory.mailboxes.slice(0, 1).map(item => item.address).join('、') },
+      ].filter(item => item.count > 0)
+      const [selected, setSelected] = React.useState(cards[0]?.id || '')
+      const active = cards.find(item => item.id === selected) || cards[0]
+      if (!active) return h('div', { className: 'ac-row-sub' }, t('im.directoryEmpty'))
+      let body = null
+      if (active.id === 'contacts') body = h(React.Fragment, null,
+        h('ul', { className: 'ac-im-info-list' }, directory.contacts.map(item => h('li', { key: item.name },
+          h('div', { className: 'ac-im-info-line' }, h('strong', null, item.name), item.role && h('span', { className: 'ac-im-info-tag' }, item.role)),
+          item.work && h('div', { className: 'ac-row-sub' }, `${t('im.work')}：${item.work}`)))),
+        directory.assistantNote && h('p', { className: 'ac-im-info-note' }, h('strong', null, t('im.assistant')), ' · ', directory.assistantNote))
+      else if (active.id === 'channels') body = h(React.Fragment, null,
+        directory.liveNote && h('p', { className: 'ac-im-info-note' }, directory.liveNote),
+        h('ul', { className: 'ac-im-info-list' }, directory.channels.map(item => h('li', { key: item.chatId || item.name },
+          h('div', { className: 'ac-im-info-line' }, h('strong', null, item.name), item.mode && h('span', { className: 'ac-im-info-tag' }, modes[item.mode] || item.mode)),
+          item.work && h('div', { className: 'ac-row-sub' }, item.work)))))
+      else if (active.id === 'wikis') body = h('ul', { className: 'ac-im-info-list' }, directory.wikis.map(item => h('li', { key: item.name },
+        h('strong', null, item.name), item.description && h('span', { className: 'ac-im-info-tag' }, ` · ${item.description}`),
+        item.pages.length > 0 && h('div', { className: 'ac-row-sub' }, `${t('im.wikiPages')} · ${item.pages.join('、')}`))))
+      else if (active.id === 'mailboxes') body = h('ul', { className: 'ac-im-info-list' }, directory.mailboxes.map(item => h('li', { key: item.address },
+        h('div', { className: 'ac-im-info-line' }, h('strong', null, item.address), (item.kind || item.access) && h('span', { className: 'ac-im-info-tag' }, [item.kind, item.access].filter(Boolean).join(' · '))),
+        item.work && h('div', { className: 'ac-row-sub' }, item.work))))
+      return h(React.Fragment, null,
+        h('div', { className: 'ac-im-board', role: 'group', 'aria-label': t('im.directory') },
+          h('div', { className: 'ac-im-board-origin' }, h('strong', null, t('im.title')), h('small', null, `${t('im.boardMeta')} · ${t('im.boardHint')}`)),
+          h('div', { className: 'ac-im-board-spokes' }, cards.map(item => h('button', {
+            key: item.id, type: 'button', className: 'ac-im-spoke', 'aria-pressed': active.id === item.id,
+            onClick: () => setSelected(item.id),
+          }, h('span', { className: 'ac-im-spoke-label' }, item.label, h('b', null, String(item.count))), item.preview && h('small', null, item.preview))))),
+        h('div', { className: 'ac-im-board-detail', role: 'region', 'aria-label': active.label },
+          h('h4', null, active.label, h('span', { className: 'ac-count' }, String(active.count))), body))
+    }
+
     function FeishuPanel({ t, company }) {
       const [info, setInfo] = React.useState(null)
       const [error, setError] = React.useState('')
@@ -1179,32 +1232,9 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const statusCard = (label, value) => h('div', { className: 'ac-im-status-card' }, h('b', null, label), h('div', { className: 'ac-row-sub' }, value))
       const directory = info?.directory
       const modeLabel = value => ['bot', 'user_branded', 'observe_only'].includes(value) ? t(`im.mode.${value}`) : value
-      const infoCard = (key, title, count, body) => h('article', { key, className: 'ac-im-info-card' },
-        h('h4', null, title, count != null && h('span', { className: 'ac-count' }, String(count))), body)
       const directoryBlock = directory && h('section', { className: 'ac-im-directory', 'aria-label': t('im.directory') },
         h('div', { className: 'ac-im-directory-head' }, h('h3', null, t('im.directory')), directory.updatedAt && h('span', { className: 'ac-row-sub' }, `${t('im.updated')} ${formatDateTime(directory.updatedAt)}`)),
-        h('div', { className: 'ac-im-info-grid' },
-          directory.contacts.length > 0 && infoCard('contacts', t('im.contacts'), directory.contacts.length,
-            h(React.Fragment, null,
-              h('ul', { className: 'ac-im-info-list' }, directory.contacts.map(item => h('li', { key: item.name },
-                h('div', { className: 'ac-im-info-line' }, h('strong', null, item.name), item.role && h('span', { className: 'ac-im-info-tag' }, item.role)),
-                item.work && h('div', { className: 'ac-row-sub' }, `${t('im.work')}：${item.work}`)))),
-              directory.assistantNote && h('p', { className: 'ac-im-info-note' }, h('strong', null, t('im.assistant')), ' · ', directory.assistantNote))),
-          directory.channels.length > 0 && infoCard('channels', t('im.workgroups'), directory.channels.length,
-            h(React.Fragment, null,
-              directory.liveNote && h('p', { className: 'ac-row-sub' }, directory.liveNote),
-              h('ul', { className: 'ac-im-info-list' }, directory.channels.map(item => h('li', { key: item.chatId || item.name },
-                h('div', { className: 'ac-im-info-line' }, h('strong', null, item.name), item.mode && h('span', { className: 'ac-im-info-tag' }, modeLabel(item.mode))),
-                item.work && h('div', { className: 'ac-row-sub' }, item.work)))))),
-          directory.wikis.length > 0 && infoCard('wikis', t('im.wikis'), directory.wikis.length,
-            h('ul', { className: 'ac-im-info-list' }, directory.wikis.map(item => h('li', { key: item.name },
-              h('strong', null, item.name), item.description && h('div', { className: 'ac-row-sub' }, item.description),
-              item.pages.length > 0 && h('div', { className: 'ac-row-sub' }, `${t('im.wikiPages')} · ${item.pages.join('、')}`))))),
-          directory.mailboxes.length > 0 && infoCard('mailboxes', t('im.mailboxes'), directory.mailboxes.length,
-            h('ul', { className: 'ac-im-info-list' }, directory.mailboxes.map(item => h('li', { key: item.address },
-              h('div', { className: 'ac-im-info-line' }, h('strong', null, item.address), (item.kind || item.access) && h('span', { className: 'ac-im-info-tag' }, [item.kind, item.access].filter(Boolean).join(' · '))),
-              item.work && h('div', { className: 'ac-row-sub' }, item.work)))))),
-        (!directory.contacts.length && !directory.channels.length && !directory.wikis.length && !directory.mailboxes.length) && h('div', { className: 'ac-row-sub' }, t('im.directoryEmpty')))
+        h(ImBoard, { directory, t }))
       return h('div', { className: 'ac-im-panel' },
         h('div', { className: 'ac-im-brand' },
           h('span', { className: 'ac-im-mark', 'aria-hidden': 'true' }, h(FeishuLogo, { size: 28 })),
