@@ -32,7 +32,7 @@
 - 有新版本且本插件以固定提交的 Git 方式安装（推荐从本仓库索引的「发现」页安装）时，按钮变成「更新到 vX.Y.Z」。点击后调用 DSH 自己的插件管理器 `updateBundle` 替换为索引固定提交的版本；兼容性检查、安装失败回滚由插件管理器负责。插件在更新中短暂重载，成功后页面自动刷新。
 - 其他安装方式（例如 `link:`、npm 或本地 tarball）不能使用内置自动更新时，面板会说明原因，可改用 DSH 插件页或重新从索引安装。更新索引地址可用配置 `updateIndexUrl` 覆盖，超时用 `updateTimeoutMs`（毫秒，默认 12000）；更新结果写入 `~/.dsh/agent-company/update-status.json`（只含版本、时间和脱敏错误信息）。
 - v1.5.1 是完整更新链路的实测版本：在 DSH 0.3.0-rc.1 上从 v1.5.0 的固定提交安装点击「检查更新」→「更新到 v1.5.1」并成功重载。v1.5.0 是首个公开发行版，两版代码路径相同。
-- v1.5.2：仓库与发布索引正式迁到 **FoldingSpace Intelligence** 组织（`https://github.com/FoldingSpaceIntelligence/dsh-agent-company`），默认更新源也改为组织仓库。此前从旧个人仓库安装的 v1.5.1 因 DSH 的 Git 来源校验不同，不能直接站内升级到本版，需按 README 从组织仓库的索引重新安装一次；此后继续用面板按钮更新。
+- v1.5.2：仓库与发布索引正式迁到 **FoldingSpace Intelligence** 组织（`https://github.com/FoldingSpaceIntelligence/dsh-agent-company`），默认更新源也改为组织仓库。此前从旧个人仓库安装的 v1.5.1 的包名（`@mootingmozart/dsh-agent-company`）与 Git 来源均不同，不能直接站内升级到本版，需按 README 从组织仓库的索引重新安装一次（新包名 `@foldingspaceintelligence/dsh-agent-company`）；此后继续用面板按钮更新。
 
 ## 工具与接口
 

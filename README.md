@@ -26,7 +26,7 @@
 
 也支持在 DSH 里从 **插件 → 添加插件** 输入 `github:FoldingSpaceIntelligence/dsh-agent-company#<40 位完整提交>`，或从 [Releases](https://github.com/FoldingSpaceIntelligence/dsh-agent-company/releases) 下载 `dsh-agent-company-1.5.2.tgz` 后添加本地文件。注意：`link:`、npm 或本地压缩包安装不是「固定提交的 Git 安装」，**不能**用插件内的更新按钮；需要时请改用上面的索引安装。
 
-> 从旧的本地 `link:` 安装切换时，请先在 DSH 插件页移除/替换旧包（旧的本地包名是 `@local/dsh-agent-company`，新包名是 `@mootingmozart/dsh-agent-company`），不要两份同时启用。公司目录和台账不会被卸载插件删除。
+> 从旧的本地 `link:` 安装或此前的个人仓库版（旧包名 `@mootingmozart/dsh-agent-company`）切换时，请先在 DSH 插件页移除/替换旧包，再安装组织版 `@foldingspaceintelligence/dsh-agent-company`，不要两份同时启用。公司目录和台账不会被卸载插件删除。
 
 ### 第二台电脑的第一次安装
 

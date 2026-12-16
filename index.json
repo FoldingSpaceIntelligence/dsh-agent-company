@@ -20,7 +20,7 @@
   },
   "plugins": [
     {
-      "name": "@mootingmozart/dsh-agent-company",
+      "name": "@foldingspaceintelligence/dsh-agent-company",
       "title": {
         "en": "Agent Company",
         "zh": "Agent 公司"

@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: '@mootingmozart/dsh-agent-company',
+  id: '@foldingspaceintelligence/dsh-agent-company',
   factory(require) {
     const React = require('react')
     const h = React.createElement

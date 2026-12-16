@@ -8,7 +8,7 @@ import {
   resolveUpdateOptions, selectUpdateTarget, summarizeUpdateResult, writeUpdateStatus,
 } from './updater.js'
 
-const NAME = '@mootingmozart/dsh-agent-company'
+const NAME = '@foldingspaceintelligence/dsh-agent-company'
 const COMMIT = 'a'.repeat(40)
 const NEXT = {
   version: '1.6.0', publishTimestamp: 1790000000,

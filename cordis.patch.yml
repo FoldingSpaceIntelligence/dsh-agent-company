@@ -1,4 +1,4 @@
 - insert:
     - id: agent-company
-      name: '@mootingmozart/dsh-agent-company'
+      name: '@foldingspaceintelligence/dsh-agent-company'
       config: { bootstrap: true }

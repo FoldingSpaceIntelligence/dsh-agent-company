@@ -6,7 +6,7 @@ const read = name => fs.readFileSync(new URL(`./${name}`, import.meta.url), 'utf
 const manifest = JSON.parse(read('package.json'))
 
 test('release metadata, bundle row, client id and visible versions agree', () => {
-  assert.equal(manifest.name, '@mootingmozart/dsh-agent-company')
+  assert.equal(manifest.name, '@foldingspaceintelligence/dsh-agent-company')
   assert.equal(manifest.private, undefined)
   assert.equal(manifest.license, 'MIT')
   assert.ok(manifest.engines.dsh)
