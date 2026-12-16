@@ -1888,7 +1888,9 @@ export function apply(ctx, config) {
         if (!body?.pack || body.pack.format !== 'agent-company' || body.pack.version !== 1) throw new Error('请选择本插件导出的公司包（.company.json）')
         const name = text(body.name)
         if (!name) throw new Error('导入公司需要新的公司名称')
-        temp = path.join(os.tmpdir(), `dsh-company-import-${randomUUID()}.company.json`)
+        // readPack rejects symlinks in every parent directory; on macOS the
+        // default os.tmpdir() path runs through /var -> /private/var.
+        temp = path.join(fs.realpathSync(os.tmpdir()), `dsh-company-import-${randomUUID()}.company.json`)
         fs.writeFileSync(temp, JSON.stringify(body.pack), { mode: 0o600, flag: 'wx' })
         const result = await setupTeam({ name, source: temp })
         sendJson(response, 200, result)

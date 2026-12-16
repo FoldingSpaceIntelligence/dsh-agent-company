@@ -90,6 +90,79 @@ test('redacted claims cannot be presented as verified lessons', t => {
   assert.equal(out.reusable,false)
 })
 
+test('structured masking protects inline credentials and never treats redacted evidence as verified', t => {
+  const { data, state, source, target } = fixture(t)
+  data.plan = {
+    summary: '我的密码是hunter2，我的 PIN 是2468，login is alice，入口：/Users/alice/secret.txt；本地 www.example.com；主页 /en 与图/视频；请求头 Authorization: Basic dGVzdDp0ZXN0', startAt: '2026-12-16T00:00:00.000Z', endAt: '2026-12-19T00:00:00.000Z',
+    reviewEverySeconds: 600, updatedAt: '2026-12-16T00:00:00.000Z', milestones: [],
+  }
+  data.commissions[1].detail = 'pwd is abc123'
+  data.commissions[1].title = '验证飞书通知上线'
+  data.efficiency.iterations[0].evidence = '用户手机号13812345678验证通过'
+  write(state, data)
+  const pack = packCompany(source), raw = JSON.stringify(pack)
+  assert.doesNotMatch(raw, /hunter2|2468|alice|abc123|13812345678|example\.com|secret\.txt|dGVzdDp0ZXN0|authorization/i)
+  const ledger = JSON.parse(pack.files[0].content)
+  assert.match(ledger.plan.summary, /\[已过滤\]/)
+  assert.match(ledger.plan.summary, /主页 \/en 与图\/视频/, 'ordinary short routes and slashes are not treated as secrets')
+  assert.match(ledger.commissions[1].title, /验证.*通知上线/)
+  assert.doesNotMatch(ledger.commissions[1].detail, /pwd|abc123/i)
+  assert.equal(ledger.efficiency.iterations[0].verdict, 'running')
+  assert.equal(ledger.efficiency.iterations[0].reusable, false)
+  const restored = restoreCompany(JSON.parse(raw), target)
+  assert.equal(restored.efficiency.iterations[0].verdict, 'running')
+  assert.equal(restored.efficiency.iterations[0].reusable, false)
+  assert.deepEqual(packCompany(target).files, pack.files)
+})
+
+test('schema 2 snapshots keep the current plan, task dates, completed state and latest review', t => {
+  const { data, state, source, target, doc, brief } = fixture(t)
+  data.plan = {
+    summary: '先把独立站订单跑通，再推进双端上架。', startAt: '2026-12-16T00:00:00.000Z', endAt: '2026-12-19T00:00:00.000Z',
+    reviewEverySeconds: 600, updatedAt: '2026-12-16T01:00:00.000Z', milestones: [
+      { id: 'g1-build', title: '上线飞书通知与 /en 政策页', owner: 'pos-a', dueAt: '2026-12-16T08:00:00.000Z', status: 'active', note: '核对 3 份回执' },
+      { id: 'g2-launch', title: '完成验收', owner: 'partner', dueAt: '2026-12-18T12:00:00.000Z', status: 'planned', note: '' },
+    ],
+  }
+  Object.assign(data.commissions[0], { startAt: '2026-12-16T00:00:00.000Z', dueAt: '2026-12-16T08:00:00.000Z', completedAt: '2026-12-16T07:30:00.000Z', reportedAt: '2026-12-16T07:35:00.000Z' })
+  data.commissions[1].dueAt = '2026-12-17T08:00:00.000Z'
+  data.commissions[1].title = '验证飞书通知与 /en 页面'
+  data.partnerReview = { revision: 2, at: '2026-12-16T07:40:00.000Z', result: '订单链路已复验', gap: '仍缺上线回执', next: '补齐回执后验收' }
+  write(state, data)
+  write(doc, '# 目标\n完成样本\n## 进度\n订单链路已复验')
+  write(brief, '# 使命\n完成样本')
+  const pack = packCompany(source)
+  assert.deepEqual(pack.inventory, {
+    schema: 2, planMilestones: 2, datedCommissions: 2, hasLatestReview: true,
+    positions: 1, commissions: 2, iterations: 1, pendingCount: 1, redactedLines: pack.inventory.redactedLines,
+    included: [ledger, 'UNIFIED-CONTEXT.md', 'BRIEF.md'], missing: [],
+  })
+  const restored = restoreCompany(JSON.parse(JSON.stringify(pack)), target)
+  assert.equal(restored.plan.summary, data.plan.summary)
+  assert.deepEqual(restored.plan.milestones.map(item => [item.id, item.status, item.dueAt]), [['g1-build', 'active', data.plan.milestones[0].dueAt], ['g2-launch', 'planned', data.plan.milestones[1].dueAt]])
+  assert.match(restored.plan.milestones[0].title, /^上线.*通知.*政策页$/)
+  assert.ok(restored.plan.milestones[0].title.includes('[已过滤]'))
+  assert.deepEqual([restored.commissions[0].startAt, restored.commissions[0].dueAt, restored.commissions[0].completedAt, restored.commissions[0].reportedAt], ['2026-12-16T00:00:00.000Z', '2026-12-16T08:00:00.000Z', '2026-12-16T07:30:00.000Z', '2026-12-16T07:35:00.000Z'])
+  assert.match(restored.commissions[1].title, /^验证.*通知.*页面$/)
+  assert.ok(restored.commissions[1].title.includes('[已过滤]'))
+  assert.deepEqual(restored.partnerReview, data.partnerReview)
+  assert.deepEqual(packCompany(target).files, pack.files)
+})
+
+test('legacy version 1 packs without a schema marker still restore', t => {
+  const { source, target } = fixture(t)
+  const legacy = structuredClone(packCompany(source))
+  for (const key of ['schema', 'planMilestones', 'datedCommissions', 'hasLatestReview']) delete legacy.inventory[key]
+  const state = JSON.parse(legacy.files[0].content)
+  delete state.plan; delete state.partnerReview
+  for (const item of state.commissions) for (const key of ['startAt', 'dueAt', 'completedAt', 'reportedAt']) delete item[key]
+  legacy.files[0].content = JSON.stringify(state, null, 2) + '\n'
+  legacy.files[0].sha256 = digest(legacy.files[0].content)
+  const restored = restoreCompany(resign(legacy), target)
+  assert.equal(restored.commissions.length, 2)
+  assert.equal('plan' in restored, false)
+})
+
 test('preserves historical microsecond UTC dates, descriptive slugs and host-generated base36 ids', t => {
   const { data, state, doc, source, target } = fixture(t)
   const legacy = '2026-12-14T13:02:40.230895Z'

@@ -31,7 +31,7 @@ window.__ModuleLoader__.load({
       'action.openPartner': '打开合伙人会话',
       'action.create': '创建 AI 公司',
       'action.newCompany': '新建公司',
-      'action.import': '导入公司包', 'im.title': '飞书通信', 'im.intro': '接入飞书账号和机器人，在会话中实时收发消息；群协作与文档入口也在这里。', 'im.howto': '接入飞书', 'im.stepUser': '在 DSH「插件 → 飞书」登录并授权你的飞书用户账号。', 'im.stepBot': '在「插件 → 机器人」添加飞书 / Lark 机器人，选择「扫码创建」，一次批准消息、事件及所需权限。', 'im.stepCheck': '完成后点「刷新状态」。机器人就绪后开启实时桥，接收即时消息并唤醒相关会话。', 'im.enable': '开启实时桥', 'im.disable': '关闭实时桥', 'im.inUse': '其他会话占用中', 'im.other': '由其他会话使用', 'im.bridgeOther': '实时桥目前绑定其他会话，请先到对应公司的面板关闭。', 'im.starting': '正在启动…', 'im.working': '正在处理…', 'im.bridgeOn': '飞书实时桥已开启，私聊或群内 @ 机器人会唤醒合伙人。', 'im.bridgeOff': '飞书实时桥已关闭，已有授权保留。', 'im.pausedHint': '公司暂停中，恢复运行后可开启实时桥。', 'im.refresh': '刷新状态', 'im.loading': '正在检查飞书连接…', 'im.guide': '设置机器人（插件方式）：在 DSH 插件页的「机器人」添加机器人，选「飞书 / Lark」→ 选择「扫码创建（推荐）」，用手机飞书扫码；一次申请消息、事件、回调及所需权限。也可在插件页「飞书」一次登录飞书用户。完成后刷新本页。', 'im.user': '用户账号', 'im.authorized': '已授权用户', 'im.bot': '机器人', 'im.bridge': '实时桥', 'im.chat': '已允许的群', 'im.docs': '文档资源', 'im.ready': '就绪', 'im.not': '未就绪', 'im.prefix': '设置机器人插件：DSH「插件 → 机器人 → 添加机器人 → 飞书/Lark → 扫码创建」，一次申请权限。', 'import.ask': '为新公司起个名字（不能与已有公司重名）',
+      'action.import': '导入公司包', 'im.title': '飞书通信', 'im.intro': '接入飞书账号和机器人，在会话中实时收发消息；群协作与文档入口也在这里。', 'im.howto': '接入飞书', 'im.stepUser': '在 DSH「插件 → 飞书」登录并授权你的飞书用户账号。', 'im.stepBot': '在「插件 → 机器人」添加飞书 / Lark 机器人，选择「扫码创建」，一次批准消息、事件及所需权限。', 'im.stepCheck': '完成后点「刷新状态」。机器人就绪后开启实时桥，接收即时消息并唤醒相关会话。', 'im.enable': '开启实时桥', 'im.disable': '关闭实时桥', 'im.inUse': '其他会话占用中', 'im.other': '由其他会话使用', 'im.bridgeOther': '实时桥目前绑定其他会话，请先到对应公司的面板关闭。', 'im.starting': '正在启动…', 'im.working': '正在处理…', 'im.bridgeOn': '飞书实时桥已开启，私聊或群内 @ 机器人会唤醒合伙人。', 'im.bridgeOff': '飞书实时桥已关闭，已有授权保留。', 'im.pausedHint': '公司暂停中，恢复运行后可开启实时桥。', 'im.refresh': '刷新状态', 'im.loading': '正在检查飞书连接…', 'im.guide': '设置机器人（插件方式）：在 DSH 插件页的「机器人」添加机器人，选「飞书 / Lark」→ 选择「扫码创建（推荐）」，用手机飞书扫码；一次申请消息、事件、回调及所需权限。也可在插件页「飞书」一次登录飞书用户。完成后刷新本页。', 'im.user': '用户账号', 'im.authorized': '已授权用户', 'im.bot': '机器人', 'im.bridge': '实时桥', 'im.chat': '已允许的群', 'im.docs': '文档资源', 'im.ready': '就绪', 'im.not': '未就绪', 'im.prefix': '设置机器人插件：DSH「插件 → 机器人 → 添加机器人 → 飞书/Lark → 扫码创建」，一次申请权限。',  'import.title':'导入公司包', 'import.hint':'确认新公司名称后导入。原公司保持不变；导入会创建新公司并保持暂停交接，等待你核对目标、规则、计划和成员后再确认运行。', 'import.file':'包文件', 'import.source':'原公司', 'import.nameLabel':'新公司名称', 'import.defaultName':'导入公司', 'import.confirm':'确认并导入', 'import.cancel':'取消', 'import.busy':'正在导入…', 'import.summary':'包内容', 'import.positions':'岗位', 'import.commissions':'委托', 'import.milestones':'里程碑', 'import.dated':'含排期委托', 'import.iterations':'已验证实验', 'import.pending':'待确认', 'import.filtered':'过滤处数', 'import.legacy':'这是旧版导出包：可以导入，但旧包不包含公司计划、里程碑、任务排期和最近复盘，导入后需要重新制定这些内容。', 'import.missing':'包内缺少文档：', 'import.nameRequired':'请输入新公司名称', 'import.invalid':'请选择本插件导出的公司包（.company.json）', 'import.unsupported':'公司包数据版本较新，请先更新智能公司插件', 'import.tooLarge':'公司包超出 12 MB 上限', 'import.failed':'导入失败',
       'action.openPosition': '打开岗位会话',
       'action.spawnPosition': '新建岗位会话',
       'action.refresh': '刷新',
@@ -145,7 +145,7 @@ window.__ModuleLoader__.load({
       'action.openPartner': 'Open partner session',
       'action.create': 'Create AI company',
       'action.newCompany': 'New company',
-      'action.import': 'Import company pack', 'im.title': 'Feishu communications', 'im.intro': 'Connect a Feishu account and bot to exchange messages in real time. Group collaboration and document resources are here too.', 'im.howto': 'Connect Feishu', 'im.stepUser': 'Open Plugins → Feishu in DSH and sign in to authorize your Feishu user account.', 'im.stepBot': 'Open Plugins → Bots and add a Feishu / Lark bot using Scan to create. Approve message, event and required permissions once.', 'im.stepCheck': 'Click Refresh status. When the bot is ready, enable the live bridge to receive messages and wake the relevant sessions.', 'im.enable': 'Enable live bridge', 'im.disable': 'Disable live bridge', 'im.inUse': 'Used by another session', 'im.other': 'Used by another session', 'im.bridgeOther': 'The live bridge belongs to another session. Disable it in that company’s panel first.', 'im.starting': 'Starting…', 'im.working': 'Working…', 'im.bridgeOn': 'The Feishu live bridge is on. Private messages and group mentions will wake the partner.', 'im.bridgeOff': 'The Feishu live bridge is off. Existing authorization is kept.', 'im.pausedHint': 'Company is paused. Resume it before enabling the live bridge.', 'im.refresh': 'Refresh status', 'im.loading': 'Checking Feishu connection…', 'im.guide': 'Set up a bot (plugin route): open Plugins → Bots → Add bot → Feishu / Lark → Scan to create (recommended). Scan with the Feishu mobile app to request message, event and callback permissions once. You can also sign in with your Feishu user once from Plugins → Feishu. Then refresh this tab.', 'im.user': 'User account', 'im.authorized': 'Authorized user', 'im.bot': 'Bot', 'im.bridge': 'Live bridge', 'im.chat': 'Allowed groups', 'im.docs': 'Document resources', 'im.ready': 'ready', 'im.not': 'not ready', 'im.prefix': 'Bot plugin setup: Plugins → Bots → Add bot → Feishu/Lark → Scan to create. Permissions are requested once.', 'import.ask': 'Name the new company (must not already exist)',
+      'action.import': 'Import company pack', 'im.title': 'Feishu communications', 'im.intro': 'Connect a Feishu account and bot to exchange messages in real time. Group collaboration and document resources are here too.', 'im.howto': 'Connect Feishu', 'im.stepUser': 'Open Plugins → Feishu in DSH and sign in to authorize your Feishu user account.', 'im.stepBot': 'Open Plugins → Bots and add a Feishu / Lark bot using Scan to create. Approve message, event and required permissions once.', 'im.stepCheck': 'Click Refresh status. When the bot is ready, enable the live bridge to receive messages and wake the relevant sessions.', 'im.enable': 'Enable live bridge', 'im.disable': 'Disable live bridge', 'im.inUse': 'Used by another session', 'im.other': 'Used by another session', 'im.bridgeOther': 'The live bridge belongs to another session. Disable it in that company’s panel first.', 'im.starting': 'Starting…', 'im.working': 'Working…', 'im.bridgeOn': 'The Feishu live bridge is on. Private messages and group mentions will wake the partner.', 'im.bridgeOff': 'The Feishu live bridge is off. Existing authorization is kept.', 'im.pausedHint': 'Company is paused. Resume it before enabling the live bridge.', 'im.refresh': 'Refresh status', 'im.loading': 'Checking Feishu connection…', 'im.guide': 'Set up a bot (plugin route): open Plugins → Bots → Add bot → Feishu / Lark → Scan to create (recommended). Scan with the Feishu mobile app to request message, event and callback permissions once. You can also sign in with your Feishu user once from Plugins → Feishu. Then refresh this tab.', 'im.user': 'User account', 'im.authorized': 'Authorized user', 'im.bot': 'Bot', 'im.bridge': 'Live bridge', 'im.chat': 'Allowed groups', 'im.docs': 'Document resources', 'im.ready': 'ready', 'im.not': 'not ready', 'im.prefix': 'Bot plugin setup: Plugins → Bots → Add bot → Feishu/Lark → Scan to create. Permissions are requested once.',  'import.title':'Import company pack', 'import.hint':'Confirm the new company name to import. The original stays unchanged. The new company keeps its goals, rules, plan and tasks, and waits paused in handoff until you review members and confirm.', 'import.file':'Pack file', 'import.source':'Original company', 'import.nameLabel':'New company name', 'import.defaultName':'Imported company', 'import.confirm':'Confirm and import', 'import.cancel':'Cancel', 'import.busy':'Importing…', 'import.summary':'Pack contents', 'import.positions':'Positions', 'import.commissions':'Tasks', 'import.milestones':'Milestones', 'import.dated':'Dated tasks', 'import.iterations':'Supported experiments', 'import.pending':'Pending decisions', 'import.filtered':'Filtered occurrences', 'import.legacy':'This is an older export: it can be imported, but it does not contain the company plan, milestones, task dates or latest review. Those must be recreated after import.', 'import.missing':'Documents missing from pack: ', 'import.nameRequired':'Enter a new company name', 'import.invalid':'Choose a company pack exported by this plugin (.company.json)', 'import.unsupported':'This pack has a newer data version. Update the Agent Company plugin first.', 'import.tooLarge':'Company pack exceeds the 12 MB limit', 'import.failed':'Import failed',
       'action.openPosition': 'Open position session',
       'action.spawnPosition': 'New position session',
       'action.refresh': 'Refresh',
@@ -792,7 +792,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.15.0'
+    const clientVersion='1.16.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1463,6 +1463,34 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       )
     }
 
+    function ImportForm({ t, draft, onName, busy, error, onConfirm, onCancel }) {
+      const summary = draft.summary
+      const facts = [
+        [t('import.positions'), summary.positions], [t('import.commissions'), summary.commissions],
+        [t('import.milestones'), summary.milestones], [t('import.dated'), summary.dated],
+        [t('import.iterations'), summary.iterations], [t('import.pending'), summary.pending], [t('import.filtered'), summary.filtered],
+      ].filter(([, value]) => Number.isFinite(value))
+      return h('section', { className: 'ac-form', role: 'region', 'aria-label': t('import.title') },
+        h('h2', null, t('import.title')),
+        h('p', null, t('import.hint')),
+        h('div', { className: 'ac-row-sub' }, `${t('import.file')}：${draft.fileName}${draft.original ? ` · ${t('import.source')}：${draft.original}` : ''}`),
+        h('div', { className: 'ac-refs' }, h('b', null, t('import.summary')), facts.map(([label, value]) => h('span', { key: label, className: 'ac-count' }, `${label} ${value}`))),
+        summary.missing.length > 0 && h('p', { className: 'ac-row-sub' }, `${t('import.missing')}${summary.missing.join('、')}`),
+        summary.legacy && h('p', { className: 'ac-warn', role: 'note' }, t('import.legacy')),
+        h('div', { className: 'ac-form-row', style: { marginTop: 12 } },
+          h('input', {
+            className: 'ac-input', type: 'text', value: draft.name, maxLength: 80, disabled: busy,
+            placeholder: t('import.nameLabel'), 'aria-label': t('import.nameLabel'),
+            onChange: event => onName(event.target.value),
+            onKeyDown: event => { if (event.key === 'Enter' && !busy) onConfirm() },
+          }),
+          h('button', { type: 'button', className: 'ac-btn primary', disabled: busy, onClick: onConfirm }, busy ? t('import.busy') : t('import.confirm')),
+          h('button', { type: 'button', className: 'ac-btn', disabled: busy, onClick: onCancel }, t('import.cancel')),
+        ),
+        error && h('div', { role: 'alert', className: 'ac-error', style: { marginTop: 12, marginBottom: 0 } }, `${t('import.failed')}：${error}`),
+      )
+    }
+
     function UpdateControl({ t }) {
       const [phase, setPhase] = React.useState('idle')
       const [info, setInfo] = React.useState(null)
@@ -1872,6 +1900,9 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const [download, setDownload] = React.useState(null)
       const [creatingBusy, setCreatingBusy] = React.useState(false)
       const [createError, setCreateError] = React.useState('')
+      const [pendingImport, setPendingImport] = React.useState(null)
+      const [importBusy, setImportBusy] = React.useState(false)
+      const [importError, setImportError] = React.useState('')
       const [askBusy, setAskBusy] = React.useState({})
       const submitted = React.useRef(new Set())
       const lastPress = React.useRef(null)
@@ -1982,23 +2013,56 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       }
 
       const importCompany = async event => {
-        const file = event.target.files?.[0]
+        const input = event.currentTarget
+        const file = input.files?.[0]
         if (!file) return
-        setActionError('')
+        setActionError(''); setImportError('')
         try {
-          const pack = JSON.parse(await file.text())
-          if (!pack || pack.format !== 'agent-company' || pack.version !== 1) throw new Error('unsupported company pack')
-          let original = ''
-          try { original = JSON.parse(pack.files[0].content).name || '' } catch {}
-          const name = window.prompt(t('import.ask'), original ? `${original}（导入）` : '导入公司')
-          if (!name) return
-          const response = await fetch('company/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, pack }) })
-          const payload = await response.json().catch(() => null)
+          if (file.size > 12 * 1024 * 1024) throw new Error(t('import.tooLarge'))
+          let pack
+          try { pack = JSON.parse(await file.text()) } catch { throw new Error(t('import.invalid')) }
+          if (!pack || pack.format !== 'agent-company' || pack.version !== 1 || !Array.isArray(pack.files)) throw new Error(t('import.invalid'))
+          if (pack.inventory?.schema !== undefined && pack.inventory?.schema !== 2) throw new Error(t('import.unsupported'))
+          const ledgerFile = pack.files.find(item => item?.path === '.company/company.json' && typeof item.content === 'string')
+          if (!ledgerFile) throw new Error(t('import.invalid'))
+          let ledger
+          try { ledger = JSON.parse(ledgerFile.content) } catch { throw new Error(t('import.invalid')) }
+          const original = typeof ledger?.name === 'string' ? ledger.name.trim() : ''
+          const inventory = pack.inventory || {}, commissions = Array.isArray(ledger?.commissions) ? ledger.commissions : []
+          const countOf = (value, fallback) => Number.isFinite(value) ? value : Number.isFinite(fallback) ? fallback : null
+          const dated = commissions.filter(item => item?.startAt || item?.dueAt || item?.completedAt).length
+          const summary = {
+            positions: countOf(Array.isArray(ledger?.positions) ? ledger.positions.length : null, inventory.positions),
+            commissions: countOf(Array.isArray(ledger?.commissions) ? ledger.commissions.length : null, inventory.commissions),
+            milestones: countOf(Array.isArray(ledger?.plan?.milestones) ? ledger.plan.milestones.length : null, inventory.schema === 2 ? 0 : null),
+            dated: countOf(inventory.schema === 2 ? dated : null, inventory.datedCommissions),
+            iterations: countOf(ledger?.efficiency?.iterations?.length, inventory.iterations),
+            pending: countOf(inventory.pendingCount, null), filtered: countOf(inventory.redactedLines, null),
+            missing: Array.isArray(inventory.missing) ? inventory.missing.filter(item => typeof item === 'string') : [],
+            legacy: inventory.schema !== 2,
+          }
+          setCreating(false); setCreateError('')
+          setPendingImport({ pack, fileName: file.name, original, name: original ? `${original}（导入）` : t('import.defaultName'), summary })
+        } catch (error) { setPendingImport(null); setActionError(error?.message || String(error)) }
+        finally { input.value = '' }
+      }
+
+      const submitImport = async () => {
+        if (!pendingImport || importBusy) return
+        const name = pendingImport.name.trim()
+        if (!name) { setImportError(t('import.nameRequired')); return }
+        setImportBusy(true); setImportError('')
+        try {
+          const response = await fetch('company/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, pack: pendingImport.pack }) })
+          let payload = null
+          try { payload = await response.json() } catch { /* non-JSON failure is reported below */ }
           if (!response.ok || !payload || payload.ok !== true) throw new Error(payload?.error || `HTTP ${response.status}`)
           setSelectedDir(payload.dir)
+          setPendingImport(null)
+          setActionError('')
           reload()
-        } catch (error) { setActionError(error?.message || String(error)) }
-        finally { event.target.value = '' }
+        } catch (error) { setImportError(error?.message || String(error)) }
+        finally { setImportBusy(false) }
       }
 
       const header = h('div', { className: 'ac-head' },
@@ -2016,7 +2080,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           }, selected.company.paused ? t('action.resume') : t('action.pause')),
           h('button', {
             type: 'button', className: 'ac-btn' + (selected ? '' : ' primary'),
-            onClick: () => { setCreating(true); setCreateError('') },
+            onClick: () => { setPendingImport(null); setImportError(''); setCreating(true); setCreateError('') },
           }, selected ? t('action.newCompany') : t('action.create')),
           h('button', { type: 'button', className: 'ac-btn', onClick: () => document.getElementById('ac-import-file')?.click() }, t('action.import')),
           h('input', { id: 'ac-import-file', type: 'file', accept: '.json,application/json', style: { display: 'none' }, onChange: importCompany }),
@@ -2030,11 +2094,16 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         t, name: createName, onName: setCreateName, initial, onInitial: setInitial, busy: creatingBusy, error: createError,
         onConfirm: submitCreate, onCancel: () => { setCreating(false); setCreateError('') },
       })
+      const importBlock = pendingImport && h(ImportForm, {
+        t, draft: pendingImport, busy: importBusy, error: importError,
+        onName: name => setPendingImport(current => current ? { ...current, name } : current),
+        onConfirm: submitImport, onCancel: () => { setPendingImport(null); setImportError('') },
+      })
 
       if (!data && state.loading) {
         return h('div', { className: 'ac-page' },
           h('style', null, css),
-          h('div', { className: 'ac-inner' }, header, errorBanner, createBlock,
+          h('div', { className: 'ac-inner' }, header, errorBanner, createBlock, importBlock,
             h('div', { className: 'ac-empty' }, t('loading')),
           ),
         )
@@ -2044,7 +2113,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         return h('div', { className: 'ac-page' },
           h('style', null, css),
           h('div', { className: 'ac-inner' }, header, errorBanner,
-            createBlock || h('div', { className: 'ac-emptybox' },
+            createBlock, importBlock, !createBlock && !importBlock && h('div', { className: 'ac-emptybox' },
               h('h2', null, t('empty.title')),
               h('p', null, t('empty.body')),
               h('p', null, t('empty.hint')),
@@ -2090,6 +2159,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           header,
           errorBanner,
           createBlock,
+          importBlock,
           switcher,
           openAsks.length > 0 && h('section', { id: 'ac-queue', className: 'ac-card', style: { marginBottom: '16px' } },
             h('h2', null, company.name, ' · ', t('section.asks'), h('span', { className: 'ac-count' }, String(openAsks.length))),

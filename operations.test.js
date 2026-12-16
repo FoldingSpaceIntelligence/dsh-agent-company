@@ -115,6 +115,38 @@ test('local inventory is shared with members and owner, refreshed without writin
   assert.doesNotMatch(JSON.stringify(pack.data),/RESOURCES.md|示例目录/)
 })
 
+test('export/import HTTP round trip keeps the plan, milestones and task dates in a paused handoff', async t => {
+  const at = new Date().toISOString(), end = new Date(Date.now() + 86400000).toISOString()
+  const f = fixture(t, {
+    plan: { summary: '完成迁移验证', startAt: at, endAt: end, reviewEverySeconds: 600, updatedAt: at,
+      milestones: [{ id: 'g1-import', title: '验证公司包恢复', owner: 'pos-a', dueAt: end, status: 'active', note: '核对排期' }] },
+    commissions: [{ id: 'cm-import-check', title: '检查导入数据', detail: '恢复计划和日期', owner: 'partner',
+      status: 'active', createdAt: at, updatedAt: at, startAt: at, dueAt: end }],
+  })
+  const { registry } = teamHost(f)
+  const exported = await f.api({ action: 'export_pack' })
+  assert.equal(exported.status, 200)
+  const pack = exported.data.pack
+  const ledger = JSON.parse(pack.files.find(item => item.path === '.company/company.json').content)
+  assert.equal(pack.inventory.schema, 2)
+  assert.equal(pack.inventory.planMilestones, 1)
+  assert.equal(pack.inventory.datedCommissions, 1)
+  assert.deepEqual([ledger.plan.milestones[0].title, ledger.plan.milestones[0].dueAt], ['验证公司包恢复', end])
+  assert.deepEqual([ledger.commissions[0].startAt, ledger.commissions[0].dueAt], [at, end])
+  const imported = await f.api({ name: '迁移验收', pack }, 'owner', '/company/import')
+  assert.equal(imported.status, 200, JSON.stringify(imported.data))
+  const row = (await f.api()).data.companies.find(entry => entry.dir === imported.data.dir)
+  assert.ok(row, 'imported company is visible in state')
+  assert.equal(row.company.paused, true)
+  assert.equal(row.company.needsHandoff, true)
+  assert.notEqual(row.company.partner.sessionId, 'boss')
+  assert.equal(row.company.plan.milestones[0].title, '验证公司包恢复')
+  assert.equal(row.company.plan.milestones[0].dueAt, end)
+  assert.equal(row.company.commissions[0].startAt, at)
+  assert.equal(row.company.commissions[0].dueAt, end)
+  assert.ok(registry.list().some(workspace => workspace.path === fs.realpathSync(row.dir)))
+})
+
 test('local inventory omits raw notes, phone numbers, credentials, duplicate and invalid rows', async t => {
   const f = fixture(t)
   const file = path.resolve(f.file,'../../RESOURCES.md')

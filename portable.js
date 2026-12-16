@@ -136,6 +136,63 @@ function clean(value, stats, limit = 65536) {
   }
   return kept.join('\n')
 }
+const MASK = '[已过滤]'
+const FIELD_REDACTIONS = [
+  /-----BEGIN[\s\S]*?-----END[^-]{1,80}-----/g,
+  /\b(?:proxy-)?authorization\s*:\s*(?:basic|bearer|digest|negotiate|token)\s+[^\s，。；;]+/gi,
+  /\b(?:basic|bearer|digest|negotiate)\s+[A-Za-z0-9+/=_-]{8,}\b/gi,
+  /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,
+  /@[a-z0-9_.-]+/gi,
+  /[a-z][a-z0-9+.-]*:\/\/[^\s，。；;]+/gi,
+  /(?:file|data|mailto):[^\s，。；;]+/gi,
+  /www\.[^\s，。；;]+/gi,
+  /\blocalhost(?::\d+)?(?:[/?#][^\s，。；;]*)?/gi,
+  /\.{1,2}\/[^\s，。；;]*/g,
+  /~\/[^\s，。；;]*/g,
+  /\/(?:Users|home|private|Volumes|tmp|var|etc|opt|usr)\/[^\s，。；;]*/g,
+  /\b(?:\d{1,3}\.){3}\d{1,3}\b/g,
+  /\b[A-Za-z]:[\\/][^\s，。；;]*/g,
+  /\\+/g,
+  /%[a-f\d]{2}|\$\{|\$HOME|[<>]|[\p{Cc}\p{Cf}]/giu,
+  /(?:\d[\s().-]*){10,}/g,
+  /\d{6,}/g,
+  /[a-z\d_+-]{24,}/gi,
+  /\b(?:ask|session)-[\w-]+/gi,
+  /\b(?:ou|oc|on|om|cli|sk|pk|ghp|github_pat|xox[baprs])[_-][\w-]+/gi,
+  /(?:ignore (?:all |the )?(?:previous|prior)|system prompt|do not ask|run (?:this|the) command|company_(?:open|resume|bind|alarm))/gi,
+  /(?:忽略|无视)[^。；\n]{0,24}(?:指令|规则|要求)/g,
+  /(?:姓名|电话|手机号?|邮箱|地址|住址|身份证号?|护照号?|银行卡号?|微信号?|账号|帐号|账户|联系人|负责人|老板|对接人|群聊|群名|私聊|聊天内容)\s*[:：]\s*[^\n，。；;]{1,80}/g,
+  /(?:张|王|李|赵|刘|陈|杨|黄|周|吴|徐|孙|胡|朱|高|林|何|郭|马|罗|梁|宋|郑|谢|韩|唐|冯|于|董|萧|程|曹|袁|邓|许|傅|沈|曾|彭|吕|苏|卢|蒋|蔡|贾|丁|魏|薛|叶|阎|余|潘|杜|戴|夏|钟|汪|田|任|姜|范|方|石|姚|谭|廖|邹|熊|金|陆|郝|孔|白|崔|康|毛|邱|秦|江|史|顾|侯|邵|孟|龙|万|段|雷|钱|汤|尹|黎|易|常|武|乔|贺|赖|龚|文)(?:总|老师|先生|女士|同学)/g,
+  /(?:\b(?:password|passwd|pwd|secret|token|bearer|credential|api[_ -]?key|access[_ -]?key|private[_ -]?key|cookie|authorization|auth|session(?:id)?|webhook|login|logon|oauth|otp|pin|passcode|mfa|2fa|sid|uid)\b|密码|口令|验证码|密钥|秘钥|私钥|令牌|凭据|凭证|授权码|登录资料|登录信息)\s*(?:[:=：]\s*|\bis\s+|(?:是|为)\s*)[^\s，。；;]{1,160}/gi,
+  /(?:密码|口令|验证码|密钥|秘钥|私钥|令牌|凭据|凭证|授权码|登录资料|登录信息)\s+(?![:=：是])[^\s，。；;]{1,160}/g,
+  /\b(?:bearer|token|secret|api[_ -]?key|access[_ -]?key|private[_ -]?key|password|passwd|pwd|cookie|login|oauth|otp|pin|passcode)\b\s+(?![:=：])[^\s，。；;]{1,160}/gi,
+  /\b(?:phone|address|email|contact|name|owner|user|chat|group|approval|approved|consent|answer)\b\s*(?:is|are|was|were|[:=：])\s*[^\s，。；;]{1,160}/gi,
+]
+// Documents keep the conservative whole-line filter. Structured business
+// fields try it first, then mask only concrete secrets/PII when one ordinary
+// word (for example a product name) would otherwise erase the entire value.
+function field(value, stats, limit = 65536) {
+  if (value == null) return ''
+  check(typeof value === 'string' && value.length <= limit && value.isWellFormed(), '文本字段类型、编码或长度错误')
+  const trial = { redactedLines: 0, exclude: stats.exclude }
+  const strict = clean(value, trial, limit)
+  if (strict.trim() || !value.trim()) { stats.redactedLines += trial.redactedLines; return strict }
+  let result = value
+  let masked = 0
+  const mask = () => { masked++; return MASK }
+  if (stats.exclude) result = result.replace(new RegExp(stats.exclude.source, 'gu'), mask)
+  for (const pattern of FIELD_REDACTIONS) result = result.replace(pattern, mask)
+  // The two path/id patterns also treat ordinary slashes such as "图/视频"
+  // as a path. Concrete paths, URLs and long identifiers are already masked.
+  const textSensitive = SENSITIVE.filter((_, index) => ![3, 4].includes(index))
+  for (const pattern of textSensitive) result = result.replace(new RegExp(pattern.source, pattern.flags.replace('g', '') + 'g'), mask)
+  if (textSensitive.some(pattern => pattern.test(result.normalize('NFKC'))) || stats.exclude?.test(result.normalize('NFKC'))) {
+    stats.redactedLines += Math.max(1, masked)
+    return ''
+  }
+  stats.redactedLines += masked
+  return result
+}
 function document(text, stats) {
   const content = text.startsWith(BANNER) ? text.slice(BANNER.length) : text
   return BANNER + clean(content, stats, MB)
@@ -189,9 +246,47 @@ function checkFlow(positions, commissions) {
 
 // Both directions construct the same schema from scratch. Never merge a source
 // object into host state, including nested policy, factor or assignment objects.
-function project(raw, stats) {
+function snapshotTime(value) {
+  if (value == null || value === '') return ''
+  check(typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?(?:Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value)), '台账时间格式不合法')
+  return value
+}
+function projectPlan(raw, stats, text, roleIds) {
+  if (!record(raw)) return null
+  const startAt = snapshotTime(raw.startAt), endAt = snapshotTime(raw.endAt), updatedAt = snapshotTime(raw.updatedAt) || startAt
+  if (!startAt || !endAt || Date.parse(endAt) <= Date.parse(startAt)) return null
+  const used = new Set()
+  const milestones = rows(raw.milestones ?? []).slice(0, 80).map((item, i) => {
+    check(record(item), '里程碑记录有误')
+    let key = typeof item.id === 'string' && /^[a-z][a-z0-9_-]{0,95}$/i.test(item.id) &&
+      !/(?:session|cookie|password|secret|token|bearer|api-?key|\d{10,})/i.test(item.id) && !used.has(item.id) ? item.id : ''
+    if (!key) { key = `ms-${i + 1}`; let n = 2; while (used.has(key)) key = `ms-${i + 1}-${n++}` }
+    used.add(key)
+    const due = item.dueAt == null || item.dueAt === '' ? '' : snapshotTime(item.dueAt)
+    return {
+      id: key, title: text(item.title, 200) || '待复核里程碑',
+      owner: item.owner === 'partner' || roleIds.has(item.owner) ? item.owner : 'partner',
+      dueAt: due, status: ['planned', 'active', 'done', 'blocked'].includes(item.status) ? item.status : 'planned',
+      note: text(item.note, 500),
+    }
+  })
+  return {
+    summary: text(raw.summary, 2000), startAt, endAt,
+    reviewEverySeconds: Math.max(120, Math.min(86400, Number(raw.reviewEverySeconds) || 600)),
+    milestones, updatedAt,
+  }
+}
+function projectReview(raw, stats, text) {
+  if (!record(raw)) return null
+  const at = snapshotTime(raw.at)
+  if (!at) return null
+  const result = text(raw.result, 800), gap = text(raw.gap, 500), next = text(raw.next, 500)
+  if (!result && !gap && !next) return null
+  return { revision: count(raw.revision ?? 0), at, result, gap, next }
+}
+function project(raw, stats, schema = 1) {
   check(record(raw) && (raw.version ?? 1) === 1 && typeof raw.name === 'string' && raw.name.trim(), '公司台账或版本无效')
-  const text = (value, limit) => clean(value, stats, limit)
+  const text = (value, limit) => schema === 2 ? field(value, stats, limit) : clean(value, stats, limit)
   const p = raw.policy ?? {}, e = raw.efficiency ?? {}
   check(record(p) && record(e) && record(p.rules ?? {}) && record(e.factors ?? {}))
   const policy = { goal: text(p.goal, 800), accept: text(p.accept, 800), stretch: text(p.stretch, 800), revision: count(p.revision ?? 0), rules: {} }
@@ -202,13 +297,19 @@ function project(raw, stats) {
   const commissions = rows(raw.commissions).map(row => {
     const deps = row.dependsOn ?? []
     check(Array.isArray(deps) && deps.length <= 10000 && ['active', 'paused', 'blocked', 'done'].includes(row.status), '委托状态或依赖无效')
-    return {
+    const base = {
       id: id(row.id, 'cm'), title: text(row.title) || '待复核委托', detail: text(row.detail), status: row.status,
       owner: row.owner ?? 'partner', dependsOn: [...new Set(deps.map(key => id(key, 'cm')))],
       progress: text(row.progress, 800), source: text(row.source, 800), next: text(row.next, 500), evidence: text(row.evidence, 1500), ...dates(row),
     }
+    if (schema === 2) for (const key of ['startAt', 'dueAt', 'completedAt', 'reportedAt']) {
+      const value = snapshotTime(row[key])
+      if (value) base[key] = value
+    }
+    return base
   })
   checkFlow(positions, commissions)
+  const roleIds = new Set(positions.map(item => item.id))
   const factors = {}
   for (const key of ['model', 'tools', 'data', 'feedback']) {
     const item = e.factors?.[key]
@@ -218,8 +319,9 @@ function project(raw, stats) {
   }
   const iterations = rows(e.iterations).map(row => {
     check(['running', 'validated', 'refuted'].includes(row.verdict), '迭代结论不合法')
+    const before = stats.redactedLines
     const evidence = text(row.evidence, 1500)
-    const verdict = evidence.trim() ? row.verdict : 'running'
+    const verdict = evidence.trim() && stats.redactedLines === before && !evidence.includes(MASK) ? row.verdict : 'running'
     return {
       id: id(row.id, 'it'), title: text(row.title, 200) || '待复核实验', hypothesis: text(row.hypothesis, 1000), action: text(row.action, 1000),
       evidence, verdict, reusable: verdict !== 'running' && row.reusable === true, ...dates(row, verdict !== 'running'),
@@ -227,21 +329,31 @@ function project(raw, stats) {
   })
   unique(iterations)
   const pendingCount = count((raw.needsHandoff === true ? raw.handoff?.pendingCount ?? 0 : 0) + rows(raw.asks).filter(item => item.status === 'open').length)
-  return {
+  const result = {
     version: 1, name: text(raw.name).trim() || '待复核公司', ...dates(raw), dir: null,
     paused: true, autoContinue: false, needsHandoff: true, partner: { name: 'AI 合伙人', sessionId: null },
     initialRequest: text(raw.initialRequest), initialSource: raw.initialSource === 'owner' ? 'owner' : 'commission',
     policy, positions, commissions, efficiency: { factors, iterations, note: text(e.note, 1200) },
     asks: [], decisions: [], history: [], handoff: { notice: NOTICE, pendingCount, omissions: [...OMISSIONS] },
   }
+  if (schema === 2) {
+    const plan = projectPlan(raw.plan, stats, text, roleIds)
+    if (plan) result.plan = plan
+    const review = projectReview(raw.partnerReview, stats, text)
+    if (review) result.partnerReview = review
+  }
+  return result
 }
 
-function build(ledger, docs, stats) {
+function build(ledger, docs, stats, schema = 2) {
   const files = [[LEDGER, JSON.stringify(ledger, null, 2) + '\n'], ...docs].map(([name, content]) => {
     check(bytes(content) <= LIMITS.get(name), '迁移文件超出大小上限')
     return { path: name, content, sha256: hash(content) }
   })
   const inventory = {
+    ...(schema === 2 ? { schema: 2, planMilestones: ledger.plan?.milestones?.length || 0,
+      datedCommissions: ledger.commissions.filter(item => item.startAt || item.dueAt || item.completedAt).length,
+      hasLatestReview: Boolean(ledger.partnerReview) } : {}),
     positions: ledger.positions.length, commissions: ledger.commissions.length, iterations: ledger.efficiency.iterations.length,
     pendingCount: ledger.handoff.pendingCount, redactedLines: count(stats.redactedLines),
     included: files.map(item => item.path), missing: DOCS.filter(name => !docs.has(name)),
@@ -257,12 +369,12 @@ export function packCompany(dir) {
   directory(path.join(root, '.company'))
   const raw = parse(readFile(path.join(root, LEDGER), LIMITS.get(LEDGER)))
   const stats = { redactedLines: 0, exclude: exclusions(raw) }, docs = new Map()
-  const ledger = project(raw, stats)
+  const ledger = project(raw, stats, 2)
   for (const name of DOCS) {
     const value = readFile(path.join(root, name), LIMITS.get(name), true)
     if (value !== null) docs.set(name, document(value, stats))
   }
-  return build(ledger, docs, stats)
+  return build(ledger, docs, stats, 2)
 }
 
 export function readPack(source) {
@@ -272,6 +384,7 @@ export function readPack(source) {
 
 export function restoreCompany(pack, targetDir) {
   check(record(pack) && pack.format === 'agent-company' && pack.version === 1, '不支持的迁移包格式或版本')
+  check(pack.inventory?.schema === undefined || pack.inventory?.schema === 2, '不支持的公司包数据版本')
   check(Array.isArray(pack.files) && pack.files.length > 0 && pack.files.length <= LIMITS.size)
   check(bytes(JSON.stringify(pack)) <= PACKAGE_LIMIT, '迁移包超出大小上限')
   const inputs = new Map()
@@ -282,11 +395,12 @@ export function restoreCompany(pack, targetDir) {
   }
   check(inputs.has(LEDGER), '缺少台账')
   const stats = { redactedLines: 0 }, docs = new Map()
-  const ledger = project(parse(inputs.get(LEDGER)), stats)
+  const schema = pack.inventory?.schema === 2 ? 2 : 1
+  const ledger = project(parse(inputs.get(LEDGER)), stats, schema)
   for (const name of DOCS) if (inputs.has(name)) docs.set(name, document(inputs.get(name), stats))
   // A checksum alone cannot prevent a sender from recomputing it. Require the
   // entire package (also every nested field) to equal a fresh safe projection.
-  const safe = build(ledger, docs, { redactedLines: pack.inventory?.redactedLines })
+  const safe = build(ledger, docs, { redactedLines: pack.inventory?.redactedLines }, schema)
   check(!stats.redactedLines && isDeepStrictEqual(pack, safe), '迁移包校验失败：非白名单内容或 SHA-256 不匹配')
   const root = destination(targetDir)
   fs.mkdirSync(root, { mode: 0o700 }) // exclusive; no merge, overwrite or recursive removal

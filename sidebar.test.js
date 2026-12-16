@@ -4,6 +4,12 @@ import {pathToFileURL} from 'node:url'
 import {diagnostic} from './efficiency.js'
 import {readFileSync} from 'node:fs'
 const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
+test('company import uses an inline panel instead of unsupported browser prompt', () => {
+  const source = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+  assert.doesNotMatch(source, /window\.prompt\(/)
+  assert.match(source, /function ImportForm\(/)
+  assert.match(source, /pack\.inventory\?\.schema !== undefined && pack\.inventory\?\.schema !== 2/)
+})
 test('sidebar and company page: 24h approvals, paused teams, answers, withdrawals and stale states',async()=>{
   let module, state, zh
   globalThis.window={__ModuleLoader__:{load:m=>{module=m}}}
@@ -30,7 +36,7 @@ test('sidebar and company page: 24h approvals, paused teams, answers, withdrawal
   for (const s of ['实际能力','AI 基建完善度','模型与 Token 路由','信息同步','IM 系统接入','待测']) assert.ok(output.includes(s),s)
   const cardOutput=JSON.stringify(card.tag({...card.props,brain:{lab,review:{focus:'获客成交',rows:[{name:'客户需求'}]}}}))
   for (const s of ['经营命脉','获客成交','客户需求','Business outcomes']) assert.ok(!cardOutput.includes(s),s)
-  assert.equal(inner.children[4].props.id,'ac-queue');assert.equal(inner.children[4].children[0].children[0],'B')
+  const queue=inner.children.find(child=>child?.props?.id==='ac-queue');assert.ok(queue);assert.equal(queue.children[0].children[0],'B')
   state.data.companies[1].company.asks[0].status='answered';assert.equal(pulse(true).children[0],'待审批 2')
   state.error='offline';assert.equal(pulse(true).children[0],'待审批 2 !')
   state.error=null;state.data.reviewTime=true;state.data.companies[2]=team('C','withdrawn','answered')
