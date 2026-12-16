@@ -19,7 +19,7 @@
    ```
 
    DSH 会通过 Git 读取仓库根目录的 `index.json`。（备用直接 JSON 地址：`https://cdn.jsdelivr.net/gh/FoldingSpaceIntelligence/dsh-agent-company@main/index.json`；镜像有分支缓存，可能滞后；浏览器访问 raw.githubusercontent.com 在部分网络不可用。）
-3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.13.1`。
+3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.14.0`。
 4. **以后更新**：打开「智能公司」→ 点 **检查更新** → 看到 `发现新版本 vX.Y.Z` 后点 **更新到 vX.Y.Z**。DSH 插件管理器会从 GitHub 拉取固定提交并替换代码，随后 HMR 自动重载插件与面板（页面可能回到会话页，再点一次「智能公司」即可）。不需要下载或传任何压缩包，也不需要到社区目录找插件。
 5. 已是最新时显示 `已是最新 vX.Y.Z`。
 

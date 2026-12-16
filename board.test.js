@@ -20,7 +20,7 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   module.factory(() => react).apply({ effect: fn => fn(), locale: { register: (_name, data) => { zh = data.zh }, bind: () => t }, slots: { inject: (_name, fn) => fn(), register: (slot, component) => { slots[slot.name] = component } } })
   const now = Date.now(), iso = n => new Date(n).toISOString()
   const company = {
-    name: '画板样例', paused: false, partner: { id: 'partner', name: '合伙人', sessionId: 'boss' },
+    name: '画板样例', dir: 'sample', paused: false, partner: { id: 'partner', name: '合伙人', sessionId: 'boss' },
     positions: [{ id: 'pos-a', name: '质检', sessionId: 'role' }], asks: [], decisions: [],
     policy: { revision: 2, goal: '验证画板', accept: '有证据', stretch: '', rules: { research: 'ai', draft: 'ai', test: 'ai', download: 'human' } },
     partnerReview: { revision: 1, at: iso(now), result: '22:02 复盘：1) 已核实 title 脚本 2 正例/38 变异通过，版本 5.4.0 未下载。2) Storefront 未回传，删除 0 份。', gap: 'G1 首要瓶颈是主题库已满。营销 P1 暂缓到 G1 后；由负责人确认。G2 缺沙盒配置。iOS 0.1.82 仍待审。', next: '1) 按已批范围清理 15 份稿，再复验。2) 不下载 Liquid 5.4.0。' },
@@ -36,7 +36,7 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
       { id: 'j3', title: '未排期任务', owner: 'pos-a', status: 'blocked', createdAt: iso(now - 2 * 86400000), updatedAt: iso(now - 86400000) },
     ],
   }
-  state = { data: { reviewTime: false, companies: [{ dir: 'sample', company, context: { sections: [], resources: { rows: [] } } }] } }
+  state = { data: { reviewTime: false, companies: [{ dir: 'sample', company, context: { sections: [], resources: { rows: [], skipped: [8, 12, 43], error: null } } }] } }
   const walk = (node, visit) => { if (Array.isArray(node)) return node.forEach(child => walk(child, visit)); if (!node || typeof node !== 'object') return; visit(node); (node.children || []).forEach(child => walk(child, visit)) }
   const find = (root, name) => { let found; walk(root, node => { if (!found && typeof node.tag === 'function' && node.tag.name === name) found = node }); return found }
   const nodes = tree => { const values = []; walk(tree, node => { if (node.tag) values.push(node) }); return values }
@@ -167,6 +167,27 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
     react.useEffect = inertEffect
     if (savedFetch === undefined) delete globalThis.fetch
     else globalThis.fetch = savedFetch
+  }
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const store = new Map()
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)) } })
+  try {
+    let resource = find(contextRoot, 'ResourceLibrary')
+    let resourceTree = nodes(resource.tag(resource.props))
+    assert.ok(resourceTree.some(node => hasClass(node, 'ac-resource-warning')), 'resource skip warning is visible before dismissal')
+    const dismiss = resourceTree.find(node => node.tag === 'button' && node.props?.['aria-label'] === '关闭提示')
+    assert.ok(dismiss, 'resource warning has an accessible close button')
+    dismiss.props.onClick()
+    const storageKey = 'agent-company:resource-warning:sample'
+    assert.equal(store.get(storageKey), 'skipped:8,12,43')
+    resourceTree = nodes(resource.tag(resource.props))
+    assert.ok(!resourceTree.some(node => hasClass(node, 'ac-resource-warning')) && !textOf(resourceTree).includes('跳过'), 'dismissed warning and skipped-count reminder stay hidden')
+    resource.props.lib.skipped = [8, 12, 43, 50]
+    resourceTree = nodes(resource.tag(resource.props))
+    assert.ok(resourceTree.some(node => hasClass(node, 'ac-resource-warning')), 'a changed warning reappears so new problems are not hidden')
+  } finally {
+    if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage)
+    else delete globalThis.localStorage
   }
 
   company.plan.endAt = iso(now + 25 * 86400000)

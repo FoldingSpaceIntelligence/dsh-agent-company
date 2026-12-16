@@ -249,7 +249,7 @@ window.__ModuleLoader__.load({
       'ask.withdrawn':'已撤下 · 未授权', 'ask.manual':'本人操作', 'ask.wait':'5 分钟未回复，飞书私信提醒一次', 'ask.off':'飞书提醒未启用', 'ask.replied':'会话已有回复，已停催', 'ask.sendingDM':'飞书发送中，尚未确认', 'ask.sentDM':'飞书已接收提醒', 'ask.noDM':'飞书未确认送达，请核对通道',
       'lib.empty':'暂无可展示资源', 'lib.omitted':'跳过',
       'lib.title':'资源库', 'lib.search':'搜索资源、用途、入口或责任岗', 'lib.all':'全部分类', 'lib.status':'全部状态', 'lib.category':'分类', 'lib.clear':'清除筛选', 'lib.none':'没有匹配项',
-      'lib.hint':'统一上下文 · 由责任岗维护本机 RESOURCES.md，登记不等于授权，不随公司包迁移。', 'lib.missing':'尚未建库。请在公司目录新建 RESOURCES.md，按下方表头登记。', 'lib.unavailable':'资源库无法读取，请检查本机文件。', 'lib.format':'资源表格式异常，请核对表头及分隔行。', 'lib.skipped':'以下行因格式、重复或敏感信息未载入：', 'lib.entry':'入口 / 依据', 'lib.next':'限制 / 下一步', 'lib.checked':'核对',
+      'lib.hint':'统一上下文 · 由责任岗维护本机 RESOURCES.md，登记不等于授权，不随公司包迁移。', 'lib.missing':'尚未建库。请在公司目录新建 RESOURCES.md，按下方表头登记。', 'lib.unavailable':'资源库无法读取，请检查本机文件。', 'lib.format':'资源表格式异常，请核对表头及分隔行。', 'lib.skipped':'以下行因格式、重复或敏感信息未载入：', 'lib.dismiss':'关闭提示', 'lib.entry':'入口 / 依据', 'lib.next':'限制 / 下一步', 'lib.checked':'核对',
       'ask.review': '去拍板', 'ask.dismiss': '关闭回执', 'ask.recordOnly': '点选即提交一个答案。公司暂停中，只记录本次答复，不唤醒岗位。', 'map.locate': '定位起点',
       'ask.instant': '点选即提交一个答案，并通知提问岗位继续。只对本次有效。', 'ask.sending': '正在提交…',
       'ask.sent': '已发至提问会话', 'ask.scheduled': '已安排唤醒提问会话', 'ask.paused': '公司暂停中，未唤醒', 'ask.failed': '未确认送达，请在岗位会话中核对', 'ask.unbound': '原岗位会话已解绑，未转交其他人',
@@ -283,7 +283,7 @@ window.__ModuleLoader__.load({
       'ask.withdrawn':'Withdrawn · no approval', 'ask.manual':'Action required', 'ask.wait':'One Feishu DM after 5 minutes without a reply', 'ask.off':'Feishu reminders disabled', 'ask.replied':'Session reply received; reminders stopped', 'ask.sendingDM':'Feishu delivery pending', 'ask.sentDM':'Accepted by Feishu', 'ask.noDM':'Feishu delivery unconfirmed; check channel',
       'lib.empty':'No resources available', 'lib.omitted':'Skipped',
       'lib.title':'Resource library', 'lib.search':'Find resources, uses, locations or owners', 'lib.all':'All categories', 'lib.status':'All statuses', 'lib.category':'Category', 'lib.clear':'Clear filters', 'lib.none':'No matches',
-      'lib.hint':'Unified context · Owners maintain RESOURCES.md locally. Entries grant no access and are excluded from company packs.', 'lib.missing':'Create RESOURCES.md in the company folder using the header below.', 'lib.unavailable':'Cannot read the local library.', 'lib.format':'Check the table header and separator.', 'lib.skipped':'Skipped malformed, duplicate or sensitive lines: ', 'lib.entry':'Location / evidence', 'lib.next':'Limits / next step', 'lib.checked':'Checked',
+      'lib.hint':'Unified context · Owners maintain RESOURCES.md locally. Entries grant no access and are excluded from company packs.', 'lib.missing':'Create RESOURCES.md in the company folder using the header below.', 'lib.unavailable':'Cannot read the local library.', 'lib.format':'Check the table header and separator.', 'lib.skipped':'Skipped malformed, duplicate or sensitive lines: ', 'lib.dismiss':'Dismiss warning', 'lib.entry':'Location / evidence', 'lib.next':'Limits / next step', 'lib.checked':'Checked',
       'ask.review': 'Review request', 'ask.dismiss': 'Dismiss receipt', 'ask.recordOnly': 'Click one answer to record it. Company paused; no wake will be sent.', 'map.locate': 'Go to origin',
       'ask.instant': 'Click one answer to submit it and notify the requester. This case only.', 'ask.sending': 'Sending…',
       'ask.sent': 'Sent to the requesting session', 'ask.scheduled': 'Wake scheduled', 'ask.paused': 'Company paused, no wake', 'ask.failed': 'Delivery not confirmed. Check the requesting session.', 'ask.unbound': 'Original session unbound. Not forwarded.',
@@ -622,6 +622,10 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
 .ac-im-resources > b { display:block; margin-bottom:4px }
 @container (max-width:640px) { .ac-context-tabs { width:100% } .ac-im-status { grid-template-columns:minmax(0,1fr) } }
 .ac-library > :not(header):not([hidden]) { margin-top:12px }
+.ac-resource-warning { display:flex; align-items:flex-start; gap:10px }
+.ac-resource-warning > span { flex:1; min-width:0 }
+.ac-resource-warning > button { flex:none; border:0; background:transparent; color:inherit; cursor:pointer; font:inherit; font-size:16px; line-height:1.2; padding:0 2px; border-radius:5px }
+.ac-resource-warning > button:hover,.ac-resource-warning > button:focus-visible { background:color-mix(in srgb,currentColor 12%,transparent); outline:none }
 .ac-library .ac-refs { margin-top:8px }
 .ac-library .ac-brain { margin-block:12px }
 .ac-library select.ac-input { flex:0 1 auto; max-width:100% }
@@ -786,7 +790,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.13.1'
+    const clientVersion='1.14.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1080,10 +1084,17 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
 
     const restoreHelp = t => h('div', { className:'ac-full-text' },t('handoff.path'),h('br'),h('code',null,'company_setup({"source":"/path/Company.company.json","name":"NewCompany"})'))
 
-    function ResourceLibrary({ lib, t }) {
+    function ResourceLibrary({ lib, t, scope }) {
       const [search, setSearch] = React.useState('')
       const [category, setCategory] = React.useState('')
       const [status, setStatus] = React.useState('')
+      const warningSignature = lib ? `skipped:${(lib.skipped || []).join(',')}` : ''
+      const [dismissedKey, dismiss] = React.useState(() => {
+        try {
+          const storageKey = `agent-company:resource-warning:${scope || ''}`
+          return typeof localStorage !== 'undefined' && localStorage.getItem(storageKey) === warningSignature ? warningSignature : ''
+        } catch { return '' }
+      })
       const grid = React.useRef(null)
       React.useEffect(() => {
         if (category && !lib?.rows.some(r => r.category === category)) setCategory('')
@@ -1092,6 +1103,12 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       React.useEffect(() => { if (grid.current) grid.current.scrollTop = 0 }, [search,category,status])
       if (!lib) return null
       const { rows, skipped, error } = lib
+      const dismissed = dismissedKey === warningSignature
+      const dismissWarning = () => {
+        const key = warningSignature
+        dismiss(key)
+        try { localStorage.setItem(`agent-company:resource-warning:${scope || ''}`, key) } catch { /* optional browser storage */ }
+      }
       const options = prop => [...new Set(rows.map(r => r[prop]))]
       const query = search.toLowerCase().trim()
       const matches = rows.filter(r => (!category || category === r.category) && (!status || status === r.status) &&
@@ -1100,11 +1117,13 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         h('option',{ value:'' },label), options(prop).map(x => h('option',{ key:x,value:x },x)))
       return h('div', null,
         h('div', {className:'ac-refs'},
-          skipped.length > 0 && h('span',{className:'ac-count'},`${t('lib.omitted')} ${skipped.length}`),
+          skipped.length > 0 && !dismissed && h('span',{className:'ac-count'},`${t('lib.omitted')} ${skipped.length}`),
           error ? ` · ${t(`lib.${error}`)}` : options('status').map(x => h('span',{key:x,className:'ac-count'},`${x} ${rows.filter(r => r.status === x).length}`))),
         h('div',{className:'ac-row-sub'},t('lib.hint')),
         (error === 'missing' || error === 'format') && h('pre',{className:'ac-full-text'},'| 分类 | 资源 | 用途 | 入口或依据 | 责任岗 | 状态 | 限制或下一步 | 核对日期 |\n|---|---|---|---|---|---|---|---|\n| 示例 | 资料库 | 查资料 | docs/ | 合伙人 | 待核实 | 确认权限 | 2026-01-01 |'),
-        skipped.length > 0 && h('div',{role:'status',className:'ac-warn'},t('lib.skipped'),skipped.join(', ')),
+        skipped.length > 0 && !dismissed && h('div',{role:'status',className:'ac-warn ac-resource-warning'},
+          h('span',null,t('lib.skipped'),skipped.join(', ')),
+          h('button',{type:'button',onClick:dismissWarning,'aria-label':t('lib.dismiss'),title:t('lib.dismiss')},'×')),
         !error && !rows.length && h('div',{role:'status'},t('lib.empty')),
         rows.length > 0 && h('div',{className:'ac-brain'},
           h('input',{className:'ac-input',type:'search',value:search,'aria-label':t('lib.search'),placeholder:t('lib.search'),onChange:e => setSearch(e.target.value)}),
@@ -1315,7 +1334,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
               roles.filter(r => viewed.roles.includes(r.id)).map(r => h('button', { key:r.id, type:'button', className:'ac-doclink', onClick: () => choose(r) }, r.name)),
               viewed.jobs.map(id => byId.get(id)).filter(Boolean).map(jump)),
             h('div', { className: 'ac-section-body', tabIndex: 0 }, page.loading ? '…' : page.error || page.body || '—'))),
-        h('div',{id:'ac-context-resources',role:'tabpanel','aria-labelledby':'ac-context-tab-resources',hidden:pane !== 'resources'}, h(ResourceLibrary,{lib:doc.resources,t})),
+        h('div',{id:'ac-context-resources',role:'tabpanel','aria-labelledby':'ac-context-tab-resources',hidden:pane !== 'resources'}, h(ResourceLibrary,{lib:doc.resources,t,scope:c.dir})),
         h('div',{id:'ac-context-feishu',role:'tabpanel','aria-labelledby':'ac-context-tab-feishu',hidden:pane !== 'feishu'}, pane === 'feishu' && h(FeishuPanel,{t,company:c})))
       return h(React.Fragment,null,context,h('section', { className: 'ac-card ac-map' },
         h('nav', {className:'ac-refs', style:{marginBottom:14}, 'aria-label':t('map.title')},

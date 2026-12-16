@@ -644,6 +644,7 @@ test('new company template schedules the first partner review after 3 hours', t 
   assert.equal(Date.parse(firstReview.dueAt) - start, 3 * 3600000)
   assert.equal(Date.parse(company.plan.endAt) - Date.parse(company.plan.startAt), 3 * 86400000)
   assert.match(fs.readFileSync(path.join(dir, 'UNIFIED-CONTEXT.md'), 'utf8'), /3小时就是一个有效时间点/)
+  assert.match(fs.readFileSync(path.join(dir, 'UNIFIED-CONTEXT.md'), 'utf8'), /第一性原则[\s\S]*奥卡姆剃刀[\s\S]*独立完成、交付、验收并结算/)
 })
 
 test('owner feedback goes directly to the partner queue and allows consecutive messages', async t => {
@@ -700,6 +701,13 @@ test('partner opens a position with a real bound session; members cannot open po
   const partnerPrompt = f.prompt('boss')
   assert.match(partnerPrompt, /最高运营决策者/)
   assert.match(partnerPrompt, /任何目标或验收标准的修改/)
+  assert.match(partnerPrompt, /第一性原则/)
+  assert.match(partnerPrompt, /奥卡姆剃刀/)
+  assert.match(partnerPrompt, /独立完成、交付、验收和结算/)
+  assert.match(partnerPrompt, /围绕确认的目标自主持续运转/)
+  const positionPrompt = f.prompt('role')
+  assert.match(positionPrompt, /第一性原则/)
+  assert.match(positionPrompt, /奥卡姆剃刀/)
   assert.doesNotMatch(partnerPrompt, /重大变更/)
   await assert.rejects(f.call('add_position', { name: '越权岗位', responsibility: '不应创建' }, 'role'), /合伙人/)
   const created = [], renamed = []
