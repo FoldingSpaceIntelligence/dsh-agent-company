@@ -585,6 +585,45 @@ export function apply(ctx, config) {
     }
   }
 
+  async function notifyPartnerFeedback(company, feedback) {
+    const sessionId = text(company.partner?.sessionId)
+    if (!sessionId) return { delivery: 'unbound', error: '合伙人尚未绑定会话' }
+    if (company.paused || !company.autoContinue) return { delivery: 'paused', error: '公司已暂停，反馈仅保存，未发送到合伙人会话' }
+    const prompt = [
+      `【智能公司 · 老板反馈】「${company.name}」的老板刚从面板直接给你一条反馈：`,
+      feedback.message,
+      `你是公司在老板不在时的最高运营决策者。请先调用 company_status、company_context 核对最新事实；在已确认目标和现行规则内直接承接：调整优先级、计划、分工、岗位/进程与下一步，不必逐项请示。`,
+      `涉及目标或验收变更、系统权限、账号授权、付款、对外发布/外联、密钥隐私或不可逆风险时，仍按现行边界请老板拍板。`,
+      `执行后调用 company_plan_update 的 review 写出可核实结果、目标差距、下一步；revision 以 company_status 读到的最新老板反馈版本为准（本条为 ${feedback.revision}）。`,
+    ].join('\n')
+    const controller = ctx.get('sessionController')
+    if (typeof controller?.prompt === 'function') {
+      try {
+        // One delivery channel only: a lost receipt must never replay through a second API.
+        const receipt = await controller.prompt({
+          sessionId, requestId: `company-feedback-${feedback.revision}-${Date.parse(feedback.at)}`, mode: 'queue',
+          content: [{ type: 'text', text: prompt }],
+        }, new AbortController().signal)
+        return receipt?.accepted === true ? { delivery: 'sent' } : { delivery: 'failed', error: '合伙人会话未接受本次投递' }
+      } catch (error) {
+        ctx.logger?.warn?.('agent-company: partner feedback delivery failed', error)
+        return { delivery: 'failed', error: String(error?.message || error) }
+      }
+    }
+    try {
+      const schedule = ctx.get('schedule')
+      if (typeof schedule?.create !== 'function') return { delivery: 'failed', error: '当前安装无法直接发送或安排唤醒' }
+      const wake = await schedule.create({
+        title: `${AUTO_TITLE_PREFIX} 老板反馈 ${company.name}`, prompt,
+        timing: { kind: 'after', after_seconds: 1 }, target: { kind: 'session', sessionId },
+      }, sessionId)
+      return wake?.id ? { delivery: 'scheduled', scheduleId: wake.id } : { delivery: 'failed', error: '反馈唤醒未创建' }
+    } catch (error) {
+      ctx.logger?.warn?.('agent-company: partner feedback wake failed', error)
+      return { delivery: 'failed', error: String(error?.message || error) }
+    }
+  }
+
   function companyOwnedSchedule(item) {
     return [AUTO_TITLE_PREFIX, ALARM_TITLE_PREFIX].some(prefix => text(item?.title).startsWith(prefix))
   }
@@ -800,33 +839,98 @@ export function apply(ctx, config) {
 
   registerTool({
     name: 'company_add_position',
-    description: '为当前公司新增一个岗位（长期职责与边界）。公司随后可把委托归属到该岗位。',
+    description: '仅合伙人：自主为当前公司新增岗位（长期职责与边界）。运行中会立即创建并绑定独立岗位会话、发送首项工作提示；可将委托归属到该岗位。暂停或交接中只登记岗位，不启动会话。',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
         name: { type: 'string', description: '岗位名称，例如“独立站与履约”。' },
         responsibility: { type: 'string', description: '职责与边界：负责什么、不做什么。' },
+        mission: { type: 'string', description: '可选：新岗位的首项任务或启动目标。不填则按职责核对总计划和已有委托后自行推进。' },
       },
       required: ['name', 'responsibility'],
     },
     output: { schema: OUTPUT_SCHEMA, render: (_args, value) => [{ type: 'text', text: value.summary }] },
     async execute(args, exec) {
-      const entry = companyForAgent(exec?.agent)
+      const agent = exec?.agent
+      const entry = companyForAgent(agent)
       if (!entry) throw new Error('当前会话还没有绑定公司：请先调用 company_open')
       const company = entry.company
+      if (company.partner.sessionId !== agent.id) throw new Error('只有合伙人可以新增岗位或启动新岗位会话')
+      if (company.positions.length >= 32) throw new Error('岗位数量已达上限（32）')
+      const responsibility = text(args?.responsibility)
+      if (!responsibility) throw new Error('responsibility 不能为空')
+      let warning = ''
+      const registry = ctx.get('workspaceRegistry'), controller = ctx.get('sessionController')
+      let sessionId = null
+      if (!company.paused && !company.needsHandoff && typeof controller?.create === 'function' && typeof registry?.resolveByPath === 'function') {
+        try {
+          const workspace = await registry.resolveByPath(entry.dir)
+          if (workspace?.id) {
+            const candidate = `session-${randomUUID()}`
+            const created = await controller.create({ workspaceId: workspace.id, sessionId: candidate })
+            if (created?.sessionId === candidate && workspace.sessionIds.includes(candidate)) sessionId = candidate
+            else warning = '新会话未正确挂载到公司工作区'
+          } else warning = '未找到公司工作区'
+        } catch (error) {
+          warning = String(error?.message || error)
+          ctx.logger?.warn?.('agent-company: new position session creation failed', error)
+        }
+      }
       const position = {
         id: makeId('pos'),
         name: text(args?.name) || '未命名岗位',
-        responsibility: text(args?.responsibility),
-        sessionId: null,
+        responsibility,
+        sessionId,
         createdAt: nowIso(),
       }
-      if (!position.responsibility) throw new Error('responsibility 不能为空')
-      company.positions.push(position)
-      pushHistory(company, 'system', `新增岗位 ${position.id}「${position.name}」`)
-      writeCompanyAt(entry.dir, company)
-      return { summary: `已新增岗位 ${position.id}「${position.name}」。\n${companyBrief(company)}` }
+      // Merge into the latest ledger only after async session creation; the read/append/write below is synchronous.
+      const latest = readCompanyAt(entry.dir)
+      if (!latest) throw new Error('公司台账不可用，岗位未登记')
+      if (latest.partner.sessionId !== agent.id) throw new Error('合伙人绑定已变更，岗位未登记')
+      if (latest.positions.length >= 32) throw new Error('岗位数量已达上限（32）')
+      latest.positions.push(position)
+      pushHistory(latest, 'system', `新增岗位 ${position.id}「${position.name}」${position.sessionId ? '，已创建独立岗位会话' : ''}`)
+      writeCompanyAt(entry.dir, latest)
+      let launched = false
+      if (position.sessionId) {
+        if (latest.paused || latest.needsHandoff || !latest.autoContinue) warning = '公司已暂停或交接中，岗位会话已创建但未启动'
+        else {
+          if (typeof controller.rename === 'function') try {
+            await controller.rename({ sessionId: position.sessionId, title: `${latest.name} · ${position.name}`.replace(/[\r\n\t]/g, ' ').slice(0, 80) })
+          } catch (error) { ctx.logger?.warn?.('agent-company: new position rename failed', error) }
+          const mission = text(args?.mission)
+          const prompt = [
+            `【新岗位启动】你已作为「${latest.name}」的岗位「${position.name}」（${position.id}）启动，并已绑定独立会话。`,
+            `职责与边界：${responsibility}`,
+            mission ? `首项任务或启动目标：${mission}` : '请先核对已有委托和资料，找出 owner=自己的下一步后直接推进。',
+            '先调用 company_status、company_context 核对现状；总计划由合伙人维护，你可以读取，但不能调用 company_plan_update。',
+            mission ? '如首项任务尚未登记，请用 company_add_commission 创建 owner=本岗位的委托并写明交付物、期限、依赖和验收证据。' : '如没有直接委托，请围绕已确认目标做职责内的独立准备，查重后再登记委托。',
+            '你是公司常驻岗位，与合伙人和其他岗位并行协作；遇到依赖或阻塞及时回传，完成用 company_update_commission 提交来源和实测证据。',
+            '只做职责内且符合公司目标、判断规则和系统权限的工作；需要老板本人处理或规则要求请人的事项用 company_ask。',
+          ].join('\n')
+          try {
+            const receipt = await controller.prompt({
+              sessionId: position.sessionId, requestId: `company-position-start-${position.id}`, mode: 'queue',
+              content: [{ type: 'text', text: prompt }],
+            }, new AbortController().signal)
+            launched = receipt?.accepted === true
+            if (!launched) warning = '岗位会话已创建，但启动提示未获接受'
+          } catch (error) {
+            warning = String(error?.message || error)
+            ctx.logger?.warn?.('agent-company: new position start prompt failed', error)
+          }
+        }
+      } else if (!company.paused && !company.needsHandoff && !warning) warning = '当前安装缺少可用的会话创建服务'
+      if (warning) {
+        const fresh = readCompanyAt(entry.dir)
+        if (fresh) {
+          pushHistory(fresh, 'error', `新岗位「${position.name}」自动启动待核对：${warning}`)
+          writeCompanyAt(entry.dir, fresh)
+        }
+      }
+      const status = launched ? '已创建并启动独立岗位会话。' : position.sessionId ? `已创建独立岗位会话，但启动提示待核对：${warning}` : `未启动会话${warning ? `：${warning}` : '（公司暂停或交接中）'}。`
+      return { summary: `已新增岗位 ${position.id}「${position.name}」。${status}\n${companyBrief(readCompanyAt(entry.dir) || latest)}` }
     },
   })
 
@@ -1496,7 +1600,7 @@ export function apply(ctx, config) {
           ...operatingBrief(company),
       `老板反馈版本 ${company.ownerFeedback?.revision||0}（不是审批或授权）：${company.ownerFeedback?.message||'暂无'}；最近回应版本 ${company.partnerReview?.revision||0}`,
       ...company.commissions.filter(j=>j.status==='active').map(j=>`排期 ${j.id}：${j.startAt||j.createdAt} → ${j.dueAt||'未排期'}`),
-          ...(position ? [`岗位边界：${position.responsibility}。负责的委托（owner=${position.id}）：${ownList}`] : ['合伙人是总负责人和项目管理者：把总计划拆成小时级检查点，建议每 3 小时设一个可验收节点，3 小时就是一个有效时间点，不要用自然日 24 小时当最小单位；每个检查点到期就核对结果、证据、卡点与下一步，及时整理计划并推进下一项，不等自然日结束。每轮值班结束调用 company_plan_update 的 review 字段回应最新老板反馈，写出可核实结果、目标差距、下一步；对未排期委托核实后用 company_update_commission 写 startAt、dueAt，不能编造期限。必须用 company_plan_update 制定并持续更新全盘计划、里程碑、时间线、负责人和验收；按复盘节奏检查目标差距，验收岗位回传并立即分派下一步/下一阶段，缺资源或需决定用 company_ask 申请。即使所有当前委托完成，也必须推动下一个里程碑，不能停下等待。']),
+          ...(position ? [`岗位边界：${position.responsibility}。负责的委托（owner=${position.id}）：${ownList}。日常运营中的优先级、资源、分工、跨岗协作和计划取舍先回报合伙人，由最高运营决策者决定；只有系统权限、账号授权、付款、对外发布/外联、密钥隐私、法律承诺、不可逆或风险不明事项，以及规则明确要求老板本人的事项才直接 company_ask。`] : ['合伙人是公司在老板不在时的最高运营决策者与总负责人：在已确认目标、既定验收标准、公司判断规则和系统权限内，可直接设定及调整执行计划、优先级、分工、资源和排期，按既定标准验收交付，决定开新岗位（company_add_position 运行中会自动创建并启动独立会话）并启动/停止子代理或后台进程；这些日常运营事项不必请示老板。把总计划拆成小时级检查点，建议每 3 小时设一个可验收节点，3 小时就是一个有效时间点，不要用自然日 24 小时当最小单位；每个检查点到期就核对结果、证据、卡点与下一步，及时整理计划并推进下一项，不等自然日结束。每轮值班结束调用 company_plan_update 的 review 字段回应最新老板反馈，写出可核实结果、目标差距、下一步；对未排期委托核实后用 company_update_commission 写 startAt、dueAt，不能编造期限。必须用 company_plan_update 制定并持续更新全盘计划、里程碑、时间线、负责人和验收；按复盘节奏检查目标差距，验收岗位回传并立即分派下一步/下一阶段，缺资源或需决定用 company_ask 申请。即使所有当前委托完成，也必须推动下一个里程碑，不能停下等待。只有老板拍板以下事项：任何目标或验收标准的修改、超出已确认范围，以及系统权限、账号授权、付款、对外发布/外联、密钥隐私、法律承诺或不可逆、风险不明的事项；其余由你直接决定并留证据。']),
           `并行成员：已绑定 ${parallelCount} 个常驻会话（合伙人 + ${boundPositions.length}/${company.positions.length} 个岗位）。`,
           parallel(company,session.id),
           ...(inputs.length ? ['你的前置输入（核对变化后再解除相关阻塞，不自动验收）：', ...inputs.slice(0,12)] : []),
@@ -1807,10 +1911,35 @@ export function apply(ctx, config) {
         } else if (action === 'partner_feedback') {
           const message=text(body.message)
           if(!message || message.length>800) throw new Error('反馈限 1–800 字')
+          const clientId=text(body.clientId)
+          if(clientId && !/^[a-zA-Z0-9_-]{8,120}$/.test(clientId)) throw new Error('反馈标识格式无效')
+          const prior=company.ownerFeedback
+          if(clientId && prior?.clientId===clientId){
+            if(prior.message!==message) return sendJson(response,409,{ok:false,error:'该反馈标识已用于另一条内容，请重新编辑后发送'})
+            if(prior.delivery==='paused' && !company.paused && company.autoContinue){
+              const delivery=await notifyPartnerFeedback(company,prior)
+              const fresh=readCompanyAt(dir)
+              if(fresh?.ownerFeedback?.revision===prior.revision){
+                fresh.ownerFeedback={...fresh.ownerFeedback,delivery:delivery.delivery,deliveryError:delivery.error||undefined}
+                writeCompanyAt(dir,fresh)
+                return sendJson(response,200,{ok:true,dir,company:fresh,...delivery})
+              }
+            }
+            if(['sent','scheduled'].includes(prior.delivery)) return sendJson(response,200,{ok:true,dir,company,delivery:'duplicate'})
+            return sendJson(response,200,{ok:true,dir,company,delivery:prior.delivery||'unknown',...(prior.deliveryError?{error:prior.deliveryError}:{error:'前次投递结果待核对，未重复发送'})})
+          }
           if(body.revision!==(company.ownerFeedback?.revision||0)) return sendJson(response,409,{ok:false,error:'反馈已更新，请核对后重试'})
-          if(company.ownerFeedback && company.partnerReview?.revision!==body.revision) throw new Error('上一条反馈待回应，请在合伙人会话补充')
-          company.ownerFeedback={revision:body.revision+1,at:nowIso(),message}
-          pushHistory(company,'note',`老板提交第 ${body.revision+1} 条反馈，待合伙人复盘`)
+          company.ownerFeedback={revision:body.revision+1,at:nowIso(),message,...(clientId?{clientId}:{})}
+          pushHistory(company,'note',`老板提交第 ${body.revision+1} 条反馈`)
+          writeCompanyAt(dir, company)
+          const delivery = await notifyPartnerFeedback(company, company.ownerFeedback)
+          const fresh = readCompanyAt(dir)
+          if (fresh?.ownerFeedback?.revision === company.ownerFeedback.revision) {
+            fresh.ownerFeedback = { ...fresh.ownerFeedback, delivery: delivery.delivery, deliveryError: delivery.error || undefined }
+            writeCompanyAt(dir, fresh)
+            return sendJson(response,200,{ok:true,dir,company:fresh,...delivery})
+          }
+          return sendJson(response,200,{ok:true,dir,company,...delivery})
         } else if (action === 'set_policy') {
           if (!listCompanies().some(entry => entry.dir === dir)) throw new Error('公司目录无效')
           if (body.policy?.revision !== company.policy.revision) return sendJson(response, 409, { ok: false, error: '规则已有新版本，请取消编辑并重新打开。' })
@@ -1870,7 +1999,6 @@ export function apply(ctx, config) {
           return sendJson(response, 400, { ok: false, error: 'unknown action' })
         }
         writeCompanyAt(dir, company)
-        if(action==='partner_feedback' && company.partner.sessionId && !company.needsHandoff) await armAutoWake(company.partner.sessionId,{seconds:60})
         if (action === 'resume') {
           for (const sessionId of memberSessionIds(company)) void armAutoWake(sessionId)
         }

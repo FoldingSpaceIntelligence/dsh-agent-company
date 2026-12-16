@@ -578,7 +578,10 @@ test('a delivery failure never undoes a saved answer or risks duplicate submissi
 test('partner reviews acknowledge only the current feedback, never grant approval',async t=>{
   const f=fixture(t,{paused:true}), body={action:'partner_feedback',revision:0,message:'优先验收'}
   assert.equal((await f.api(body,'guest')).status,403)
-  assert.equal((await f.api(body)).status,200)
+  const pausedReply=await f.api(body)
+  assert.equal(pausedReply.status,200)
+  assert.equal(pausedReply.data.delivery,'paused')
+  assert.equal(f.prompts.length,0)
   assert.equal((await f.api(body)).status,409)
   assert.equal(f.wakes.length,0)
   assert.match(await f.call('status',{},'boss'),/优先验收/)
@@ -641,4 +644,115 @@ test('new company template schedules the first partner review after 3 hours', t 
   assert.equal(Date.parse(firstReview.dueAt) - start, 3 * 3600000)
   assert.equal(Date.parse(company.plan.endAt) - Date.parse(company.plan.startAt), 3 * 86400000)
   assert.match(fs.readFileSync(path.join(dir, 'UNIFIED-CONTEXT.md'), 'utf8'), /3小时就是一个有效时间点/)
+})
+
+test('owner feedback goes directly to the partner queue and allows consecutive messages', async t => {
+  const f = fixture(t, { paused: false, autoContinue: true })
+  const first = await f.api({ action: 'partner_feedback', revision: 0, message: '先验收交付，再调优先级', clientId: 'feedback-direct-1' })
+  assert.equal(first.status, 200)
+  assert.equal(first.data.delivery, 'sent')
+  assert.equal(f.prompts.length, 1)
+  const request = f.prompts[0].request
+  assert.equal(request.sessionId, 'boss')
+  assert.equal(request.mode, 'queue')
+  assert.match(request.requestId, /^company-feedback-1-/)
+  assert.match(request.content[0].text, /先验收交付，再调优先级/)
+  assert.match(request.content[0].text, /最高运营决策者/)
+  assert.match(request.content[0].text, /company_plan_update/)
+  assert.match(request.content[0].text, /老板拍板/)
+  assert.equal(f.wakes.length, 0, 'direct feedback does not create a duplicate scheduled wake')
+  assert.equal((await f.state()).ownerFeedback.delivery, 'sent')
+  const duplicate = await f.api({ action: 'partner_feedback', revision: 1, message: '先验收交付，再调优先级', clientId: 'feedback-direct-1' })
+  assert.equal(duplicate.status, 200)
+  assert.equal(duplicate.data.delivery, 'duplicate')
+  assert.equal(f.prompts.length, 1, 'lost HTTP response retry does not prompt the partner twice')
+  assert.equal((await f.state()).ownerFeedback.revision, 1)
+  const second = await f.api({ action: 'partner_feedback', revision: 1, message: '再补充计划', clientId: 'feedback-direct-2' })
+  assert.equal(second.data.delivery, 'sent')
+  assert.equal(f.prompts.length, 2)
+  assert.equal((await f.state()).ownerFeedback.revision, 2)
+  assert.equal((await f.api({ action: 'partner_feedback', revision: 1, message: '旧反馈' })).status, 409)
+})
+
+test('feedback falls back to one immediate scoped wake only when no prompt controller exists', async t => {
+  const f = fixture(t, { paused: false, autoContinue: true })
+  delete f.services.sessionController
+  const reply = await f.api({ action: 'partner_feedback', revision: 0, message: '检查收款阻塞' })
+  assert.equal(reply.data.delivery, 'scheduled')
+  assert.equal(f.wakes.length, 1)
+  assert.deepEqual(f.wakes[0].target, { kind: 'session', sessionId: 'boss' })
+  assert.deepEqual(f.wakes[0].timing, { kind: 'after', after_seconds: 1 })
+  assert.match(f.wakes[0].prompt, /检查收款阻塞/)
+})
+
+test('an uncertain feedback receipt stays failed and never replays through a second channel', async t => {
+  const f = fixture(t, { paused: false, autoContinue: true })
+  f.services.sessionController.prompt = async () => { throw new Error('receipt lost') }
+  const reply = await f.api({ action: 'partner_feedback', revision: 0, message: '请立即回传' })
+  assert.equal(reply.status, 200)
+  assert.equal(reply.data.delivery, 'failed')
+  assert.equal(f.wakes.length, 0)
+  assert.equal((await f.state()).ownerFeedback.message, '请立即回传')
+})
+
+test('partner opens a position with a real bound session; members cannot open positions', async t => {
+  const f = fixture(t, { paused: false, autoContinue: true })
+  const partnerPrompt = f.prompt('boss')
+  assert.match(partnerPrompt, /最高运营决策者/)
+  assert.match(partnerPrompt, /任何目标或验收标准的修改/)
+  assert.doesNotMatch(partnerPrompt, /重大变更/)
+  await assert.rejects(f.call('add_position', { name: '越权岗位', responsibility: '不应创建' }, 'role'), /合伙人/)
+  const created = [], renamed = []
+  f.services.workspaceRegistry = { resolveByPath: async dir => { assert.ok(dir.endsWith('/sample')); return { id: 'ws-sample', sessionIds: created } } }
+  f.services.sessionController.create = async request => { assert.equal(request.workspaceId, 'ws-sample'); created.push(request.sessionId); return { sessionId: request.sessionId } }
+  f.services.sessionController.rename = async request => { renamed.push(request); return { title: request.title } }
+  const summary = await f.call('add_position', { name: '交付验收岗', responsibility: '负责交付核对和复测', mission: '核对首批交付证据' }, 'boss')
+  assert.match(summary, /已创建并启动独立岗位会话/)
+  const company = await f.state()
+  const position = company.positions.at(-1)
+  assert.equal(position.name, '交付验收岗')
+  assert.ok(position.sessionId?.startsWith('session-'))
+  assert.deepEqual(created, [position.sessionId])
+  assert.equal(renamed[0].sessionId, position.sessionId)
+  assert.equal(f.prompts.length, 1)
+  const request = f.prompts[0].request
+  assert.equal(request.sessionId, position.sessionId)
+  assert.match(request.content[0].text, /核对首批交付证据/)
+  assert.match(request.content[0].text, /company_add_commission/)
+  assert.match(request.content[0].text, /不能调用 company_plan_update/)
+  assert.doesNotMatch(request.content[0].text, /请先调用 company_status、company_context 和 company_plan_update/)
+})
+
+test('paused company lets partner register a position without starting a process', async t => {
+  const f = fixture(t, { paused: true })
+  let created = 0
+  f.services.workspaceRegistry = { resolveByPath: async () => ({ id: 'ws-sample', sessionIds: [] }) }
+  f.services.sessionController.create = async () => { created += 1 }
+  const summary = await f.call('add_position', { name: '待命岗位', responsibility: '暂停期间只登记职责' }, 'boss')
+  assert.match(summary, /未启动会话/)
+  const company = await f.state()
+  assert.equal(company.positions.at(-1).sessionId, null)
+  assert.equal(created, 0)
+  assert.equal(f.prompts.length, 0)
+})
+
+test('concurrent position creation merges into the latest ledger without losing a role or session', async t => {
+  const f = fixture(t, { paused: false, autoContinue: true })
+  const created = []
+  f.services.workspaceRegistry = { resolveByPath: async () => ({ id: 'ws-sample', sessionIds: created }) }
+  f.services.sessionController.create = async request => {
+    await new Promise(resolve => setImmediate(resolve))
+    created.push(request.sessionId)
+    return { sessionId: request.sessionId }
+  }
+  await Promise.all([
+    f.call('add_position', { name: '并行岗 A', responsibility: '任务 A' }, 'boss'),
+    f.call('add_position', { name: '并行岗 B', responsibility: '任务 B' }, 'boss'),
+  ])
+  const company = await f.state()
+  const added = company.positions.filter(position => position.name.startsWith('并行岗'))
+  assert.deepEqual(added.map(position => position.name).sort(), ['并行岗 A', '并行岗 B'])
+  assert.equal(new Set(added.map(position => position.sessionId)).size, 2)
+  assert.equal(created.length, 2)
+  assert.equal(f.prompts.length, 2)
 })

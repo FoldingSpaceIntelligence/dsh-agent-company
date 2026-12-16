@@ -23,6 +23,7 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
     positions: [{ id: 'pos-a', name: '质检', sessionId: 'role' }], asks: [], decisions: [],
     policy: { revision: 2, goal: '验证画板', accept: '有证据', stretch: '', rules: { research: 'ai', draft: 'ai', test: 'ai', download: 'human' } },
     partnerReview: { revision: 1, at: iso(now), result: '22:02 复盘：1) 已核实 title 脚本 2 正例/38 变异通过，版本 5.4.0 未下载。2) Storefront 未回传，删除 0 份。', gap: 'G1 首要瓶颈是主题库已满。营销 P1 暂缓到 G1 后；由负责人确认。G2 缺沙盒配置。iOS 0.1.82 仍待审。', next: '1) 按已批范围清理 15 份稿，再复验。2) 不下载 Liquid 5.4.0。' },
+    ownerFeedback: { revision: 1, at: iso(now), message: '老板的反馈样例' },
     reviewLog: [ { at: iso(now), revision: 1, result: '已核验', gap: '缺材料', next: '补齐' } ],
     plan: { summary: '按日期真实绘制', startAt: iso(now - 2 * 86400000), endAt: iso(now + 5 * 86400000), reviewEverySeconds: 600, milestones: [
       { id: 'm0', title: '已验收阶段', owner: 'pos-a', dueAt: iso(now - 2 * 3600000), status: 'done', note: '' },
@@ -106,6 +107,10 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   assert.ok(dutyText.includes('复盘结果') && !dutyText.includes('已核实结果'), 'partner-reported results are not presented as independently verified')
   assert.ok(dutyText.includes('可直接拍板') && dutyText.includes('先请你拍板') && dutyText.includes('调研') && dutyText.includes('下载'), 'policy is translated into direct decisions and escalation items')
   assert.ok(dutyTree.some(node => hasClass(node, 'ac-duty-admin')), 'goals and records are folded into the duty panel')
+  assert.ok(!dutyTree.some(node => hasClass(node, 'ac-feedback-state')) && !dutyText.includes('已回应'), 'old green addressed-feedback block is removed')
+  assert.ok(dutyTree.some(node => node.tag === 'details' && hasClass(node, 'ac-duty-feedback')), 'the owner can always open the direct feedback form')
+  const plan = dutyTree.find(node => typeof node.tag === 'function' && node.tag.name === 'PlanCard')
+  assert.ok(plan && !nodes(plan.tag(plan.props)).some(node => node.tag === 'h2'), 'expanded goal settings do not repeat the section heading')
 
   company.commissions.find(job => job.id === 'j3').status = 'active'
   company.partnerReview.gap = '暂无重大卡点'

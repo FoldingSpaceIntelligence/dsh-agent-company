@@ -92,7 +92,7 @@ window.__ModuleLoader__.load({
       'ask.send': '确认本次答复',
       'ask.placeholder': '或输入自定义回复…',
       'commission.empty': '还没有委托。让合伙人在会话里调用 company_add_commission 添加一条。',
-      'position.empty': '还没有岗位。可以点击“打开合伙人会话”，让它用 company_add_position 建岗位。',
+      'position.empty': '还没有岗位。可以点击“打开合伙人会话”，让它用 company_add_position 建岗位并启动会话。',
       'history.empty': '暂无动态',
       'empty.title': '还没有公司',
       'empty.body': '创建独立工作区、合伙人和三个常驻岗位。先核对目标与规则，确认后各岗独立续跑。',
@@ -205,7 +205,7 @@ window.__ModuleLoader__.load({
       'ask.send': 'Confirm reply',
       'ask.placeholder': 'Or type a custom reply…',
       'commission.empty': 'No commissions yet. Ask the partner to call company_add_commission.',
-      'position.empty': 'No positions yet. Open the partner session and call company_add_position.',
+      'position.empty': 'No positions yet. Open the partner session and call company_add_position to create and start the role.',
       'history.empty': 'No activity yet',
       'empty.title': 'No company yet',
       'empty.body': 'Create a dedicated workspace with a partner and three roles. Review the goal before starting independent wakes.',
@@ -435,13 +435,12 @@ window.__ModuleLoader__.load({
 .ac-method > summary { color: var(--dsw-alias-label-secondary); font-size: 12px; }
 @container (max-width: 660px) { .ac-eff-factors { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 290px) { .ac-eff-factors { grid-template-columns: minmax(0, 1fr); } }
-.ac-duty { border-top:1px solid var(--dsw-alias-border-l1); margin-top:12px; padding-top:12px; font-size:13px; line-height:1.6; overflow-wrap:anywhere }
-.ac-duty-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 12px; margin-bottom:10px }
+.ac-duty { border-top:1px solid var(--dsw-alias-border-l1); margin-top:12px; padding-top:12px; font-size:12px; line-height:1.6; overflow-wrap:anywhere }
+.ac-duty-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 12px; margin-bottom:6px }
+.ac-duty-head > b { font-size:14px; font-weight:650 }
 .ac-duty-meta { font-size:11px; color:var(--dsw-alias-label-secondary) }
-.ac-feedback-state { display:flex; flex-wrap:wrap; gap:5px; margin-top:10px; padding:8px 10px; border-left:3px solid var(--dsw-alias-state-warn-primary); border-radius:8px; background:var(--dsw-alias-bg-layer-2); font-size:12px }
-.ac-feedback-state.ok { border-left-color:var(--dsw-alias-state-success-primary) }
 .ac-duty-feedback { margin-top:12px; padding-top:10px; border-top:1px solid var(--dsw-alias-border-l1) }
-.ac-duty-feedback > summary { cursor:pointer; font-size:12.5px; font-weight:600 }
+.ac-duty-feedback > summary { cursor:pointer; font-size:12px; font-weight:600 }
 .ac-feedback-form { display:flex; flex-wrap:wrap; gap:8px }
 .ac-feedback-form input { flex:1 1 240px; min-width:0; padding:7px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background:var(--dsw-alias-bg-layer-1); color:inherit; font:inherit }
 .ac-duty-review-row > summary::-webkit-details-marker { display:none }
@@ -458,25 +457,26 @@ window.__ModuleLoader__.load({
 .ac-duty-step::before { content:'→ '; color:var(--dsw-alias-label-secondary) }
 .ac-duty-review { margin-top:12px; padding-top:10px; border-top:1px solid var(--dsw-alias-border-l1) }
 .ac-duty-review-head { display:flex; align-items:baseline; flex-wrap:wrap; gap:7px; margin-bottom:3px }
-.ac-duty-review-head b { font-size:12.5px; font-weight:650 }
+.ac-duty-review-head b { font-size:11px; font-weight:650; color:var(--dsw-alias-label-secondary); letter-spacing:.03em }
 .ac-duty-review-head time { color:var(--dsw-alias-label-secondary); font-size:11px; font-variant-numeric:tabular-nums }
 .ac-duty-notes { display:flex; flex-direction:column }
 .ac-duty-review-row { border-bottom:1px solid var(--dsw-alias-border-l1) }
-.ac-duty-review-row > summary { display:grid; grid-template-columns:64px minmax(0,1fr) 12px; gap:8px; align-items:start; padding:7px 0; list-style:none; cursor:pointer; font-size:12px; line-height:1.55 }
-.ac-duty-review-row > summary b { font-weight:600 }
+.ac-duty-review-row > summary { display:grid; grid-template-columns:72px minmax(0,1fr) 12px; gap:10px; align-items:start; padding:8px 0; list-style:none; cursor:pointer; font-size:12px; line-height:1.55 }
+.ac-duty-review-row > summary b { font-weight:600; color:var(--dsw-alias-label-primary) }
 .ac-duty-review-row .ac-duty-preview { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; line-height:1.55 }
-.ac-duty-review-row .ac-duty-full { margin:0; padding:2px 0 10px 72px; border:0; color:var(--dsw-alias-label-secondary) }
+.ac-duty-review-row .ac-duty-full { margin:0; padding:2px 0 10px 82px; border:0; color:var(--dsw-alias-label-secondary) }
 .ac-duty-rules { margin-top:12px; padding-top:10px; border-top:1px solid var(--dsw-alias-border-l1); font-size:12px; line-height:1.6 }
 .ac-duty-rules-head { display:flex; align-items:center; gap:8px; margin-bottom:5px }
-.ac-duty-rules-head b { font-size:12.5px; font-weight:650 }
+.ac-duty-rules-head b { font-size:11px; font-weight:650; color:var(--dsw-alias-label-secondary); letter-spacing:.03em }
 .ac-duty-rules > dl { display:grid; gap:5px; margin:0 }
 .ac-duty-rules > dl > div { display:grid; grid-template-columns:78px minmax(0,1fr); gap:8px; align-items:start }
 .ac-duty-rules dt { padding-top:1px; color:var(--dsw-alias-label-secondary); font-size:11px; font-weight:650; white-space:nowrap }
-.ac-duty-rules dd { margin:0; overflow-wrap:anywhere }
+.ac-duty-rules dd { margin:0; overflow-wrap:anywhere; color:var(--dsw-alias-label-primary) }
 .ac-duty-admin { margin-top:12px; padding-top:10px; border-top:1px solid var(--dsw-alias-border-l1); font-size:12px }
-.ac-duty-admin > summary { cursor:pointer; font-weight:600 }
+.ac-duty-admin > summary { cursor:pointer; font-size:12px; font-weight:600 }
 .ac-plan-embedded { margin:10px 0 0 }
-@container (max-width:640px) { .ac-duty-rules > dl > div { grid-template-columns:minmax(0,1fr); gap:2px } .ac-duty-review-row > summary { grid-template-columns:56px minmax(0,1fr) 12px } .ac-duty-review-row .ac-duty-full { padding-left:0 } }
+.ac-plan-embedded .ac-pair:first-child { justify-content:flex-end }
+@container (max-width:640px) { .ac-duty-rules > dl > div { grid-template-columns:minmax(0,1fr); gap:2px } .ac-duty-review-row > summary { grid-template-columns:62px minmax(0,1fr) 12px; gap:8px } .ac-duty-review-row .ac-duty-full { padding-left:0 } }
 .ac-board-scroll { position:relative; max-height:480px; overflow:auto }
 .ac-board-head { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px }
 .ac-board-actions { display:flex; align-items:center; gap:8px; margin-left:auto }
@@ -741,7 +741,7 @@ window.__ModuleLoader__.load({
         }))
     }
 
-    const clientVersion='1.11.0'
+    const clientVersion='1.12.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1304,9 +1304,9 @@ window.__ModuleLoader__.load({
           companyEvents.dispatchEvent(new Event('answered'))
         } catch (e) { setError(e.message) } finally { setSaving(false) }
       }
-      return h('section', { className: 'ac-plan ac-plan-embedded' },
-        h('div', { className: 'ac-pair' }, h('h2', null, t('plan.title')),
-          !draft && h('button', { type: 'button', className: 'ac-btn', onClick: () => { edit(current); setError('') } }, t('plan.edit'))),
+      return h('section', { className: 'ac-plan ac-plan-embedded', 'aria-label': t('plan.title') },
+        !draft && h('div', { className: 'ac-pair' },
+          h('button', { type: 'button', className: 'ac-btn', onClick: () => { edit(current); setError('') } }, t('plan.edit'))),
         draft ? h('fieldset', { className: 'ac-fields', disabled: saving },
           h('div', { className: 'ac-row-sub' }, t('plan.baseline')),
           entry.context.origin === null && h('label', null, t('map.capture'), h('textarea', { className: 'ac-input', value: draft.initialRequest || '', maxLength: 4000, rows: 3, onChange: e => edit({ ...draft, initialRequest: e.target.value }) })),
@@ -1509,13 +1509,20 @@ window.__ModuleLoader__.load({
       const c=entry.company, r=c.partnerReview, f=c.ownerFeedback, policy=c.policy||{rules:{},revision:0}
       const l=(zh,en)=>t('board.gantt')==='任务甘特图'?zh:en
       const [draft,edit]=React.useState(''), [error,fail]=React.useState(''), [saving,save]=React.useState(false)
+      const sendKey=React.useRef(null)
       const send=async()=>{
         save(true); fail('')
         try {
-          const res=await fetch('company/action',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'partner_feedback',dir:entry.dir,revision:f?.revision||0,message:draft})})
+          const clientId=sendKey.current||(sendKey.current=`feedback-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,10)}`)
+          const res=await fetch('company/action',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'partner_feedback',dir:entry.dir,revision:f?.revision||0,message:draft,clientId})})
           const result=await res.json()
           if(!res.ok||!result.ok) throw new Error(result.error||`HTTP ${res.status}`)
-          edit(''); reload()
+          edit(''); sendKey.current=null; reload()
+          if(!['sent','scheduled','duplicate'].includes(result.delivery)){
+            fail((result.delivery==='paused'
+              ?l('已保存；公司暂停中，反馈未发送到合伙人会话。','Saved. The company is paused, so feedback was not sent to the partner session.')
+              :l('反馈已保存，但未送达合伙人会话。','Feedback was saved but not delivered to the partner session.'))+(result.error?' '+result.error:''))
+          }
         } catch(e){fail(e.message)} finally {save(false)}
       }
       const jobs=c.commissions||[], milestones=c.plan?.milestones||[], now=Date.now()
@@ -1580,13 +1587,12 @@ window.__ModuleLoader__.load({
         h('div',{className:'ac-duty-rules'},
           h('div',{className:'ac-duty-rules-head'},h('b',null,l('合伙人判断规则','Partner decision rules')),h('span',{className:'ac-duty-meta'},`v${policy.revision}`)),
           h('dl',null,
-            h('div',null,h('dt',null,l('可直接拍板','Decide directly')),h('dd',null,l('已确认目标内的排期、分工、验收与下一步','Scheduling, assignment, acceptance and next steps within the approved goal'),direct.length?' · '+direct.join('、'):'', '。',t('plan.scope'))),
+            h('div',null,h('dt',null,l('可直接拍板','Decide directly')),h('dd',null,l('在已确认目标与既定验收标准内，调整计划、排期、分工和资源，按标准验收交付；可开新岗位、启动子代理或后台进程','Within the approved goal and acceptance standard, adjust plans, scheduling, assignments and resources, accept deliverables against that standard; open positions and start subagent or background processes'),direct.length?' · '+direct.join('、'):'', '。',t('plan.scope'))),
             h('div',null,h('dt',null,l('先请你拍板','Ask you first')),h('dd',null,t('plan.fixed'),askFirst.length?' '+l('当前须你判断：','Currently yours: ')+askFirst.join('、'):'')))),
-        entry.context&&c.policy&&h('details',{className:'ac-duty-admin'},h('summary',null,l('目标、验收与完整记录','Goals, acceptance & records')),h(PlanCard,{entry,t})),
-        f && h('div',{role:'status',className:'ac-feedback-state '+(r?.revision===f.revision?'ok':'wait')},r?.revision===f.revision?l('已回应：','Addressed: '):l('待合伙人回应：','Awaiting partner: '),f.message),
-        (!f||r?.revision===f.revision) && h('details',{className:'ac-duty-feedback'},h('summary',null,l('给合伙人反馈','Send direction')),
-          h('p',{className:'ac-row-sub'},l('下一轮复盘回应。反馈不代替审批；暂停时不会启动公司。','Addressed at next review. Not an approval or restart.')),
-          h('div',{className:'ac-feedback-form'},h('input',{maxLength:800,value:draft,disabled:saving,'aria-label':l('给合伙人反馈','Send direction'),placeholder:l('调整优先级或提出问题','Set a priority or ask a question'),onChange:e=>edit(e.target.value)}),
+        entry.context&&c.policy&&h('details',{className:'ac-duty-admin'},h('summary',null,l('目标、验收与历史记录','Goals, acceptance & history')),h(PlanCard,{entry,t})),
+        h('details',{className:'ac-duty-feedback'},h('summary',null,l('给合伙人反馈','Send direction')),
+          h('p',{className:'ac-row-sub'},l('直接发送到合伙人会话。公司暂停时只保存，不发送。','Sent directly to the partner session. While paused, feedback is saved but not sent.')),
+          h('div',{className:'ac-feedback-form'},h('input',{maxLength:800,value:draft,disabled:saving,'aria-label':l('给合伙人反馈','Send direction'),placeholder:l('调整优先级、提出问题或要求下一步','Set a priority, ask a question or request next steps'),onChange:e=>{sendKey.current=null;edit(e.target.value)}}),
           h('button',{type:'button',className:'ac-btn',disabled:saving||!draft.trim(),onClick:send},saving?'…':l('提交反馈','Send'))),error&&h('div',{role:'alert'},error)))
     }
 
