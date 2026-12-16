@@ -155,6 +155,19 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   assert.ok(feishuPanel, 'Feishu communications tab is the default visible panel')
   const feishuText = textOf(feishuPanel.tag(feishuPanel.props))
   assert.ok(feishuText.includes('接入飞书') && feishuText.includes('扫码创建') && feishuText.includes('刷新状态') && feishuText.includes('开启实时桥'), 'Feishu tab contains connection steps, refresh and the live bridge control')
+  const inertEffect = react.useEffect, savedFetch = globalThis.fetch
+  try {
+    react.useEffect = callback => {
+      const cleanup = callback()
+      assert.ok(cleanup === undefined || typeof cleanup === 'function', 'effect callbacks must never return the Feishu status promise as a cleanup')
+    }
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ ok: true, auth: {}, runtime: null }) })
+    feishuPanel.tag(feishuPanel.props)
+  } finally {
+    react.useEffect = inertEffect
+    if (savedFetch === undefined) delete globalThis.fetch
+    else globalThis.fetch = savedFetch
+  }
 
   company.plan.endAt = iso(now + 25 * 86400000)
   const wideGantt = nodes(board('gantt'))

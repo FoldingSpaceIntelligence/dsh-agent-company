@@ -786,7 +786,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.13.0'
+    const clientVersion='1.13.1'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1130,7 +1130,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           setInfo(payload)
         }).catch(e => setError(String(e?.message || e)))
       }, [])
-      React.useEffect(load, [load])
+      React.useEffect(() => { void load() }, [load])
       const toggleBridge = async () => {
         const action = active ? 'feishu_disable' : 'feishu_enable'
         setBusy(action); setError(''); setNotice('')
