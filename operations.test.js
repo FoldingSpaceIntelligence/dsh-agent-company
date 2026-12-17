@@ -762,6 +762,118 @@ test('new company template schedules the first partner review after 3 hours', t 
   assert.match(fs.readFileSync(path.join(dir, 'UNIFIED-CONTEXT.md'), 'utf8'), /## 飞书接入（由 DSH 插件提供）[\s\S]*插件 → 飞书[\s\S]*插件 → 机器人[\s\S]*本插件只管理公司实时桥/)
 })
 
+test('efficiency partner knows the official plugin repository and gets durable maintenance access only after owner confirmation', async t => {
+  const repo = 'https://github.com/FoldingSpaceIntelligence/dsh-agent-company'
+  const f = fixture(t, { paused: false, autoContinue: true, efficiencyPartner: { name: '效率部合伙人', sessionId: 'efficiency-role' } })
+  assert.ok((await f.call('status', {}, 'efficiency-role')).includes(repo), 'status tells the partner the repository')
+  let prompt = f.prompt('efficiency-role')
+  assert.ok(prompt.includes(repo), 'default system prompt always contains the repository')
+  assert.match(prompt, /尚未获得插件代码维护授权/)
+  assert.match(prompt, /现在只做诊断和可执行建议/)
+  const { registry } = teamHost(f)
+  const dir = path.dirname(path.dirname(f.file))
+  const ws = await registry.create(dir, 'sample'); ws.sessionIds.push('efficiency-role')
+  assert.equal((await f.api({ action: 'efficiency_access' })).status, 400, 'owner confirmation is mandatory')
+  const unsupported = await f.api({ action: 'efficiency_access', confirmed: true })
+  assert.equal(unsupported.status, 400)
+  assert.match(unsupported.data.error, /不支持持久会话授权/)
+  assert.equal((await f.state()).efficiencyPartner.maintenanceAccess, undefined, 'failed grant is never recorded as permission')
+  assert.equal(f.prompts.length, 0)
+  f.services.permissionPresets = { setPreset: () => { throw new Error('denied') } }
+  const denied = await f.api({ action: 'efficiency_access', confirmed: true })
+  assert.equal(denied.status, 400)
+  assert.match(denied.data.error, /denied/)
+  assert.equal((await f.state()).efficiencyPartner.maintenanceAccess, undefined, 'a rejected preset write is never recorded')
+  assert.equal(f.prompts.length, 0)
+  const calls = []
+  f.services.permissionPresets = { setPreset: request => { calls.push(request); return { currentValue: request.preset } } }
+  const granted = await f.api({ action: 'efficiency_access', confirmed: true })
+  assert.equal(granted.status, 200, JSON.stringify(granted.data))
+  assert.equal(granted.data.granted, true)
+  assert.deepEqual(calls, [{ sessionId: 'efficiency-role', preset: 'danger-full-access' }])
+  const saved = await f.state()
+  const access = saved.efficiencyPartner.maintenanceAccess
+  assert.equal(access.sessionId, 'efficiency-role')
+  assert.equal(access.repository, repo)
+  assert.equal(access.preset, 'danger-full-access')
+  assert.equal(access.grantedBy, 'owner')
+  assert.deepEqual(access.scopes, ['repository:read', 'repository:write', 'git:commit', 'git:push', 'release:update'])
+  assert.equal(f.prompts.length, 1)
+  assert.equal(f.prompts[0].request.sessionId, 'efficiency-role')
+  assert.match(f.prompts[0].request.content[0].text, /插件维护授权/)
+  assert.ok(f.prompts[0].request.content[0].text.includes(repo))
+  prompt = f.prompt('efficiency-role')
+  assert.ok(prompt.includes(repo))
+  assert.match(prompt, /老板已在本会话一次性确认并授予/)
+  assert.match(prompt, /git push/)
+  assert.match(prompt, /不需要再向老板问 GitHub 地址/)
+  assert.match(prompt, /不要把公司台账、客户资料、凭据、私人数据或密钥写进插件/)
+  assert.doesNotMatch(prompt, /尚未获得插件代码维护授权/)
+  assert.match(await f.call('status', {}, 'efficiency-role'), /已授予/)
+  const grants = saved.history.filter(item => /插件维护权限/.test(item.text)).length
+  assert.equal(grants, 1)
+  const again = await f.api({ action: 'efficiency_access', confirmed: true })
+  assert.equal(again.status, 200)
+  assert.equal(again.data.granted, true)
+  assert.equal(f.prompts.length, 1, 'reapplying the same owner grant does not resend the notice')
+  assert.equal((await f.state()).history.filter(item => /插件维护权限/.test(item.text)).length, 1)
+  assert.equal((await f.state()).efficiencyPartner.maintenanceAccess.grantedAt, access.grantedAt)
+})
+
+test('owner consent at company creation authorizes its efficiency partner before first run', async t => {
+  const f = fixture(t), { registry } = teamHost(f)
+  const calls = []
+  f.services.permissionPresets = { setPreset: request => { calls.push(request); return { currentValue: request.preset } } }
+  const created = await f.api({ name: '授权新公司', initialRequest: '验证创建时一次授权', grantEfficiencyMaintenance: true }, 'owner', '/company/prepare')
+  assert.equal(created.status, 200, JSON.stringify(created.data))
+  assert.equal(created.data.efficiencyAccess.granted, true)
+  const dir = created.data.dir
+  const c = (await f.api()).data.companies.find(entry => entry.dir === dir).company
+  assert.equal(c.efficiencyPartner.maintenanceAccess.grantedBy, 'owner')
+  assert.equal(c.efficiencyPartner.maintenanceAccess.sessionId, c.efficiencyPartner.sessionId)
+  assert.equal(c.efficiencyPartner.maintenanceAccess.preset, 'danger-full-access')
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].sessionId, c.efficiencyPartner.sessionId)
+  const ws = registry.list().find(workspace => workspace.path === fs.realpathSync(dir))
+  assert.ok(ws?.sessionIds.includes(c.efficiencyPartner.sessionId))
+  assert.equal(f.prompts.length, 0, 'handoff stays paused; permission is ready before first run')
+  const unconsented = await f.api({ name: '未授权新公司', initialRequest: '没有同意授权', grantEfficiencyMaintenance: false }, 'owner', '/company/prepare')
+  assert.equal(unconsented.status, 200)
+  const plain = (await f.api()).data.companies.find(entry => entry.dir === unconsented.data.dir).company
+  assert.equal(plain.efficiencyPartner.maintenanceAccess, undefined, 'creation never silently grants permission')
+  assert.equal(calls.length, 1)
+  const template = fs.readFileSync(path.join(dir, 'UNIFIED-CONTEXT.md'), 'utf8')
+  assert.ok(template.includes('https://github.com/FoldingSpaceIntelligence/dsh-agent-company'))
+  assert.match(template, /主动改进这个插件是效率部合伙人的常驻职责/)
+  assert.match(template, /未授权时只诊断和提议/)
+})
+
+test('requesting maintenance access for an older unbound efficiency seat creates and authorizes its own session', async t => {
+  const f = fixture(t, { paused: false, autoContinue: true, efficiencyPartner: { name: '效率部合伙人', sessionId: null } })
+  const { registry, titles } = teamHost(f)
+  const dir = path.dirname(path.dirname(f.file))
+  const ws = await registry.create(dir, 'sample'); ws.sessionIds.push('boss', 'role')
+  const calls = []
+  f.services.permissionPresets = { setPreset: request => { calls.push(request); return { currentValue: request.preset } } }
+  const result = await f.api({ action: 'efficiency_access', confirmed: true })
+  assert.equal(result.status, 200, JSON.stringify(result.data))
+  assert.equal(result.data.created, true)
+  const sessionId = result.data.sessionId
+  assert.match(sessionId, /^session-/)
+  const c = await f.state()
+  assert.equal(c.efficiencyPartner.sessionId, sessionId)
+  assert.equal(c.efficiencyPartner.pendingSession, undefined)
+  assert.match(titles.get(sessionId), /效率部合伙人/)
+  assert.ok(ws.sessionIds.includes(sessionId))
+  assert.equal(calls[0].sessionId, sessionId)
+  assert.equal(calls[0].preset, 'danger-full-access')
+  assert.equal(c.efficiencyPartner.maintenanceAccess.sessionId, sessionId)
+  assert.equal(f.prompts.length, 1)
+  assert.equal(f.prompts[0].request.sessionId, sessionId)
+  assert.match(f.prompts[0].request.content[0].text, /官方 GitHub 仓库/)
+  assert.match(c.history.at(-1).text, /创建效率部合伙人会话并授予.*插件维护权限/)
+})
+
 test('owner feedback goes directly to the partner queue and allows consecutive messages', async t => {
   const f = fixture(t, { paused: false, autoContinue: true })
   const first = await f.api({ action: 'partner_feedback', revision: 0, message: '先验收交付，再调优先级', clientId: 'feedback-direct-1' })

@@ -107,6 +107,12 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   const roleButtons = workTree.filter(node => node.tag === 'button').map(node => textOf(node))
   assert.deepEqual(roleButtons, ['打开效率部合伙人会话', '打开合伙人会话', '打开岗位会话'], 'efficiency partner comes first; the business partner and business positions stay grouped below')
   assert.ok(textOf(workTree.find(node => node.tag === 'details')).includes('合伙人'), 'partner position is explicitly labelled')
+  const accessBanner = pageNodes.find(node => hasClass(node, 'ac-access-banner'))
+  assert.ok(accessBanner, 'an ungranted efficiency partner shows the one-time maintenance request')
+  assert.ok(textOf(accessBanner).includes('尚未授予插件维护权限') && textOf(accessBanner).includes('FoldingSpaceIntelligence/dsh-agent-company'))
+  assert.ok(pageNodes.some(node => node.tag === 'button' && textOf(node) === '申请维护权限'), 'owner can grant from the company card')
+  assert.ok(workTree.some(node => hasClass(node, 'ac-access-tag') && textOf(node).includes('待授权维护')), 'the roster shows maintenance access status')
+  assert.ok(textOf(workTree).includes('FoldingSpaceIntelligence/dsh-agent-company'), 'the official repo is visible from the efficiency partner details')
   workTree.find(node => node.tag === 'button' && textOf(node) === '打开合伙人会话').props.onClick()
   assert.deepEqual(opened, ['boss'], 'moved button still opens the partner session')
   assert.ok(pageNodes.findIndex(node => typeof node.tag === 'function' && node.tag.name === 'CompanyWork') < pageNodes.findIndex(node => typeof node.tag === 'function' && node.tag.name === 'Duty'), 'commissions come before partner duty')
@@ -134,6 +140,11 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   assert.ok(dutyTree.some(node => node.tag === 'textarea' && hasClass(node, 'ac-feedback-input') && typeof node.props.onPaste === 'function'), 'feedback input is an expanded textarea that accepts pasted images')
   const plan = dutyTree.find(node => typeof node.tag === 'function' && node.tag.name === 'PlanCard')
   assert.ok(plan && !nodes(plan.tag(plan.props)).some(node => node.tag === 'h2'), 'expanded goal settings do not repeat the section heading')
+  company.efficiencyPartner.maintenanceAccess = { sessionId: 'efficiency-role', repository: 'https://github.com/FoldingSpaceIntelligence/dsh-agent-company', preset: 'danger-full-access', grantedBy: 'owner', grantedAt: iso(now) }
+  const grantedWork = nodes(positionsWork.tag({ ...positionsWork.props, openSession() {}, startPosition() {} }))
+  assert.ok(grantedWork.some(node => hasClass(node, 'ac-access-tag') && textOf(node).includes('已授权维护插件')), 'roster confirms granted maintenance access')
+  assert.ok(!grantedWork.some(node => textOf(node) === '申请权限并创建'), 'granted partner is opened instead of requesting creation')
+  delete company.efficiencyPartner.maintenanceAccess
 
   company.commissions.find(job => job.id === 'j3').status = 'active'
   company.partnerReview.gap = '暂无重大卡点'

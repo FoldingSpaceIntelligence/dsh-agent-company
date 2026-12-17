@@ -12,7 +12,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { randomUUID, createHash } from 'node:crypto'
 import { packCompany, readPack, restoreCompany } from './portable.js'
-import { parallel, provision, seed, templateName, verifyTeam, roleIdForSession, sessionIdForOwner, EFFICIENCY_OWNER, EFFICIENCY_PARTNER_NAME, EFFICIENCY_RESPONSIBILITY } from './team.js'
+import { parallel, provision, seed, templateName, verifyTeam, roleIdForSession, sessionIdForOwner, hasEfficiencyMaintenanceAccess, PLUGIN_REPOSITORY_URL, EFFICIENCY_OWNER, EFFICIENCY_PARTNER_NAME, EFFICIENCY_RESPONSIBILITY, EFFICIENCY_MAINTENANCE_PRESET, EFFICIENCY_MAINTENANCE_SCOPES } from './team.js'
 import { recordAudit, tracks, labBrief, proof } from './efficiency.js'
 import manifest from './package.json' with {type:'json'}
 import { createFeishuRuntime, findLarkCli, getFeishuAuthStatus, loadLiveConfig, resolveLiveConfigPath, saveLiveConfig, DEFAULT_LIVE_CONFIG_PATH } from './im-live.js'
@@ -405,6 +405,7 @@ export function apply(ctx, config) {
       `状态：${company.paused ? '已暂停（不会自动续跑）' : '运行中'}，续跑间隔 ${Math.round(company.wakeAfterSeconds / 60)} 分钟`,
       `业务合伙人：${company.partner.name}，会话 ${company.partner.sessionId || '未绑定'}`,
       `效率部合伙人：${company.efficiencyPartner?.name || EFFICIENCY_PARTNER_NAME}，会话 ${company.efficiencyPartner?.sessionId || '未绑定'}；${EFFICIENCY_RESPONSIBILITY}`,
+      `插件维护仓库：${PLUGIN_REPOSITORY_URL}；当前效率部合伙人会话维护授权：${hasEfficiencyMaintenanceAccess(company) ? `已授予（${company.efficiencyPartner.maintenanceAccess.grantedAt}）` : '未授予（改代码/提交/推送前须由老板在面板创建或授权时一次确认）'}`,
       `进行中委托 ${active.length} 条，岗位 ${company.positions.length} 个`,
       `并行成员会话 ${memberSessionIds(company).length} 个（业务合伙人 + 效率部合伙人 + ${company.positions.filter(position => position.sessionId).length}/${company.positions.length} 个岗位）`,
       `待你拍板 ${openAsks.length} 条`,
@@ -688,6 +689,92 @@ export function apply(ctx, config) {
     }
   }
 
+  function efficiencyAccessState(company) {
+    const sessionId = text(company?.efficiencyPartner?.sessionId)
+    const access = company?.efficiencyPartner?.maintenanceAccess
+    const granted = hasEfficiencyMaintenanceAccess(company, sessionId)
+    return {
+      granted, sessionId: sessionId || null, repository: PLUGIN_REPOSITORY_URL,
+      preset: EFFICIENCY_MAINTENANCE_PRESET, scopes: [...EFFICIENCY_MAINTENANCE_SCOPES],
+      ...(granted ? { grantedAt: access.grantedAt } : {}),
+    }
+  }
+
+  // Owner-only UI calls this after showing the exact repository, scopes and
+  // DSH preset. The durable grant is recorded only after the live Session
+  // actually accepted the preset; an unbound older company gets its own
+  // efficiency partner here, then starts with the repository already known.
+  async function grantEfficiencyMaintenance(dir) {
+    let company = readCompanyAt(dir)
+    if (!company) throw new Error('公司不存在')
+    const controller = ctx.get('sessionController'), registry = ctx.get('workspaceRegistry'), presets = ctx.get('permissionPresets')
+    if (!company.efficiencyPartner) company.efficiencyPartner = { name: EFFICIENCY_PARTNER_NAME, sessionId: null }
+    if (!presets || typeof presets.setPreset !== 'function')
+      throw new Error('当前 DSH 不支持持久会话授权，未授予维护权限。请先更新 DSH 后再申请')
+    let sessionId = text(company.efficiencyPartner.sessionId), created = false
+    let workspace = null
+    if (registry?.resolveByPath) try { workspace = await registry.resolveByPath(dir) } catch { /* create below */ }
+    if (!sessionId) {
+      if (!registry?.create || !controller?.create) throw new Error('缺少工作区或会话创建服务，无法创建效率部合伙人')
+      if (!workspace?.id) workspace = await registry.create(dir, company.name)
+      if (!workspace?.id || workspace.path !== fs.realpathSync(dir)) throw new Error('公司工作区未找到或路径不匹配，请先补齐工作区')
+      const candidate = company.efficiencyPartner.pendingSession || `session-${randomUUID()}`
+      company.efficiencyPartner.pendingSession = candidate
+      writeCompanyAt(dir, company)
+      if (!workspace.sessionIds.includes(candidate)) {
+        const result = await controller.create({ workspaceId: workspace.id, sessionId: candidate })
+        if (result?.sessionId !== candidate || !workspace.sessionIds.includes(candidate)) throw new Error('效率部合伙人会话未正确挂载，请刷新后重试')
+      }
+      if (controller.rename) try {
+        await controller.rename({ sessionId: candidate, title: `${company.name} · ${company.efficiencyPartner.name || EFFICIENCY_PARTNER_NAME}`.replace(/[\r\n\t]/g, ' ').slice(0, 80) })
+      } catch (error) { ctx.logger?.warn?.('agent-company: efficiency partner title unavailable', error) }
+      company = readCompanyAt(dir)
+      if (!company?.efficiencyPartner || company.efficiencyPartner.pendingSession !== candidate) throw new Error('效率部合伙人绑定已变更，请刷新后重试')
+      company.efficiencyPartner.sessionId = candidate
+      delete company.efficiencyPartner.pendingSession
+      writeCompanyAt(dir, company)
+      sessionId = candidate
+      created = true
+    }
+    if (!workspace?.sessionIds?.includes(sessionId)) throw new Error('效率部合伙人会话不在本公司工作区，未授予维护权限')
+    if (!ctx.get('sessions')?.get?.(sessionId) && typeof controller?.resolveAgent === 'function') {
+      try {
+        const resolved = await controller.resolveAgent(sessionId)
+        if (resolved?.error) throw new Error(resolved.error.message || String(resolved.error))
+      } catch (error) { throw new Error(`无法激活效率部合伙人会话：${String(error?.message || error)}`) }
+    }
+    let selection
+    try {
+      selection = presets.setPreset({ sessionId, preset: EFFICIENCY_MAINTENANCE_PRESET })
+    } catch (error) { throw new Error(`写入 DSH 会话权限失败：${String(error?.message || error)}`) }
+    if (selection?.currentValue !== EFFICIENCY_MAINTENANCE_PRESET)
+      throw new Error(`DSH 会话权限未生效（当前：${selection?.currentValue || '未知'}）；未记录授权`)
+    company = readCompanyAt(dir)
+    if (!company?.efficiencyPartner || company.efficiencyPartner.sessionId !== sessionId)
+      throw new Error('效率部合伙人绑定已变更，未记录授权')
+    const priorGrant = hasEfficiencyMaintenanceAccess(company, sessionId)
+    const grantedAt = priorGrant ? company.efficiencyPartner.maintenanceAccess.grantedAt : nowIso()
+    company.efficiencyPartner.maintenanceAccess = {
+      sessionId, repository: PLUGIN_REPOSITORY_URL, preset: EFFICIENCY_MAINTENANCE_PRESET, approval: 'never',
+      scopes: [...EFFICIENCY_MAINTENANCE_SCOPES], grantedBy: 'owner', grantedAt,
+    }
+    if (!priorGrant) pushHistory(company, 'system', `${created ? '创建效率部合伙人会话并授予' : '老板一次性授予'}效率部合伙人插件维护权限（${PLUGIN_REPOSITORY_URL}；DSH ${EFFICIENCY_MAINTENANCE_PRESET}）`)
+    writeCompanyAt(dir, company)
+    let prompted = false, warning
+    if (!priorGrant && !company.paused && company.autoContinue) {
+      const notice = [
+        `【插件维护授权】老板已在智能公司面板一次性授予你维护智能公司插件的权限（官方 GitHub 仓库 ${PLUGIN_REPOSITORY_URL}）。DSH 本会话已设为完全权限，无需再为同一维护事项逐次申请提权。`,
+        `你是「${company.name}」的效率部合伙人。请先调用 company_status、company_context，再核对仓库的 README.md、docs/DETAIL.md、docs/DESIGN.md、docs/RELEASING.md 与近期提交；从本公司运行体验里发现真实问题，做最小必要修改并运行测试。通过验收后可提交并推送，按仓库发布流程更新索引；绝不提交公司台账、客户数据、凭据或密钥，也不改业务经营目标。`,
+      ].join('\n')
+      try {
+        const receipt = await controller.prompt({ sessionId, requestId: `company-efficiency-maintenance-${Date.parse(grantedAt)}-${randomUUID()}`, mode: 'queue', content: [{ type: 'text', text: notice }] }, new AbortController().signal)
+        prompted = receipt?.accepted === true
+        if (!prompted) warning = '授权已生效，但启动通知未被合伙人会话接收'
+      } catch (error) { warning = `授权已生效，但启动通知发送失败：${String(error?.message || error)}` }
+    }
+    return { ok: true, dir, sessionId, created, prompted, ...efficiencyAccessState(company), ...(warning ? { warning } : {}) }
+  }
+
   async function setFeishuBridge(action, sessionId) {
     const configPath = resolveLiveConfigPath()
     let existing = null
@@ -820,7 +907,7 @@ export function apply(ctx, config) {
     async execute(args,exec) {
       if (!exec?.agent || companyMemberForSession(exec.agent.id)) throw Error('请从独立的安装会话调用，不在公司成员会话里执行')
       const result = await setupTeam(args)
-      return {summary:`工作区与独立会话已核验：${JSON.stringify(result)}。仍暂停；请本人到智能公司面板填写或核对目标、权限和成员，确认交接后才运行。`}
+      return {summary:`工作区与独立会话已核验：${JSON.stringify(result)}。仍暂停；请本人到智能公司面板填写或核对目标、成员，并在创建效率部合伙人时一次性确认插件维护授权（模型不能代老板授权），确认交接后才运行。`}
     },
   })
 
@@ -851,7 +938,7 @@ export function apply(ctx, config) {
         const companyName = text(args?.name) || '我的 AI 公司'
         if (ctx.get('workspaceRegistry')?.create) {
           const ready = await setupTeam({ name:companyName, initialRequest:args?.commission })
-          return {summary:`工作区与独立会话已核验：${JSON.stringify(ready)}。仍暂停，当前会话不迁移；请本人核对并确认交接。`}
+          return {summary:`工作区与独立会话已核验：${JSON.stringify(ready)}。仍暂停，当前会话不迁移；请本人核对并在创建效率部合伙人时一次性确认插件维护授权，再确认交接。`}
         }
         const dir = uniqueCompanyDir(companyName)
         fs.mkdirSync(dir, { recursive: true })
@@ -1171,6 +1258,7 @@ export function apply(ctx, config) {
       if (position.sessionId && position.sessionId !== sessionId && args?.force !== true) {
         throw new Error(`${efficiency ? '效率部合伙人' : `岗位 ${position.id}`} 已绑定会话 ${position.sessionId}；如要改绑请加 force: true`)
       }
+      if (efficiency && position.sessionId && position.sessionId !== sessionId) delete position.maintenanceAccess
       position.sessionId = sessionId
       position.updatedAt = nowIso()
       pushHistory(company, 'system', efficiency ? `效率部合伙人「${position.name}」绑定会话 ${sessionId}` : `岗位 ${position.id}「${position.name}」绑定会话 ${sessionId}`)
@@ -1703,7 +1791,7 @@ export function apply(ctx, config) {
           '公司运转只守两条原则：第一性原则——从目标、事实、约束和可复核证据推导下一步，不照搬形式或被沉没成本带走；奥卡姆剃刀——同一目标下选更简单、必要且足够的做法，不增加多余的岗位、流程、字段、汇报、提醒或工具。',
           '公司最重要的能力是围绕确认的目标自主持续运转：合伙人主动找差距、拆解、派工、验收、调整，岗位并行推进并把结果交回公司，不等人催；只有权限边界或确需老板取舍时才请示。',
           '委托粒度必须适中：每条是一个完整、可独立完成、交付、验收和结算的工作单元，有唯一负责人、明确交付物、边界、截止时间和验收标准。不要大到跨多个阶段或多个交付物才能结算，也不要碎到无法单独验收或只是机械步骤。完成以验收标准和真实 evidence 结算。',
-          '每个公司有自己的效率部合伙人，负责本公司运营效率、协作机制、AI 基建完善度和实际能力，向业务合伙人提流程与插件改进建议；不代替业务合伙人做经营规划、优先级、岗位或业务判断，不重复业务复盘。看执行、决策、首次回传的时间样本与证据缺口，按已证实的缺口先选一项基建验证（模型与 Token 路由、电脑 Harness、公司数据、真实业务反馈、IM），用 company_efficiency_update(audit) 留证，未知不评分。实验只改变一项并复测，不以次数冲分。',
+          `每个公司有自己的效率部合伙人，负责本公司运营效率、协作机制、AI 基建完善度和实际能力，主动维护智能公司插件（官方 GitHub 仓库 ${PLUGIN_REPOSITORY_URL}）；不代替业务合伙人做经营规划、优先级、岗位或业务判断，不重复业务复盘。看执行、决策、首次回传的时间样本与证据缺口，按已证实的缺口先选一项基建验证（模型与 Token 路由、电脑 Harness、公司数据、真实业务反馈、IM），用 company_efficiency_update(audit) 留证，未知不评分。实验只改变一项并复测，不以次数冲分。`,
           '交付同步（如公司配置了 IM 协作规则）：重要交付、阶段结论和需判断事项除留档外，还应通过已授权的渠道把脱敏摘要同步到内部协作群，不能只留在面板或只发给老板私聊。判断人、群、范围以公司资料为准；只采信已认证来源、明确对象和批次的判断，普通评论或转发不算批准。凭据、验证码、私人原文及未核实内容不发群。',
           `你正在作为「${company.name}」的${role}持续运行（状态：${company.paused ? '已暂停' : '运行中'}），公司目录：${entry.dir}。`,
           `进行中的委托（${active.length}）：${list}`,
@@ -1945,7 +2033,16 @@ export function apply(ctx, config) {
       if (request.method !== 'POST') return sendJson(response, 405, { ok: false, error: 'method not allowed' })
       try {
         const body = await readJsonBody(request)
-        sendJson(response, 200, await setupTeam({name:body.name, initialRequest:body.initialRequest}))
+        const result = await setupTeam({ name: body.name, initialRequest: body.initialRequest })
+        if (body.grantEfficiencyMaintenance === true) {
+          try {
+            const efficiencyAccess = await grantEfficiencyMaintenance(result.dir)
+            return sendJson(response, 200, { ...result, efficiencyAccess })
+          } catch (error) {
+            return sendJson(response, 400, { ok: false, dir: result.dir, error: `公司已创建，但效率部合伙人维护授权未生效：${String(error?.message || error)}。请刷新后在该公司团队列表点「申请维护权限」重试。` })
+          }
+        }
+        sendJson(response, 200, result)
       } catch (error) {
         sendJson(response, 400, { ok: false, error: String(error?.message || error) })
       }
@@ -2025,6 +2122,9 @@ export function apply(ctx, config) {
         if (settingUp.has(dir)) return sendJson(response,409,{ok:false,error:'正在初始化，请稍后刷新核对'})
         if (action === 'prepare_team') {
           return sendJson(response,200,await setupTeam({existingDir:dir}))
+        } else if (action === 'efficiency_access') {
+          if (body.confirmed !== true) throw new Error('效率部合伙人维护权限需由老板在面板确认申请')
+          return sendJson(response, 200, await grantEfficiencyMaintenance(dir))
         } else if (action === 'export_pack') {
           if (!listCompanies().some(entry => entry.dir === dir)) throw new Error('公司目录无效')
           return sendJson(response, 200, { ok:true, pack:packCompany(dir) })

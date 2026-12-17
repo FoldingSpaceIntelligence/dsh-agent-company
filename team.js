@@ -6,7 +6,22 @@ import { reviewHeader, resourceHeader } from './operations.js'
 export const templateName = '我的 AI 公司'
 export const EFFICIENCY_OWNER = 'efficiency'
 export const EFFICIENCY_PARTNER_NAME = '效率部合伙人'
-export const EFFICIENCY_RESPONSIBILITY = '维护公司的运行效率、协作机制与 AI 基建，提出并验证流程和插件改进建议，支撑业务合伙人；不代替业务合伙人做经营规划、业务决策或对外操作。'
+export const PLUGIN_REPOSITORY_URL = 'https://github.com/FoldingSpaceIntelligence/dsh-agent-company'
+export const EFFICIENCY_MAINTENANCE_PRESET = 'danger-full-access'
+export const EFFICIENCY_MAINTENANCE_SCOPES = ['repository:read', 'repository:write', 'git:commit', 'git:push', 'release:update']
+export const EFFICIENCY_RESPONSIBILITY = `维护公司的运行效率、协作机制与 AI 基建，主动审查、修改、测试并提交智能公司插件代码（官方 GitHub 仓库：${PLUGIN_REPOSITORY_URL}），支撑业务合伙人；不代替业务合伙人做经营规划、业务决策或对外操作。`
+
+export function hasEfficiencyMaintenanceAccess(c, sessionId = c?.efficiencyPartner?.sessionId) {
+  const access = c?.efficiencyPartner?.maintenanceAccess
+  return Boolean(sessionId && access?.sessionId === sessionId && access?.repository === PLUGIN_REPOSITORY_URL
+    && access?.preset === EFFICIENCY_MAINTENANCE_PRESET && access?.grantedBy === 'owner' && access?.grantedAt)
+}
+
+export function efficiencyMaintenanceBrief(c, sessionId = c?.efficiencyPartner?.sessionId) {
+  const common = `智能公司插件的官方 GitHub 仓库是 ${PLUGIN_REPOSITORY_URL}。你是该插件的内部维护者：先读仓库 README.md、docs/DETAIL.md、docs/DESIGN.md、docs/RELEASING.md 与近期提交，主动从本公司运行发现可复用的插件缺陷或体验改进，做最小必要修改并测试。不要把公司台账、客户资料、凭据、私人数据或密钥写进插件、提交或推送。`
+  if (hasEfficiencyMaintenanceAccess(c, sessionId)) return `${common}\n老板已在本会话一次性确认并授予插件维护权限（DSH 当前会话权限预设 ${EFFICIENCY_MAINTENANCE_PRESET}，无需逐次审批；持久记录在该效率部合伙人的 maintenanceAccess）。你可以主动改代码、运行测试、git commit、在验证通过后 git push 到官方仓库并按仓库发布流程更新索引；不需要再向老板问 GitHub 地址，也不要为同一次已授权维护重复申请提权。若维护需要改绑会话或更换预设，先说明原因并让老板确认。`
+  return `${common}\n本会话尚未获得插件代码维护授权：现在只做诊断和可执行建议，不修改插件仓库、不提交或推送。需要改代码时，请老板在「智能公司 → 团队 → 效率部合伙人」点一次「申请维护权限」；授权后本会话自动获得上述能力。`
+}
 const roles = [
   ['营销获客', '负责客户需求、获客与成交验证，不发布、不触达。', '整理现有需求证据与获客假设，交付可复核的验证表，缺样本明确标注。'],
   ['独立站与履约', '负责渠道、资金和履约路径，不下单、不付款。', '离线梳理从成交到交付的流程、成本缺口和验收点，不操作真实订单。'],
@@ -38,7 +53,7 @@ export function seed(c, initial, addCommission) {
     c.initialSource = 'owner'
   }
   const goal = addCommission(c, initial || '核实老板目标和验收标准，分工并汇总各岗证据', 'partner', '无目标时仅核对输入，先请老板明确方向，不虚构业务。')
-  const efficiencyJob = addCommission(c, '建立公司效率基线：检查协作、信息流与工具使用，提出首项可验证的改进', EFFICIENCY_OWNER, '只诊断运行效率、协作机制和 AI 基建，不改业务目标、经营优先级或岗位；交付可验证的改进建议，需业务决定的事项交业务合伙人。')
+  const efficiencyJob = addCommission(c, '建立公司效率基线并巡检插件体验：检查协作、信息流、工具使用与智能公司插件，提出并验证首项改进', EFFICIENCY_OWNER, `只诊断和改进运行效率、协作机制、AI 基建与智能公司插件，不改业务目标、经营优先级或岗位。官方插件仓库：${PLUGIN_REPOSITORY_URL}；有已授予的维护权限时可直接改代码、测试、提交并推送，无授权时只提建议并请老板在面板一次授权。需业务决定的事项交业务合伙人。`)
   efficiencyJob.source = '默认效率部合伙人的启动任务'
   efficiencyJob.next = '先读 company_status、company_context 与已有证据，记录基线和一项最小可验证改进。'
   const entries = roles.map(([name, responsibility, task]) => {
@@ -67,7 +82,7 @@ export function seed(c, initial, addCommission) {
     '## 飞书接入（由 DSH 插件提供）', '入口统一在「智能公司 → 统一上下文 → 飞书通信」。用户授权在 DSH「插件 → 飞书」完成；机器人在「插件 → 机器人 → 添加机器人 → 飞书 / Lark → 扫码创建」。本插件只管理公司实时桥，不保存账号密码或机器人凭据。',
     '## 总计划与甘特时间线', '合伙人必须用 company_plan_update 维护总计划与里程碑（负责人、到期时间、状态、依据），按 reviewEverySeconds 节奏复盘。里程碑按小时安排，建议最长3小时一个可验收检查点，3小时就是一个有效时间点，不要用自然日24小时当最小单位；到点先核对证据、卡点和下一步，及时整理计划。任一委托/阶段完成后，合伙人要检查目标差距并分派下一项；缺资源或需决定用 company_ask 申请。岗位完成本岗事项后核对总计划中的下一交接点，继续做自己负责的下一步。',
     '## 并行交接', '合伙人统筹，岗位是各领域的规划与验收者，临时子代理是执行者，对外发声必须另行审批。每岗独立工作，实质变化用委托回传。共享文件指定一名汇总者。上游交付后由下游验收，失败记录原因和复测条件。',
-    '## 效率部', '每个智能公司都有自己的效率部合伙人。它维护本公司的效率、协作机制与 AI 基建，记录信号、资源投入、结果反馈和下游验收，向业务合伙人提出可验证的流程与插件改进建议；一轮一个主要约束。业务规划、优先级、岗位和经营决策由业务合伙人负责，效率部不代替业务合伙人。基模、工具、数据资产、反馈闭环是能力诊断，不是经营成绩。实验记录基线、单一改变、复测与证据，有证据才能证实或证伪。',
+    '## 效率部', `每个智能公司都有自己的效率部合伙人。它维护本公司的效率、协作机制与 AI 基建，记录信号、资源投入、结果反馈和下游验收，并向业务合伙人提出可验证的流程改进；一轮一个主要约束。业务规划、优先级、岗位和经营决策由业务合伙人负责，效率部不代替业务合伙人。基模、工具、数据资产、反馈闭环是能力诊断，不是经营成绩。实验记录基线、单一改变、复测与证据，有证据才能证实或证伪。\n\n### 插件维护\n官方智能公司插件 GitHub 仓库：${PLUGIN_REPOSITORY_URL}。主动改进这个插件是效率部合伙人的常驻职责：不用老板交底仓库，也不要只写建议就停；先读代码、README 和发布文档，做最小改动并测试。只有公司台账的 efficiencyPartner.maintenanceAccess 绑定当前会话且记录老板授权时，才可改源码、git commit / push 和更新发布索引；未授权时只诊断和提议，并请老板在「智能公司 → 团队 → 效率部合伙人」一次授权。授权只服务于插件维护，不延伸到经营决策、客户数据或无关文件。`,
     '只负责运营效率、AI 基建完善度和实际能力，不重复业务复盘。观察执行、决策、信息同步和前置等待，区分没有样本与实测为零。按已证实的证据缺口先选一项基建验证：模型与 Token 路由、电脑 Harness、公司数据、真实业务反馈、IM。用 company_efficiency_update 的 audit 填写实测等级与依据。实际能力 = 基模 × 工具 × 数据资产 × 反馈保真度 × 已验证迭代次数。',
     '## 经营命脉', '客户需求、产品交付、获客成交、资金与履约、组织协同。缺证据则不填成绩。按插件经营复核表填写真实委托、日期与依据。', table(reviewHeader)].join('\n\n'))
   put('RESOURCES.md', '# 本机资源库\n\n只记别名和权限状态，不记录凭据。\n\n'+table(resourceHeader))
@@ -78,7 +93,8 @@ export function parallel(c, sessionId) {
   const roleId = roleIdForSession(c, sessionId)
   if (!roleId) return '不是当前成员，停止执行。'
   if (roleId === EFFICIENCY_OWNER) return [
-    `【并行工作指令】你是「${c.name}」的效率部合伙人，先查 company_status、company_context。只负责本公司的运营效率、协作机制、AI 基建以及流程/插件的改进建议，不代替业务合伙人规划或推进业务。`,
+    `【并行工作指令】你是「${c.name}」的效率部合伙人，先查 company_status、company_context。只负责本公司的运营效率、协作机制、AI 基建以及智能公司插件的维护改进，不代替业务合伙人规划或推进业务。`,
+    efficiencyMaintenanceBrief(c, sessionId),
     `只做 owner=${EFFICIENCY_OWNER} 的委托和效率诊断。产物写入 work/${EFFICIENCY_OWNER}/；从证据找最短板，一轮只验证一个主要约束；用 company_efficiency_update(audit) 与 company_iteration 记录基线、单项改动、复测和证据，未知不评分。`,
     '可以用 company_note 留记录，用 company_add_commission 新增 owner=efficiency 的改进委托。不能修改业务总计划、业务优先级、业务目标、岗位或对外发布/权限；需要业务决定时把可执行建议写清楚，交业务合伙人决定。',
     '不代业务合伙人回复客户或同事，不执行付款、授权、凭据、外链或发布。监督公司是否高效运转，但不以"效率"为由抢业务所有权。',

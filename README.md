@@ -19,7 +19,7 @@
    ```
 
    DSH 会通过 Git 读取仓库根目录的 `index.json`。（备用直接 JSON 地址：`https://cdn.jsdelivr.net/gh/FoldingSpaceIntelligence/dsh-agent-company@main/index.json`；镜像有分支缓存，可能滞后；浏览器访问 raw.githubusercontent.com 在部分网络不可用。）
-3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.27.0`。
+3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.28.0`。
 4. **以后更新**：打开「智能公司」→ 点 **检查更新** → 看到 `发现新版本 vX.Y.Z` 后点 **更新到 vX.Y.Z**。DSH 插件管理器会从 GitHub 拉取固定提交并替换代码，随后 HMR 自动重载插件与面板（页面可能回到会话页，再点一次「智能公司」即可）。不需要下载或传任何压缩包，也不需要到社区目录找插件。
 5. 已是最新时显示 `已是最新 vX.Y.Z`。
 
@@ -43,6 +43,13 @@
 - 「检查更新」默认读取 GitHub Contents API 的 `main/index.json`，不经过 jsDelivr 的分支缓存；有新版本且当前是固定提交 Git 安装时，按钮变为「更新到 vX.Y.Z」。
 - 点击更新后调用 DSH 自己的 `pluginManager.updateBundle()`：兼容检查、移除旧版、失败回滚都由 DSH 负责。更新成功后实测 DSH 会自动重载并刷新页面，无需手动重启 DSH；更新只替换插件代码，不动公司目录、台账或会话。
 - 具体发版步骤见 [docs/RELEASING.md](docs/RELEASING.md)。
+
+## 效率部合伙人自动维护插件（v1.28.0）
+
+- 官方 GitHub 仓库是 `https://github.com/FoldingSpaceIntelligence/dsh-agent-company`。新公司默认创建的效率部合伙人会在系统提示、统一上下文、状态摘要与默认委托里自动知道这个仓库和“主动更新、测试、提交、推送插件”的常驻职责，不需要老板逐家公司交底。
+- **在创建时一次申请维护权限**：面板“新建公司”表单必须勾选一次维护授权；已有公司或导入公司中尚未授权的效率部合伙人，会在公司卡片顶部显示“申请维护权限”。旧公司还没有绑定效率部合伙人会话时，确认授权会同时创建、绑定并把该会话设为效率部合伙人。
+- 按钮会展示仓库地址、具体范围（读取/修改/测试/commit/push/更新发布索引）和 DSH 权限预设。点击确认后，插件调用 DSH 的 `permissionPresets.setPreset` 把该会话持久设为 `danger-full-access`（“完全权限”，无需逐次审批），再在 `company.json` 的 `efficiencyPartner.maintenanceAccess` 记录授权。此授权绑定到具体的效率部合伙人会话；换绑新会话或导入公司包不会继承。未授权时系统提示明确要求只诊断和提议，不改插件仓库、不提交或推送。
+- 技术上这授予的是该 DSH 会话的完全权限，所以只在效率部合伙人职责范围内用于插件维护：先读仓库 README/docs，做最小必要修改并测试，验证后提交并在发布流程中推送。不得把公司台账、客户资料、凭据、私人数据或密钥写进插件或提交。GitHub 写权限仍由本机 Git 凭据（SSH / Keychain 等）提供，本插件不保存任何 token。
 
 ## 本机维护 → 发布 → 本机拉取
 
