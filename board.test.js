@@ -20,7 +20,7 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   module.factory(() => react).apply({ effect: fn => fn(), locale: { register: (_name, data) => { zh = data.zh }, bind: () => t }, slots: { inject: (_name, fn) => fn(), register: (slot, component) => { slots[slot.name] = component } } })
   const now = Date.now(), iso = n => new Date(n).toISOString()
   const company = {
-    name: '画板样例', dir: 'sample', paused: false, partner: { id: 'partner', name: '合伙人', sessionId: 'boss' },
+    name: '画板样例', dir: 'sample', paused: false, partner: { id: 'partner', name: '合伙人', sessionId: 'boss' }, efficiencyPartner: { name: '效率部合伙人', sessionId: 'efficiency-role' },
     positions: [{ id: 'pos-a', name: '质检', sessionId: 'role' }], asks: [], decisions: [],
     policy: { revision: 2, goal: '验证画板', accept: '有证据', stretch: '', rules: { research: 'ai', draft: 'ai', test: 'ai', download: 'human' } },
     partnerReview: { revision: 1, at: iso(now), result: '22:02 复盘：1) 已核实 title 脚本 2 正例/38 变异通过，版本 5.4.0 未下载。2) Storefront 未回传，删除 0 份。', gap: 'G1 首要瓶颈是主题库已满。营销 P1 暂缓到 G1 后；由负责人确认。G2 缺沙盒配置。iOS 0.1.82 仍待审。', next: '1) 按已批范围清理 15 份稿，再复验。2) 不下载 Liquid 5.4.0。' },
@@ -103,9 +103,9 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   const positionsWork = find(page, 'CompanyWork'); assert.ok(positionsWork)
   const opened = []
   const workTree = nodes(positionsWork.tag({ ...positionsWork.props, openSession: id => opened.push(id) }))
-  assert.equal(textOf(workTree.find(node => node.tag === 'h3' && textOf(node).startsWith('岗位'))), '岗位 2')
+  assert.equal(textOf(workTree.find(node => node.tag === 'h3' && textOf(node).startsWith('岗位'))), '岗位 3')
   const roleButtons = workTree.filter(node => node.tag === 'button').map(node => textOf(node))
-  assert.deepEqual(roleButtons, ['打开合伙人会话', '打开岗位会话'], 'partner is first in positions and its action lives there')
+  assert.deepEqual(roleButtons, ['打开合伙人会话', '打开效率部合伙人会话', '打开岗位会话'], 'both partner roles and positions sit in the team list')
   assert.ok(textOf(workTree.find(node => node.tag === 'details')).includes('合伙人'), 'partner position is explicitly labelled')
   workTree.find(node => node.tag === 'button' && textOf(node) === '打开合伙人会话').props.onClick()
   assert.deepEqual(opened, ['boss'], 'moved button still opens the partner session')

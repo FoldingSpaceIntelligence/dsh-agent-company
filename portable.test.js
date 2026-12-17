@@ -90,6 +90,19 @@ test('redacted claims cannot be presented as verified lessons', t => {
   assert.equal(out.reusable,false)
 })
 
+test('snapshot reserves each company its own efficiency partner and preserves efficiency-owned work without sessions', t => {
+  const { data, state, source, target } = fixture(t)
+  data.efficiencyPartner = { name: '效率部合伙人', sessionId: 'hidden-efficiency' }
+  data.commissions.push({ id: 'cm-efficiency', status: 'active', title: '缩短协作等待', owner: 'efficiency', detail: '只看运行效率，不代做业务' })
+  write(state, data)
+  const pack = packCompany(source)
+  assert.doesNotMatch(JSON.stringify(pack), /hidden-efficiency|hidden-session|hidden-position/)
+  const restored = restoreCompany(JSON.parse(JSON.stringify(pack)), target)
+  assert.deepEqual(restored.efficiencyPartner, { name: '效率部合伙人', sessionId: null })
+  assert.equal(restored.commissions.find(job => job.id === 'cm-efficiency').owner, 'efficiency')
+  assert.equal(restored.partner.sessionId, null)
+})
+
 test('structured masking protects inline credentials and never treats redacted evidence as verified', t => {
   const { data, state, source, target } = fixture(t)
   data.plan = {

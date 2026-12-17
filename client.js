@@ -30,11 +30,13 @@ window.__ModuleLoader__.load({
       'action.pause': '暂停运行',
       'action.resume': '继续运行',
       'action.openPartner': '打开合伙人会话',
+      'action.openEfficiencyPartner': '打开效率部合伙人会话',
       'action.create': '创建 AI 公司',
       'action.newCompany': '新建公司',
       'action.import': '导入公司包', 'im.title': '飞书通信', 'im.intro': '飞书应用授权和机器人接入由 DSH 的飞书 / 机器人插件提供；这里统一查看接入状态并管理本公司的实时桥。', 'im.howto': '接入飞书', 'im.stepUser': '在 DSH「插件 → 飞书」登录并授权你的飞书用户账号。', 'im.stepBot': '在「插件 → 机器人」添加飞书 / Lark 机器人，选择「扫码创建」，一次批准消息、事件及所需权限。', 'im.stepCheck': '完成后点「刷新状态」。机器人就绪后开启实时桥，接收即时消息并唤醒相关会话。', 'im.enable': '开启实时桥', 'im.disable': '关闭实时桥', 'im.inUse': '其他会话占用中', 'im.other': '由其他会话使用', 'im.bridgeOther': '实时桥目前绑定其他会话，请先到对应公司的面板关闭。', 'im.starting': '正在启动…', 'im.working': '正在处理…', 'im.bridgeOn': '飞书实时桥已开启，私聊或群内 @ 机器人会唤醒合伙人。', 'im.bridgeOff': '飞书实时桥已关闭，已有授权保留。', 'im.pausedHint': '公司暂停中，恢复运行后可开启实时桥。', 'im.refresh': '刷新状态', 'im.loading': '正在检查飞书连接…', 'im.guide': '设置机器人（插件方式）：在 DSH 插件页的「机器人」添加机器人，选「飞书 / Lark」→ 选择「扫码创建（推荐）」，用手机飞书扫码；一次申请消息、事件、回调及所需权限。也可在插件页「飞书」一次登录飞书用户。完成后刷新本页。', 'im.user': '用户账号', 'im.authorized': '已授权用户', 'im.bot': '机器人', 'im.bridge': '实时桥', 'im.chat': '已允许的群', 'im.docs': '文档资源', 'im.ready': '就绪', 'im.not': '未就绪', 'im.directory':'公司 IM 信息', 'im.boardMeta':'公司 IM 资源', 'im.boardHint':'点击节点查看明细', 'im.updated':'核对', 'im.contacts':'对接人', 'im.workgroups':'工作通道', 'im.wikis':'Wiki 空间', 'im.mailboxes':'邮箱', 'im.assistant':'助手身份', 'im.work':'对接', 'im.wikiPages':'顶层页面', 'im.mode.bot':'机器人', 'im.mode.user_branded':'助手账号', 'im.mode.observe_only':'只观察', 'im.mode.allowed':'已允许', 'im.directoryEmpty':'尚未整理该公司的 IM 信息。', 'im.prefix': '设置机器人插件：DSH「插件 → 机器人 → 添加机器人 → 飞书/Lark → 扫码创建」，一次申请权限。',  'import.title':'导入公司包', 'import.hint':'确认新公司名称后导入。原公司保持不变；导入会创建新公司并保持暂停交接，等待你核对目标、规则、计划和成员后再确认运行。', 'import.file':'包文件', 'import.source':'原公司', 'import.nameLabel':'新公司名称', 'import.defaultName':'导入公司', 'import.confirm':'确认并导入', 'import.cancel':'取消', 'import.busy':'正在导入…', 'import.summary':'包内容', 'import.positions':'岗位', 'import.commissions':'委托', 'import.milestones':'里程碑', 'import.dated':'含排期委托', 'import.iterations':'已验证实验', 'import.pending':'待确认', 'import.filtered':'过滤处数', 'import.legacy':'这是旧版导出包：可以导入，但旧包不包含公司计划、里程碑、任务排期和最近复盘，导入后需要重新制定这些内容。', 'import.missing':'包内缺少文档：', 'import.nameRequired':'请输入新公司名称', 'import.invalid':'请选择本插件导出的公司包（.company.json）', 'import.unsupported':'公司包数据版本较新，请先更新智能公司插件', 'import.tooLarge':'公司包超出 12 MB 上限', 'import.failed':'导入失败',
       'action.openPosition': '打开岗位会话',
       'action.spawnPosition': '新建岗位会话',
+      'action.spawnEfficiencyPartner': '新建效率部合伙人会话',
       'action.refresh': '刷新',
       'update.check': '检查更新', 'update.checkAgain': '再次检查', 'update.checking': '正在检查…',
       'update.available': '发现新版本 v{version}', 'update.latest': '已是最新',
@@ -52,7 +54,8 @@ window.__ModuleLoader__.load({
       'update.reason.manager-unavailable': 'DSH 插件管理器不可用，无法自动更新。',
       'update.reason.unsupported-source': '更新索引中的版本不是可用的 Git 来源。',
       'update.reason.unknown': '当前安装方式无法使用站内一键更新。',
-      'meta.partner': '合伙人',
+      'meta.partner': '业务合伙人',
+      'meta.efficiencyPartner': '效率部合伙人',
       'meta.interval': '续跑间隔',
       'meta.nextWake': '下次唤醒',
       'meta.nextWakeNone': '暂无（本轮结束后自动安排）',
@@ -110,12 +113,14 @@ window.__ModuleLoader__.load({
       'commission.empty': '还没有委托。让合伙人在会话里调用 company_add_commission 添加一条。',
       'position.empty': '还没有岗位。可以点击“打开合伙人会话”，让它用 company_add_position 建岗位并启动会话。',
       'position.partnerRole': '最高运营决策者 · 统筹计划、分工、验收和持续运行。',
+      'position.efficiencyPartnerRole': '维护公司效率、协作机制与 AI 基建；给业务合伙人改进建议，不代替业务经营决策。',
+      'efficiency.owner': '由本公司效率部合伙人维护',
       'history.empty': '暂无动态',
       'empty.title': '还没有公司',
-      'empty.body': '创建独立工作区、合伙人和三个常驻岗位。先核对目标与规则，确认后各岗独立续跑。',
+      'empty.body': '创建独立工作区、业务合伙人、效率部合伙人和三个常驻岗位。先核对目标与规则，确认后各成员独立续跑。',
       'empty.hint': '所有状态保存在公司目录的 .company/company.json 里，左侧“智能公司”随时可查看与暂停。',
       'create.title': '新建一家公司',
-      'create.hint': '创建工作区和四个独立会话，不启动业务。已存在的同名公司不会被覆盖。',
+      'create.hint': '创建工作区和五个独立会话（业务合伙人、效率部合伙人、三个岗位），不启动业务。已存在的同名公司不会被覆盖。',
       'create.placeholder': '公司名称',
       'create.confirm': '创建并打开会话',
       'create.cancel': '取消',
@@ -147,11 +152,13 @@ window.__ModuleLoader__.load({
       'action.pause': 'Pause',
       'action.resume': 'Resume',
       'action.openPartner': 'Open partner session',
+      'action.openEfficiencyPartner': 'Open efficiency partner session',
       'action.create': 'Create AI company',
       'action.newCompany': 'New company',
       'action.import': 'Import company pack', 'im.title': 'Feishu communications', 'im.intro': 'Feishu app authorization and bots are provided by DSH Feishu / Bot plugins. Manage connection status and this company’s live bridge from this single entry point.', 'im.howto': 'Connect Feishu', 'im.stepUser': 'Open Plugins → Feishu in DSH and sign in to authorize your Feishu user account.', 'im.stepBot': 'Open Plugins → Bots and add a Feishu / Lark bot using Scan to create. Approve message, event and required permissions once.', 'im.stepCheck': 'Click Refresh status. When the bot is ready, enable the live bridge to receive messages and wake the relevant sessions.', 'im.enable': 'Enable live bridge', 'im.disable': 'Disable live bridge', 'im.inUse': 'Used by another session', 'im.other': 'Used by another session', 'im.bridgeOther': 'The live bridge belongs to another session. Disable it in that company’s panel first.', 'im.starting': 'Starting…', 'im.working': 'Working…', 'im.bridgeOn': 'The Feishu live bridge is on. Private messages and group mentions will wake the partner.', 'im.bridgeOff': 'The Feishu live bridge is off. Existing authorization is kept.', 'im.pausedHint': 'Company is paused. Resume it before enabling the live bridge.', 'im.refresh': 'Refresh status', 'im.loading': 'Checking Feishu connection…', 'im.guide': 'Set up a bot (plugin route): open Plugins → Bots → Add bot → Feishu / Lark → Scan to create (recommended). Scan with the Feishu mobile app to request message, event and callback permissions once. You can also sign in with your Feishu user once from Plugins → Feishu. Then refresh this tab.', 'im.user': 'User account', 'im.authorized': 'Authorized user', 'im.bot': 'Bot', 'im.bridge': 'Live bridge', 'im.chat': 'Allowed groups', 'im.docs': 'Document resources', 'im.ready': 'ready', 'im.not': 'not ready', 'im.directory':'Company IM directory', 'im.boardMeta':'Company IM resources', 'im.boardHint':'Select a node for details', 'im.updated':'Checked', 'im.contacts':'Contacts', 'im.workgroups':'Work channels', 'im.wikis':'Wiki spaces', 'im.mailboxes':'Mailboxes', 'im.assistant':'Assistant identity', 'im.work':'Works on', 'im.wikiPages':'Top-level pages', 'im.mode.bot':'Bot', 'im.mode.user_branded':'Assistant account', 'im.mode.observe_only':'Observe only', 'im.mode.allowed':'Allowed', 'im.directoryEmpty':'No IM directory has been curated for this company yet.', 'im.prefix': 'Bot plugin setup: Plugins → Bots → Add bot → Feishu/Lark → Scan to create. Permissions are requested once.',  'import.title':'Import company pack', 'import.hint':'Confirm the new company name to import. The original stays unchanged. The new company keeps its goals, rules, plan and tasks, and waits paused in handoff until you review members and confirm.', 'import.file':'Pack file', 'import.source':'Original company', 'import.nameLabel':'New company name', 'import.defaultName':'Imported company', 'import.confirm':'Confirm and import', 'import.cancel':'Cancel', 'import.busy':'Importing…', 'import.summary':'Pack contents', 'import.positions':'Positions', 'import.commissions':'Tasks', 'import.milestones':'Milestones', 'import.dated':'Dated tasks', 'import.iterations':'Supported experiments', 'import.pending':'Pending decisions', 'import.filtered':'Filtered occurrences', 'import.legacy':'This is an older export: it can be imported, but it does not contain the company plan, milestones, task dates or latest review. Those must be recreated after import.', 'import.missing':'Documents missing from pack: ', 'import.nameRequired':'Enter a new company name', 'import.invalid':'Choose a company pack exported by this plugin (.company.json)', 'import.unsupported':'This pack has a newer data version. Update the Agent Company plugin first.', 'import.tooLarge':'Company pack exceeds the 12 MB limit', 'import.failed':'Import failed',
       'action.openPosition': 'Open position session',
       'action.spawnPosition': 'New position session',
+      'action.spawnEfficiencyPartner': 'New efficiency partner session',
       'action.refresh': 'Refresh',
       'update.check': 'Check for updates', 'update.checkAgain': 'Check again', 'update.checking': 'Checking…',
       'update.available': 'Version v{version} is available', 'update.latest': 'Up to date',
@@ -169,7 +176,8 @@ window.__ModuleLoader__.load({
       'update.reason.manager-unavailable': 'The DSH plugin manager is unavailable.',
       'update.reason.unsupported-source': 'The listed version is not a usable Git source.',
       'update.reason.unknown': 'This installation cannot use the in-plugin updater.',
-      'meta.partner': 'Partner',
+      'meta.partner': 'Business partner',
+      'meta.efficiencyPartner': 'Efficiency partner',
       'meta.interval': 'Wake interval',
       'meta.nextWake': 'Next wake',
       'meta.nextWakeNone': 'None yet (scheduled when this turn ends)',
@@ -227,12 +235,14 @@ window.__ModuleLoader__.load({
       'commission.empty': 'No commissions yet. Ask the partner to call company_add_commission.',
       'position.empty': 'No positions yet. Open the partner session and call company_add_position to create and start the role.',
       'position.partnerRole': 'Top operating decision-maker · Owns plans, assignments, acceptance and continuous progress.',
+      'position.efficiencyPartnerRole': 'Maintains company efficiency, coordination and AI infrastructure; advises the business partner without taking over business decisions.',
+      'efficiency.owner': 'Maintained by this company’s efficiency partner',
       'history.empty': 'No activity yet',
       'empty.title': 'No company yet',
-      'empty.body': 'Create a dedicated workspace with a partner and three roles. Review the goal before starting independent wakes.',
+      'empty.body': 'Create a dedicated workspace with a business partner, an efficiency partner and three roles. Review the goal before starting independent wakes.',
       'empty.hint': 'All state lives in .company/company.json inside the company directory and stays visible from this sidebar entry.',
       'create.title': 'New company',
-      'create.hint': 'Creates one workspace and four independent sessions. No existing company is overwritten. Work starts only after confirmation.',
+      'create.hint': 'Creates one workspace and five independent sessions (business partner, efficiency partner and three roles). No existing company is overwritten. Work starts only after confirmation.',
       'create.placeholder': 'Company name',
       'create.confirm': 'Create and open session',
       'create.cancel': 'Cancel',
@@ -828,7 +838,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.25.0'
+    const clientVersion='1.26.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -900,6 +910,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         h('div', { className: 'ac-eff-head' },
           h('h2', null, t('section.efficiency')),
           h('small',null,t('efficiency.iterations'),' ',closed)),
+        h('div', { className: 'ac-row-sub' }, `${t('efficiency.owner')} · ${company.efficiencyPartner?.name || t('meta.efficiencyPartner')}${company.efficiencyPartner?.sessionId ? '' : ` · ${t('meta.noPartner')}`}`),
         h(Lab,{d:brain?.lab,t}),
         h('details',{className:'ac-method'}, h('summary',null,t('efficiency.basis'),' · ',t('efficiency.iterations'),' ',closed),
         h('div', { className: 'ac-eff-factors' }, factors.map(item => h('div', {
@@ -953,9 +964,12 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
 
     function CompanyWork({ entry, t, openSession, startPosition }) {
       const { commissions, positions } = entry.company
-      const members = [{ ...(entry.company.partner || {}), id: 'partner', name: entry.company.partner?.name || t('meta.partner') }, ...positions]
+      const members = [{ ...(entry.company.partner || {}), id: 'partner', name: entry.company.partner?.name || t('meta.partner') },
+        entry.company.efficiencyPartner && { ...entry.company.efficiencyPartner, id: 'efficiency', name: entry.company.efficiencyPartner.name || t('meta.efficiencyPartner'), responsibility: entry.company.efficiencyPartner.responsibility || t('position.efficiencyPartnerRole') },
+        ...positions].filter(Boolean)
       const names = new Map(positions.map(p => [p.id, p.name]))
       names.set('partner', t('meta.partner'))
+      names.set('efficiency', t('meta.efficiencyPartner'))
       const blocked = commissions.filter(c => c.status === 'blocked')
       const active = commissions.filter(c => c.status === 'active')
       const archive = commissions.filter(c => ['done','paused'].includes(c.status))
@@ -970,14 +984,16 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         h('section', null,
           h('h3', null, t('section.positions'), h('span', {className:'ac-count'}, members.length)),
           h('ul', {className:'ac-list'}, members.map(p => {
-            const isPartner = p.id === 'partner'
-            const available = isPartner ? Boolean(p.sessionId) : Boolean(p.sessionId || entry.workspaceId)
+            const isBusiness = p.id === 'partner'
+            const isEfficiency = p.id === 'efficiency'
+            const isPartner = isBusiness || isEfficiency
+            const available = isEfficiency ? Boolean(p.sessionId || entry.workspaceId) : isBusiness ? Boolean(p.sessionId) : Boolean(p.sessionId || entry.workspaceId)
             return h('li', {key:p.id, className:'ac-role-line'},
-              h('details', {className:'ac-brief'}, h('summary', null, h('strong', null, p.name), isPartner && h('small', null, t('meta.partner'))),
-                h('div', {className:'ac-brief-body'}, h('div', null, p.id), isPartner ? t('position.partnerRole') : p.responsibility)),
+              h('details', {className:'ac-brief'}, h('summary', null, h('strong', null, p.name), isBusiness && h('small', null, t('meta.partner')), isEfficiency && h('small', null, t('meta.efficiencyPartner'))),
+                h('div', {className:'ac-brief-body'}, h('div', null, p.id), isBusiness ? t('position.partnerRole') : isEfficiency ? (p.responsibility || t('position.efficiencyPartnerRole')) : p.responsibility)),
               available && h('button', {type:'button', className:'ac-doclink',
                 onClick:() => p.sessionId ? openSession(p.sessionId) : startPosition(entry.workspaceId, p.id, p.name)},
-                isPartner ? t('action.openPartner') : t(p.sessionId ? 'action.openPosition' : 'action.spawnPosition')))
+                isBusiness ? t('action.openPartner') : isEfficiency ? t(p.sessionId ? 'action.openEfficiencyPartner' : 'action.spawnEfficiencyPartner') : t(p.sessionId ? 'action.openPosition' : 'action.spawnPosition')))
           }))))
     }
 
@@ -1282,7 +1298,9 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       React.useEffect(() => { if (focus) detailRef.current?.querySelector('header')?.scrollIntoView({ block: 'nearest' }) }, [focus])
       React.useEffect(() => { if (page && !page.loading) sectionRef.current?.scrollIntoView({ block: 'nearest' }) }, [page])
       const byId = new Map(c.commissions.map(job => [job.id, job]))
-      const roles = [{ ...c.partner, id: 'partner', name: c.partner.name || t('meta.partner') }, ...c.positions]
+      const roles = [{ ...c.partner, id: 'partner', name: c.partner.name || t('meta.partner') },
+        ...(c.efficiencyPartner ? [{ ...c.efficiencyPartner, id: 'efficiency', name: c.efficiencyPartner.name || t('meta.efficiencyPartner'), responsibility: c.efficiencyPartner.responsibility || t('position.efficiencyPartnerRole') }] : []),
+        ...c.positions]
       const owner = job => roles.find(r => r.id === (job.owner || 'partner'))
       if (c.commissions.some(j => !owner(j))) roles.push({ id: '_unassigned', name: t('map.noOwner') })
       const roleFor = job => owner(job) || {id:'_unassigned',name:t('map.noOwner')}
@@ -1394,7 +1412,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           } }, t('ask.review')))),
         records(role,job,c.decisions).slice(-4).reverse().map((d,i) => h('div', { key: i }, field(`${t('plan.evidence')} · ${formatDateTime(d.at)}`, `${d.reason} → ${d.evidence}`))),
         relatedSections.length > 0 && h('div', null, h('small', null, t('lib.related')), chips(relatedSections)),
-        role.sessionId && h('div', null, h('button', { type: 'button', className: 'ac-doclink', onClick: () => openSession(role.sessionId) }, t(role.id === 'partner' ? 'action.openPartner' : 'action.openPosition'))))
+        role.sessionId && h('div', null, h('button', { type: 'button', className: 'ac-doclink', onClick: () => openSession(role.sessionId) }, t(role.id === 'partner' ? 'action.openPartner' : role.id === 'efficiency' ? 'action.openEfficiencyPartner' : 'action.openPosition'))))
       const tab = (id,label,count,icon) => h('button', {type:'button', role:'tab', id:`ac-context-tab-${id}`, className:'ac-doclink', 'aria-controls':`ac-context-${id}`, 'aria-selected':pane === id, 'aria-expanded':pane === id,
         onClick:() => { clear(); setPane(id) } }, icon, t(label), count !== '' && h('span',{className:'ac-count'},count))
       const context = !doc ? h('div',{className:'ac-row-sub'},t('map.reload')) : h('section', {className:'ac-card ac-library', ref:contextRef,'aria-label':t('map.context')},
@@ -2229,7 +2247,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const wakes = selected.wakes || []
       const openAsks = pendingAsks(company)
       const running = !company.paused
-      const next = wakes.find(w => w.sessionId && w.sessionId === company.partner?.sessionId)
+      const next = wakes.find(w => w.sessionId && [company.partner?.sessionId, company.efficiencyPartner?.sessionId].includes(w.sessionId))
       const nextMs = next ? new Date(next.scheduledAt).getTime() - now : NaN
       const nextLabel = next
         ? (Number.isFinite(nextMs) && nextMs > 0
@@ -2237,7 +2255,8 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           : `${formatDateTime(next.scheduledAt)} · ${t('nextWake.soon')}`)
         : t(company.paused ? 'handoff.off' : 'meta.nextWakeNone')
       const boundPositionCount = company.positions.filter(position => position.sessionId).length
-      const parallelCount = (company.partner && company.partner.sessionId ? 1 : 0) + boundPositionCount
+      const boundPartnerCount = [company.partner, company.efficiencyPartner].filter(p => p && p.sessionId).length
+      const parallelCount = boundPartnerCount + boundPositionCount
 
       const switcher = companies.length > 1 && h('div', { className: 'ac-switcher' },
         h('span', { className: 'ac-switcher-label' }, t('switcher.label')),
@@ -2280,14 +2299,15 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             h(CompanyGoal, {entry:selected, t}),
             h('div', { className: 'ac-meta' },
               h('span', null, t('meta.partner'), '：', h('b', null, (company.partner && company.partner.name) || 'AI'), company.partner?.sessionId ? '' : t('meta.noPartner')),
+              h('span', null, t('meta.efficiencyPartner'), '：', h('b', null, company.efficiencyPartner?.name || t('meta.efficiencyPartner')), company.efficiencyPartner?.sessionId ? '' : t('meta.noPartner')),
               h('span', null, t('board.interval'), '：', h('b', null, `${Math.round((company.wakeAfterSeconds || 0) / 60)} 分钟`)),
               h('span', null, t('board.next'), '：', h('b', null, nextLabel)),
-              h('span', null, t('meta.team'), '：', h('b', null, `${parallelCount}（岗位 ${boundPositionCount}/${company.positions.length} 已绑定）`)),
+              h('span', null, t('meta.team'), '：', h('b', null, `${parallelCount}（合伙人 ${boundPartnerCount}/2、岗位 ${boundPositionCount}/${company.positions.length} 已绑定）`)),
             ),
             company.needsHandoff ? h('div', { className:'ac-warn' },
               h('b', null,t('handoff.title')), h('p', null,t('handoff.hint'),company.handoff?.pendingCount || 0),
               h('div', { className:'ac-full-text' }, selected.dir),
-              (!selected.workspaceId || !company.partner.sessionId || boundPositionCount !== company.positions.length)
+              (!selected.workspaceId || !company.partner.sessionId || !company.efficiencyPartner?.sessionId || boundPositionCount !== company.positions.length)
                 ? h('button',{type:'button',className:'ac-btn',disabled:!!busy,onClick:()=>runAction('prepare_team')},t('handoff.bind'))
                 : h('div', { className:'ac-brain' }, h('label', null,
                 h('input', { type:'checkbox', checked:review?.dir === selected.dir && review.reviewedAt === company.updatedAt,
@@ -2334,10 +2354,12 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           locale: NS,
           inject: () => ({
             openSession: sessionId => ctx.uiWorkspace.openSession(sessionId),
-            startPosition: (workspaceId, positionId, positionName) => ctx.uiWorkspace.startSession(workspaceId, {
-              prompt: `请调用 company_bind_position 把本会话绑定为岗位 ${positionId}「${positionName}」，读取 company_status、company_context 和已有简报。若运行中，按职责自主拆分、实测并提交验收证据；不等合伙人派下一步。`,
-              whenDraftExists: 'append',
-            }),
+            startPosition: (workspaceId, positionId, positionName) => {
+              const prompt = positionId === 'efficiency'
+                ? `请调用 company_bind_position(positionId="efficiency") 把本会话绑定为本公司的效率部合伙人。绑定后读取 company_status、company_context 和已有简报，只看公司的运行效率、协作机制、AI 基建和流程/插件改进：建立首项可验证的改进，用 company_iteration 和 company_efficiency_update(audit) 留证；不改业务目标、计划、优先级或岗位，也不代做业务答复。`
+                : `请调用 company_bind_position 把本会话绑定为岗位 ${positionId}「${positionName}」，读取 company_status、company_context 和已有简报。若运行中，按职责自主拆分、实测并提交验收证据；不等合伙人派下一步。`
+              return ctx.uiWorkspace.startSession(workspaceId, { prompt, whenDraftExists: 'append' })
+            },
           }),
         }, CompanyPage)), 'agent-company: company page')
       },

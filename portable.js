@@ -97,6 +97,8 @@ function exclusions(raw) {
   }
   add(raw?.partner?.sessionId)
   if (raw?.partner?.name !== 'AI 合伙人') add(raw?.partner?.name)
+  add(raw?.efficiencyPartner?.sessionId)
+  if (raw?.efficiencyPartner?.name && raw.efficiencyPartner.name !== '效率部合伙人') add(raw.efficiencyPartner.name)
   for (const item of rows(raw?.positions)) add(item.sessionId)
   for (const item of rows(raw?.asks)) {
     add(item.ownerSessionId)
@@ -229,7 +231,7 @@ function checkFlow(positions, commissions) {
   const children = new Map(commissions.map(item => [item.id, []]))
   const remaining = new Map(), ready = []
   for (const item of commissions) {
-    check(item.owner === 'partner' || roles.has(item.owner), '委托负责人不存在')
+    check(['partner', 'efficiency'].includes(item.owner) || roles.has(item.owner), '委托负责人不存在')
     remaining.set(item.id, item.dependsOn.length)
     if (!item.dependsOn.length) ready.push(item.id)
     for (const parent of item.dependsOn) {
@@ -265,7 +267,7 @@ function projectPlan(raw, stats, text, roleIds) {
     const due = item.dueAt == null || item.dueAt === '' ? '' : snapshotTime(item.dueAt)
     return {
       id: key, title: text(item.title, 200) || '待复核里程碑',
-      owner: item.owner === 'partner' || roleIds.has(item.owner) ? item.owner : 'partner',
+      owner: ['partner', 'efficiency'].includes(item.owner) || roleIds.has(item.owner) ? item.owner : 'partner',
       dueAt: due, status: ['planned', 'active', 'done', 'blocked'].includes(item.status) ? item.status : 'planned',
       note: text(item.note, 500),
     }
@@ -309,7 +311,7 @@ function project(raw, stats, schema = 1) {
     return base
   })
   checkFlow(positions, commissions)
-  const roleIds = new Set(positions.map(item => item.id))
+  const roleIds = new Set([...positions.map(item => item.id), 'efficiency'])
   const factors = {}
   for (const key of ['model', 'tools', 'data', 'feedback']) {
     const item = e.factors?.[key]
@@ -332,6 +334,7 @@ function project(raw, stats, schema = 1) {
   const result = {
     version: 1, name: text(raw.name).trim() || '待复核公司', ...dates(raw), dir: null,
     paused: true, autoContinue: false, needsHandoff: true, partner: { name: 'AI 合伙人', sessionId: null },
+    efficiencyPartner: { name: '效率部合伙人', sessionId: null },
     initialRequest: text(raw.initialRequest), initialSource: raw.initialSource === 'owner' ? 'owner' : 'commission',
     policy, positions, commissions, efficiency: { factors, iterations, note: text(e.note, 1200) },
     asks: [], decisions: [], history: [], handoff: { notice: NOTICE, pendingCount, omissions: [...OMISSIONS] },

@@ -248,8 +248,9 @@ test('export → restore → bind partner and role → fresh owner confirmation 
   await assert.rejects(f.call('update_commission',{id:'cm-a',progress:'不应写入'},'new-partner'), /交接/)
   assert.doesNotMatch(f.prompt('new-partner'),/持续运行|岗位边界/)
   await assert.rejects(f.call('bind_position',{positionId:'pos-a'},'new-partner'), /独立/)
+  await f.call('bind_position',{positionId:'efficiency'},'new-efficiency',dir)
   await f.call('bind_position',{positionId:'pos-a'},'tester',dir)
-  f.end('new-partner'); f.end('tester')
+  f.end('new-partner'); f.end('new-efficiency'); f.end('tester')
   assert.equal(f.wakes.length,0)
   assert.match(await f.call('context',{},'tester'),/验证订单/)
   const read = () => JSON.parse(fs.readFileSync(path.join(dir,'.company/company.json')))
@@ -259,7 +260,7 @@ test('export → restore → bind partner and role → fresh owner confirmation 
   await f.call('update_commission',{id:'cm-a',progress:'新机回传',evidence:'测试通过'},'tester')
   assert.equal(read().commissions[0].progress,'新机回传')
   assert.equal(fs.readFileSync(f.file,'utf8'),f.original)
-  assert.equal(f.wakes.length,2)
+  assert.equal(f.wakes.length,3)
 })
 
 test('version, evidence updates, real clocks, first report immutable and local audits excluded from exports',async t=>{
@@ -380,18 +381,20 @@ function teamHost(f) {
   return {registry,titles}
 }
 
-test('blank startup: actual workspace membership, paused onboarding, four independent wake targets',async t=>{
+test('blank startup: actual workspace membership, paused onboarding, five independent wake targets',async t=>{
   const f=fixture(t,{},true), {registry,titles}=teamHost(f)
-  await t.waitFor(()=>assert.equal(titles.size,4),{timeout:2500,interval:10})
+  await t.waitFor(()=>assert.equal(titles.size,5),{timeout:2500,interval:10})
   const [w]=registry.list(), ids=w.sessionIds
-  assert.equal(new Set(ids).size,4)
-  assert.match(await f.call('setup',{},'installer'),/"members":4/)
-  assert.equal(registry.list().length,1);assert.equal(w.sessionIds.length,4)
+  assert.equal(new Set(ids).size,5)
+  assert.match(await f.call('setup',{},'installer'),/"members":5/)
+  assert.equal(registry.list().length,1);assert.equal(w.sessionIds.length,5)
   const c=await f.state(), dir=c.dir
   assert.equal(c.paused,true);assert.equal(c.autoContinue,false);assert.equal(c.needsHandoff,true)
-  assert.deepEqual(new Set([c.partner,...c.positions].map(p=>p.sessionId)),new Set(ids))
+  assert.deepEqual(new Set([c.partner,c.efficiencyPartner,...c.positions].map(p=>p.sessionId)),new Set(ids))
+  assert.equal(c.efficiencyPartner.name,'效率部合伙人')
   assert.deepEqual(c.positions.map(p=>p.name),['营销获客','独立站与履约','产品与 App'])
-  assert.equal(new Set(c.commissions.map(j=>j.owner)).size,4)
+  assert.equal(new Set(c.commissions.map(j=>j.owner)).size,5)
+  assert.ok(c.commissions.some(j=>j.owner==='efficiency'))
   assert.equal((await f.api()).data.companies[0].workspaceId,w.id)
   assert.ok(fs.existsSync(path.join(w.path,'UNIFIED-CONTEXT.md')))
   await assert.rejects(f.call('setup',{},c.partner.sessionId))
@@ -403,12 +406,13 @@ test('blank startup: actual workspace membership, paused onboarding, four indepe
   assert.equal((await f.api({...resume,workspaceId:'wrong'})).status,400)
   assert.equal((await f.api(resume,'guest')).status,403);assert.equal(f.wakes.length,0)
   assert.equal((await f.api(resume)).status,200)
-  await t.waitFor(()=>assert.equal(f.wakes.length,4))
+  await t.waitFor(()=>assert.equal(f.wakes.length,5))
   assert.deepEqual(new Set(f.wakes.map(w=>w.target.sessionId)),new Set(ids))
   for (const wake of f.wakes) {
-    const id=wake.target.sessionId, owner=c.positions.find(p=>p.sessionId===id)?.id || 'partner'
+    const id=wake.target.sessionId, owner=c.efficiencyPartner.sessionId===id?'efficiency':c.positions.find(p=>p.sessionId===id)?.id || 'partner'
     for (const prompt of [wake.prompt,f.prompt(id)]) {
-      assert.match(prompt,/【并行工作指令】/);assert.ok(prompt.includes(`owner=${owner}`));assert.match(prompt,/dependsOn/)
+      assert.match(prompt,/【并行工作指令】/)
+      if(owner==='efficiency'){assert.match(prompt,/效率部合伙人/);assert.match(prompt,/不代替业务/)}else{assert.ok(prompt.includes(`owner=${owner}`));assert.match(prompt,/dependsOn/)}
     }
   }
 })
@@ -422,8 +426,8 @@ test('import: retry after partial creation and lost receipt, no rebinding, no au
   controller.create=async args=>{const r=await create(args);if(++calls===2)throw Error('lost receipt');return r}
   const setup=()=>f.call('setup',{name:'import',source},'installer')
   await assert.rejects(setup(),/lost receipt/)
-  assert.match(await setup(),/"members":2/);await setup()
-  const [ws]=registry.list();assert.equal(calls,2);assert.equal(ws.sessionIds.length,2)
+  assert.match(await setup(),/"members":3/);await setup()
+  const [ws]=registry.list();assert.equal(calls,3);assert.equal(ws.sessionIds.length,3)
   assert.ok(!ws.sessionIds.some(id=>['boss','role'].includes(id)))
   const entry=(await f.api()).data.companies.find(e=>e.dir===ws.path)
   assert.ok(entry.company.needsHandoff && entry.company.paused)
@@ -488,6 +492,47 @@ test('parallel members only advance their own work, completion requires evidence
   await f.call('update_commission', { id, status: 'done', evidence: '7 项通过' })
   await assert.rejects(f.call('pause'))
   await assert.rejects(f.call('add_commission', { title: '抢单', owner: 'partner' }))
+})
+
+test('each company has its own efficiency partner with efficiency-only authority', async t => {
+  const f = fixture(t, {
+    paused: false, autoContinue: true,
+    efficiencyPartner: { name: '效率部合伙人', sessionId: 'efficiency-role' },
+  })
+  const status = await f.call('status', {}, 'efficiency-role')
+  assert.match(status, /业务合伙人：/)
+  assert.match(status, /效率部合伙人：/)
+  assert.match(status, /不代替业务合伙人/)
+  const prompt = f.prompt('efficiency-role')
+  assert.match(prompt, /效率部合伙人/)
+  assert.match(prompt, /不代替业务合伙人/)
+  assert.doesNotMatch(prompt, /你是.*最高运营决策者/)
+  await assert.rejects(f.call('plan_update', { summary: '越权改业务计划' }, 'efficiency-role'), /业务合伙人/)
+  await assert.rejects(f.call('add_position', { name: '效率部私设岗位', responsibility: '不应创建' }, 'efficiency-role'), /业务合伙人/)
+  await assert.rejects(f.call('pause', { reason: '越权暂停' }, 'efficiency-role'), /业务合伙人/)
+  await assert.rejects(f.call('add_commission', { title: '接管业务', owner: 'partner' }, 'efficiency-role'), /效率部合伙人/)
+  await assert.rejects(f.call('add_commission', { title: '指派岗位', owner: 'pos-a' }, 'efficiency-role'), /效率部合伙人/)
+  await f.call('add_commission', { title: '缩短回传等待', detail: '记录基线与验证结果', owner: 'efficiency' }, 'efficiency-role')
+  let saved = await f.state()
+  const efficiencyJob = saved.commissions.find(job => job.title === '缩短回传等待')
+  assert.equal(efficiencyJob.owner, 'efficiency')
+  await assert.rejects(f.call('update_commission', { id: efficiencyJob.id, status: 'done' }, 'efficiency-role'), /evidence/)
+  await f.call('update_commission', { id: efficiencyJob.id, status: 'done', evidence: '实测等待由 20 分降到 8 分' }, 'efficiency-role')
+  assert.equal((await f.state()).commissions.find(job => job.id === efficiencyJob.id).status, 'done')
+  const businessJob = await f.call('add_commission', { title: '业务交付', owner: 'partner' }, 'boss')
+  assert.match(businessJob, /业务交付/)
+  const assigned = await f.call('add_commission', { title: '核查协作等待', owner: 'efficiency' }, 'boss')
+  assert.match(assigned, /核查协作等待/)
+  assert.ok(f.wakes.some(wake => wake.target.sessionId === 'efficiency-role'))
+  await f.call('efficiency_update', { tools: 3, note: '等待样本不足，先取证' }, 'efficiency-role')
+  await f.call('efficiency_update', { audit: { track: 'outcomes', level: 1, metric: '回传耗时样本', evidence: '本地实测表' } }, 'efficiency-role')
+  saved = await f.state()
+  assert.equal(saved.efficiency.audits.at(-1).by, 'efficiency')
+  await f.call('iteration', { title: '回传等待下降', hypothesis: '统一模板会缩短等待', action: '补齐字段', evidence: '等待由20分降到8分', verdict: 'validated' }, 'efficiency-role')
+  await f.call('note', { category: 'test', text: '等待样本已整理', evidence: '本地实测表' }, 'efficiency-role')
+  saved = await f.state()
+  assert.equal(saved.decisions.at(-1).owner, '效率部合伙人')
+  assert.equal(saved.efficiency.iterations.at(-1).verdict, 'validated')
 })
 
 test('unrelated schedules do not block work, concurrent hooks coalesce, waiting backs off', async t => {
@@ -704,6 +749,10 @@ test('new company template schedules the first partner review after 3 hours', t 
     return job
   }
   seed(company, '核实小时级计划节奏', add)
+  assert.equal(company.efficiencyPartner.name, '效率部合伙人')
+  assert.equal(company.efficiencyPartner.sessionId, null)
+  assert.ok(company.commissions.some(job => job.owner === 'efficiency'), 'template includes the efficiency partner task')
+  assert.ok(company.commissions.some(job => job.owner === 'partner'), 'business partner keeps the business goal')
   const start = Date.parse(company.createdAt)
   const firstReview = company.plan.milestones.find(m => m.id === 'ms-first-review')
   assert.equal(Date.parse(firstReview.dueAt) - start, 3 * 3600000)

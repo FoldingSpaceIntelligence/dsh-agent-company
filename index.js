@@ -12,7 +12,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { randomUUID, createHash } from 'node:crypto'
 import { packCompany, readPack, restoreCompany } from './portable.js'
-import { parallel, provision, seed, templateName, verifyTeam } from './team.js'
+import { parallel, provision, seed, templateName, verifyTeam, roleIdForSession, sessionIdForOwner, EFFICIENCY_OWNER, EFFICIENCY_PARTNER_NAME, EFFICIENCY_RESPONSIBILITY } from './team.js'
 import { recordAudit, tracks, labBrief, proof } from './efficiency.js'
 import manifest from './package.json' with {type:'json'}
 import { createFeishuRuntime, findLarkCli, getFeishuAuthStatus, loadLiveConfig, resolveLiveConfigPath, saveLiveConfig, DEFAULT_LIVE_CONFIG_PATH } from './im-live.js'
@@ -138,6 +138,7 @@ function newCompany(companyName, wakeSeconds, dir) {
     autoContinue: true,
     wakeAfterSeconds: wakeSeconds,
     partner: { name: 'AI 合伙人', sessionId: null },
+    efficiencyPartner: { name: EFFICIENCY_PARTNER_NAME, sessionId: null },
     positions: [],
     policy: policyOf(),
     decisions: [],
@@ -192,6 +193,7 @@ function normalizeCompany(input, wakeSeconds, dir) {
     ...input,
     dir: dir || input.dir || null,
     partner: { ...base.partner, ...(input.partner && typeof input.partner === 'object' ? input.partner : {}) },
+    efficiencyPartner: { ...base.efficiencyPartner, ...(input.efficiencyPartner && typeof input.efficiencyPartner === 'object' ? input.efficiencyPartner : {}) },
     positions: Array.isArray(input.positions) ? input.positions : [],
     policy: policyOf(input.policy),
     decisions: Array.isArray(input.decisions) ? input.decisions : [],
@@ -374,9 +376,10 @@ export function apply(ctx, config) {
       `目录：${company.dir || '（未知）'}`,
       `统一上下文：${company.dir || '（未知）'}/UNIFIED-CONTEXT.md`,
       `状态：${company.paused ? '已暂停（不会自动续跑）' : '运行中'}，续跑间隔 ${Math.round(company.wakeAfterSeconds / 60)} 分钟`,
-      `合伙人：${company.partner.name}，会话 ${company.partner.sessionId || '未绑定'}`,
+      `业务合伙人：${company.partner.name}，会话 ${company.partner.sessionId || '未绑定'}`,
+      `效率部合伙人：${company.efficiencyPartner?.name || EFFICIENCY_PARTNER_NAME}，会话 ${company.efficiencyPartner?.sessionId || '未绑定'}；${EFFICIENCY_RESPONSIBILITY}`,
       `进行中委托 ${active.length} 条，岗位 ${company.positions.length} 个`,
-      `并行成员会话 ${memberSessionIds(company).length} 个（合伙人 + ${company.positions.filter(position => position.sessionId).length}/${company.positions.length} 个岗位）`,
+      `并行成员会话 ${memberSessionIds(company).length} 个（业务合伙人 + 效率部合伙人 + ${company.positions.filter(position => position.sessionId).length}/${company.positions.length} 个岗位）`,
       `待你拍板 ${openAsks.length} 条`,
       ...operatingBrief(company),
       `老板反馈版本 ${company.ownerFeedback?.revision||0}（不是审批或授权）：${company.ownerFeedback?.message||'暂无'}；最近回应版本 ${company.partnerReview?.revision||0}`,
@@ -416,8 +419,7 @@ export function apply(ctx, config) {
 
   function companyForAgent(agent, allowHandoff = false) {
     const sessionId = agent?.id
-    const bound = listCompanies().find(entry => entry.company.partner?.sessionId === sessionId
-      || entry.company.positions.some(position => position.sessionId === sessionId))
+    const bound = listCompanies().find(entry => roleIdForSession(entry.company, sessionId))
     const dir = !bound && sessionDirectory(agent)
     const entry = bound || (dir ? findCompanyByDir(dir) : null)
     if (entry?.company.needsHandoff && !allowHandoff) throw new Error('交接中仅可核对资料和绑定成员，请用户在智能公司面板确认交接')
@@ -429,13 +431,13 @@ export function apply(ctx, config) {
   }
 
   function companyMemberForSession(sessionId) {
-    return listCompanies().find(entry => entry.company.partner?.sessionId === sessionId
-      || entry.company.positions.some(position => position.sessionId === sessionId)) || null
+    return listCompanies().find(entry => roleIdForSession(entry.company, sessionId)) || null
   }
 
   function memberSessionIds(company) {
     const ids = []
     if (company.partner?.sessionId) ids.push(company.partner.sessionId)
+    if (company.efficiencyPartner?.sessionId) ids.push(company.efficiencyPartner.sessionId)
     for (const position of company.positions || []) {
       if (position.sessionId && !ids.includes(position.sessionId)) ids.push(position.sessionId)
     }
@@ -468,7 +470,8 @@ export function apply(ctx, config) {
   }
 
   function autoPrompt(company, seconds, sessionId) {
-    if (company.partner.sessionId === sessionId) return [
+    const roleId = roleIdForSession(company, sessionId)
+    if (roleId === 'partner') return [
       `[公司合伙人计划复盘]「${company.name}」按复盘节奏（${Math.round(seconds / 60)} 分钟）检查。`,
       '先调用 company_status、company_context，并核对 company.plan 的全盘计划、时间线、里程碑与所有岗位最新回传。',
       '判断目标推进到哪里、哪些里程碑提前/按期/滞后/受阻、上一批委托结果是否验收、还缺什么资源或老板拍板。',
@@ -476,6 +479,13 @@ export function apply(ctx, config) {
       '不要因某条委托完成而停下：更新计划进度和下一关键动作，立即用 company_add_commission 分派给对应岗位（写清交付物、负责人、截止时间、依赖和验收）；需要用户提供资源或决定的，用 company_ask 登记。',
       '即使当前没有 active 委托，也应基于总计划创造/细化下一项可执行工作或复盘；只有用户暂停或公司目标已验收才停止。',
       '岗位未回传时检查计划和依赖，不重复催同一事项；有阻塞先做独立步骤。',
+    ].join('')
+    if (roleId === EFFICIENCY_OWNER) return [
+      `[公司效率部值班]「${company.name}」距离上次已过 ${Math.max(1, Math.round(seconds / 60))} 分钟。`,
+      '先调用 company_status、company_context 与 efficiency 字段，检查本公司的运转效率：信息是否顺畅、委托是否粒度适中、协作是否等待、基建是否缺证、改进是否复测。',
+      '你是本公司效率部合伙人，不是业务决策人。只负责运行效率、协作机制和 AI 基建；不动业务目标、优先级、岗位或经营计划。',
+      '一轮只看一个主要约束；先查已有迭代和证据，再有假设地用 company_iteration、company_efficiency_update 留证。有可执行的流程或插件改进建议，用 owner=efficiency 的委托推进；需要业务合伙人决定的建议写清证据与影响，不越权代替业务判断。',
+      '无新证据不空转，不重复催办，不抢岗位工作。',
     ].join('')
     return [
       `[公司自动续跑]「${company.name}」距离上次已过 ${Math.max(1, Math.round(seconds / 60))} 分钟。`,
@@ -509,9 +519,10 @@ export function apply(ctx, config) {
     }
     if (busy || readCompanyAt(entry.dir)?.paused !== false) return
     const requestedSeconds = Number(options.seconds)
-    const waiting = !company.commissions.some(c => c.status === 'active') && (company.commissions.some(c => c.status === 'blocked') || company.asks.some(a => a.status === 'open'))
+    const roleId = roleIdForSession(company, sessionId)
+    const waiting = !['partner', EFFICIENCY_OWNER].includes(roleId) && !company.commissions.some(c => c.status === 'active') && (company.commissions.some(c => c.status === 'blocked') || company.asks.some(a => a.status === 'open'))
     const fallback = company.partner.sessionId === sessionId && !options.seconds ? (Number(company.plan?.reviewEverySeconds) || 600) : (Number(company.wakeAfterSeconds) || defaultWakeSeconds)
-    const seconds = Math.max(waiting && sessionId!==company.partner.sessionId && !options.seconds ? 3600 : 60, Math.round(Number.isFinite(requestedSeconds) ? requestedSeconds : fallback))
+    const seconds = Math.max(waiting && !options.seconds ? 3600 : 60, Math.round(Number.isFinite(requestedSeconds) ? requestedSeconds : fallback))
     try {
       const scheduled = await schedule.create({
         title: text(options.title) || `${AUTO_TITLE_PREFIX} ${company.name}`,
@@ -537,10 +548,12 @@ export function apply(ctx, config) {
   function verifiedRequester(company, ask) {
     const sessionId = text(ask.ownerSessionId)
     if (!sessionId) return null
-    const roles = company.positions.filter(p => p.sessionId === sessionId).map(p => p.id)
+    const roles = []
     if (company.partner?.sessionId === sessionId) roles.push('partner')
+    if (company.efficiencyPartner?.sessionId === sessionId) roles.push(EFFICIENCY_OWNER)
+    for (const position of company.positions) if (position.sessionId === sessionId) roles.push(position.id)
     // Old asks only recorded the session. Never guess between roles or companies.
-    if (roles.length !== 1 || !roles[0] || (ask.ownerRoleId !== undefined && ask.ownerRoleId !== roles[0])) return null
+    if (roles.length !== 1 || (ask.ownerRoleId !== undefined && ask.ownerRoleId !== roles[0])) return null
     const bindings = listCompanies().filter(entry => memberSessionIds(entry.company).includes(sessionId))
     return bindings.length === 1 && bindings[0].dir === company.dir ? sessionId : null
   }
@@ -764,7 +777,7 @@ export function apply(ctx, config) {
 
   registerTool({
     name:'company_setup',
-    description:'新机初始化或复核暂停中的团队：注册独立 DSH 工作区，每人创建并绑定一个独立会话，不启动业务。不传参数使用默认一合伙人三岗位；导入只填 name 与可信 source；离线恢复后只填 existingDir。',
+    description:'新机初始化或复核暂停中的团队：注册独立 DSH 工作区，每人创建并绑定一个独立会话，不启动业务。不传参数使用默认业务合伙人、效率部合伙人和三个岗位；导入只填 name 与可信 source；离线恢复后只填 existingDir。',
     parameters:{type:'object',additionalProperties:false,required:[],properties:{
       name:{type:'string',description:'新建公司名；导入时为新的目录名，保留快照原公司名称'},
       initialRequest:{type:'string',description:'新建时老板明确提出的目标，未给出不填'},
@@ -898,7 +911,7 @@ export function apply(ctx, config) {
 
   registerTool({
     name: 'company_add_position',
-    description: '仅合伙人：自主为当前公司新增岗位（长期职责与边界）。运行中会立即创建并绑定独立岗位会话、发送首项工作提示；可将委托归属到该岗位。暂停或交接中只登记岗位，不启动会话。',
+    description: '仅业务合伙人：自主为当前公司新增岗位（长期职责与边界）。运行中会立即创建并绑定独立岗位会话、发送首项工作提示；可将委托归属到该岗位。暂停或交接中只登记岗位，不启动会话。效率部合伙人只能提出岗位改进建议，不能直接新增岗位。',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -915,7 +928,7 @@ export function apply(ctx, config) {
       const entry = companyForAgent(agent)
       if (!entry) throw new Error('当前会话还没有绑定公司：请先调用 company_open')
       const company = entry.company
-      if (company.partner.sessionId !== agent.id) throw new Error('只有合伙人可以新增岗位或启动新岗位会话')
+      if (company.partner.sessionId !== agent.id) throw new Error('只有业务合伙人可以新增岗位或启动新岗位会话')
       if (company.positions.length >= 32) throw new Error('岗位数量已达上限（32）')
       const responsibility = text(args?.responsibility)
       if (!responsibility) throw new Error('responsibility 不能为空')
@@ -946,7 +959,7 @@ export function apply(ctx, config) {
       // Merge into the latest ledger only after async session creation; the read/append/write below is synchronous.
       const latest = readCompanyAt(entry.dir)
       if (!latest) throw new Error('公司台账不可用，岗位未登记')
-      if (latest.partner.sessionId !== agent.id) throw new Error('合伙人绑定已变更，岗位未登记')
+      if (latest.partner.sessionId !== agent.id) throw new Error('业务合伙人绑定已变更，岗位未登记')
       if (latest.positions.length >= 32) throw new Error('岗位数量已达上限（32）')
       latest.positions.push(position)
       pushHistory(latest, 'system', `新增岗位 ${position.id}「${position.name}」${position.sessionId ? '，已创建独立岗位会话' : ''}`)
@@ -1040,7 +1053,7 @@ export function apply(ctx, config) {
         recommendation: text(args?.recommendation),
         notes: text(args?.notes),
         ownerSessionId: exec?.agent?.id || null,
-        ownerRoleId: exec?.agent?.id === company.partner?.sessionId ? 'partner' : company.positions.find(p => p.sessionId === exec?.agent?.id)?.id || null,
+        ownerRoleId: roleIdForSession(company, exec?.agent?.id),
         status: 'open',
         createdAt: nowIso(),
         updatedAt: nowIso(),
@@ -1061,7 +1074,7 @@ export function apply(ctx, config) {
     async execute(args,exec) {
       const entry = companyForAgent(exec.agent), c = entry?.company
       const a = c?.asks.find(item => item.id === args.id)
-      if (!a?.ownerAction || !['feedback','expired','unneeded'].includes(args.reason) || (c.partner.sessionId !== exec.agent.id && verifiedRequester(c,a) !== exec.agent.id)) throw Error('仅合伙人或原岗位可撤下本人操作')
+      if (!a?.ownerAction || !['feedback','expired','unneeded'].includes(args.reason) || (c.partner.sessionId !== exec.agent.id && verifiedRequester(c,a) !== exec.agent.id)) throw Error('仅业务合伙人或原提问成员可撤下本人操作')
       if (a.status !== 'open') return {summary:'该项已结束，未改变答复。'}
       a.status = 'withdrawn'; a.stopReason = args.reason; a.updatedAt = nowIso()
       pushHistory(c,'note',`${a.id} 本人操作撤下（${args.reason}），未生成授权。`)
@@ -1097,12 +1110,12 @@ export function apply(ctx, config) {
 
   registerTool({
     name: 'company_bind_position',
-    description: '把当前会话绑定为某个岗位（position）的常驻会话：岗位的 sessionId 指向本会话，工作目录切到公司目录，之后本会话按岗位身份获得公司运行准则。岗位已绑定其他会话时需要 force: true。',
+    description: '把当前会话绑定为某个岗位（position）或未绑定的效率部合伙人（positionId=efficiency）的常驻会话：成员 sessionId 指向本会话，工作目录切到公司目录，之后按对应身份获得公司运行准则。已绑定其他会话时需要 force: true。',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        positionId: { type: 'string', description: '岗位 id（pos-...）。' },
+        positionId: { type: 'string', description: '岗位 id（pos-...）；或 efficiency，用于绑定尚未绑定的效率部合伙人。' },
         force: { type: 'boolean', description: '岗位已绑定其他会话时是否改绑（默认 false）。' },
       },
       required: ['positionId'],
@@ -1115,19 +1128,23 @@ export function apply(ctx, config) {
       if (!entry) throw new Error('当前会话还没有绑定公司：请先调用 company_open')
       const company = entry.company
       if (settingUp.has(entry.dir) || (company.needsHandoff && company.teamSetup)) throw new Error('请通过公司面板补齐工作区，交接期间不可手工换绑')
-      const position = company.positions.find(item => item.id === text(args?.positionId))
-      if (!position) throw new Error(`找不到岗位 ${text(args?.positionId)}`)
+      const positionId = text(args?.positionId)
+      const efficiency = positionId === EFFICIENCY_OWNER
+      const position = efficiency ? company.efficiencyPartner : company.positions.find(item => item.id === positionId)
+      if (!position) throw new Error(efficiency ? '当前公司没有效率部合伙人槽位' : `找不到岗位 ${positionId}`)
       const sessionId = agent.id
+      const existingRole = roleIdForSession(company, sessionId)
+      if (existingRole && existingRole !== positionId) throw new Error('当前会话已经绑定到本公司其他角色；交接时每个成员需要独立的新会话，不能重复绑定')
       if (company.needsHandoff && ((position.sessionId && sessionId !== position.sessionId) || (memberSessionIds(company).includes(sessionId) && sessionId !== position.sessionId))) throw new Error('交接时每个成员需要独立的新会话，不可强行替换')
       if (position.sessionId && position.sessionId !== sessionId && args?.force !== true) {
-        throw new Error(`岗位 ${position.id} 已绑定会话 ${position.sessionId}；如要改绑请加 force: true`)
+        throw new Error(`${efficiency ? '效率部合伙人' : `岗位 ${position.id}`} 已绑定会话 ${position.sessionId}；如要改绑请加 force: true`)
       }
       position.sessionId = sessionId
       position.updatedAt = nowIso()
-      pushHistory(company, 'system', `岗位 ${position.id}「${position.name}」绑定会话 ${sessionId}`)
+      pushHistory(company, 'system', efficiency ? `效率部合伙人「${position.name}」绑定会话 ${sessionId}` : `岗位 ${position.id}「${position.name}」绑定会话 ${sessionId}`)
       writeCompanyAt(entry.dir, company)
       await moveSessionTo(agent, entry.dir)
-      return { summary: `已把本会话绑定为岗位 ${position.id}「${position.name}」。` }
+      return { summary: efficiency ? `已把本会话绑定为效率部合伙人「${position.name}」。` : `已把本会话绑定为岗位 ${position.id}「${position.name}」。` }
     },
   })
 
@@ -1140,7 +1157,7 @@ export function apply(ctx, config) {
       properties: {
         title: { type: 'string', description: '委托标题。' },
         detail: { type: 'string', description: '验收标准、背景或限制。' },
-        owner: { type: 'string', description: '负责方：岗位 id，或 partner，默认当前成员。' },
+        owner: { type: 'string', description: '负责方：岗位 id、partner（业务合伙人）或 efficiency（效率部合伙人），默认当前成员。业务合伙人可指派；效率部合伙人只能给自己新增效率改进委托；岗位只能给自己。' },
         ...flowFields,
         startAt:{type:'string',description:'计划开始 ISO 日期时间，空串清除'},
         dueAt:{type:'string',description:'计划截止 ISO 日期时间，空串清除'},
@@ -1154,21 +1171,22 @@ export function apply(ctx, config) {
       const company = entry.company
       const title = text(args?.title)
       if (!title) throw new Error('title 不能为空')
-      const role = company.positions.find(p => p.sessionId === exec.agent.id)
-      if (!role && company.partner.sessionId !== exec.agent.id) throw new Error('仅公司成员可以新增委托')
-      const owner = text(args?.owner) || role?.id || 'partner'
-      if (role && owner !== role.id) throw new Error(`岗位只能给自己新增委托，请填写 owner=${role.id}`)
+      const role = roleIdForSession(company, exec.agent.id)
+      if (!role) throw new Error('仅公司成员可以新增委托')
+      const owner = text(args?.owner) || role
+      if (role === 'partner') {
+        if (!['partner', EFFICIENCY_OWNER].includes(owner) && !company.positions.some(position => position.id === owner)) throw new Error(`找不到岗位 ${owner}：owner 必须是 partner、efficiency 或已有岗位 id`)
+      } else if (role === EFFICIENCY_OWNER) {
+        if (owner !== EFFICIENCY_OWNER) throw new Error('效率部合伙人只能给自己新增效率改进委托（owner=efficiency）；业务优先级与岗位由业务合伙人决定')
+      } else if (owner !== role) throw new Error(`岗位只能给自己新增委托，请填写 owner=${role}`)
       const duplicate = company.commissions.find(c => ['active','blocked'].includes(c.status) && decisionKey(c.title) === decisionKey(title) && text(c.detail) === text(args.detail))
       if (duplicate) return { summary: `已有相同委托 ${duplicate.id}（${duplicate.owner}），不重复建立。` }
-      if (owner !== 'partner' && !company.positions.some(position => position.id === owner)) {
-        throw new Error(`找不到岗位 ${owner}：owner 必须是 partner 或已有岗位 id`)
-      }
       const commission = addCommission(company, title, owner, args?.detail)
       setSchedule(commission,args)
       linkFlow(company, commission, args)
       pushHistory(company, 'task', `新增委托 ${commission.id}「${commission.title}」（负责：${owner}）`)
       writeCompanyAt(entry.dir, company)
-      const target=owner==='partner'?company.partner.sessionId:company.positions.find(p=>p.id===owner)?.sessionId
+      const target=sessionIdForOwner(company, owner)
       if(target && target!==exec.agent.id && !company.needsHandoff) await armAutoWake(target,{seconds:60})
       return { summary: `已新增委托 ${commission.id}「${commission.title}」。\n${companyBrief(company)}` }
     },
@@ -1200,9 +1218,9 @@ export function apply(ctx, config) {
       const company = entry.company
       const commission = company.commissions.find(item => item.id === text(args?.id))
       if (!commission) throw new Error(`找不到委托 ${text(args?.id)}`)
-      const role = company.positions.find(p => p.sessionId === exec.agent.id)
-      if (!role && company.partner.sessionId !== exec.agent.id) throw new Error('仅公司成员可以更新委托')
-      if (role && commission.owner !== role.id) throw new Error('只能更新本岗位负责的委托')
+      const role = roleIdForSession(company, exec.agent.id)
+      if (!role) throw new Error('仅公司成员可以更新委托')
+      if (role !== 'partner' && commission.owner !== role) throw new Error('只能更新自己负责的委托')
       setSchedule(commission,args)
       linkFlow(company, commission, args)
       if (args.status === 'done' && !text(args.evidence)) throw new Error('完成委托需提供本次可复核的 evidence')
@@ -1223,21 +1241,21 @@ export function apply(ctx, config) {
       }
       pushHistory(company, 'task', `委托 ${commission.id} 状态更新为 ${commission.status}`)
       writeCompanyAt(entry.dir, company)
-      if(role && ['done','blocked'].includes(args.status) && company.partner.sessionId && !company.needsHandoff) await armAutoWake(company.partner.sessionId,{seconds:60})
+      if(role && role !== 'partner' && ['done','blocked'].includes(args.status) && company.partner.sessionId && !company.needsHandoff) await armAutoWake(company.partner.sessionId,{seconds:60})
       return { summary: `已更新委托 ${commission.id}（${commission.status}）。\n${companyBrief(company)}` }
     },
   })
 
   registerTool({
     name: 'company_plan_update',
-    description: '仅合伙人：更新公司总计划与甘特时间线。summary 写全盘路径；startAt/endAt 为起止日期时间；reviewEverySeconds 为合伙人复盘节奏；milestones 为整组里程碑 {title,owner,dueAt,status,note}，status=planned/active/done/blocked。按小时排检查点，3 小时就可以是一个可验收时间点，不等自然日结束；到期及时核对证据、卡点与下一步，每次复盘、收到阶段结果或调整排期后调用。',
+    description: '仅业务合伙人：更新公司总计划与甘特时间线。业务合伙人负责经营目标、岗位和验收；不要调用此工具让效率部合伙人越权决定业务。summary 写全盘路径；startAt/endAt 为起止日期时间；reviewEverySeconds 为合伙人复盘节奏；milestones 为整组里程碑 {title,owner,dueAt,status,note}，status=planned/active/done/blocked。按小时排检查点，3 小时就可以是一个可验收时间点，不等自然日结束；到期及时核对证据、卡点与下一步，每次复盘、收到阶段结果或调整排期后调用。',
     parameters: { type: 'object', additionalProperties: false, properties: {
       summary: { type: 'string', description: '总目标路线、阶段策略与当前判断' },
       startAt: { type: 'string', description: '计划开始 ISO 日期时间（含时分）' }, endAt: { type: 'string', description: '计划目标完成 ISO 日期时间（含时分）' },
       reviewEverySeconds: { type: 'number', description: '合伙人复盘周期秒数，120–86400，默认600' },
       review:{type:'object',description:'每轮值班提交结果、差距、下一步；revision 填 company_status 反馈版本，无反馈填0',additionalProperties:false,required:['revision','result','gap','next'],properties:{revision:{type:'integer'},result:{type:'string'},gap:{type:'string'},next:{type:'string'}}},
       milestones: { type: 'array', items: { type: 'object', additionalProperties: false, properties: {
-        id: { type: 'string' }, title: { type: 'string' }, owner: { type: 'string', description: 'partner 或岗位 id' }, dueAt: { type: 'string', description: '里程碑目标日期时间 ISO；可精确到小时，3 小时即为有效检查点，不要只用自然日' }, status: { type: 'string', enum: ['planned','active','done','blocked'] }, note: { type: 'string' },
+        id: { type: 'string' }, title: { type: 'string' }, owner: { type: 'string', description: 'partner（业务合伙人）、efficiency（效率部合伙人）或岗位 id' }, dueAt: { type: 'string', description: '里程碑目标日期时间 ISO；可精确到小时，3 小时即为有效检查点，不要只用自然日' }, status: { type: 'string', enum: ['planned','active','done','blocked'] }, note: { type: 'string' },
       }, required: ['title'] }, description: '时间线里程碑全量替换；不传则保留原里程碑' },
     }, required: [] },
     output: { schema: OUTPUT_SCHEMA, render: (_args, value) => [{ type: 'text', text: value.summary }] },
@@ -1245,7 +1263,7 @@ export function apply(ctx, config) {
       const entry = companyForAgent(exec?.agent)
       if (!entry) throw new Error('当前会话还没有绑定公司：请先调用 company_open')
       const company = entry.company
-      if (company.partner.sessionId !== exec.agent.id) throw new Error('只有合伙人可以制定或更新公司总计划')
+      if (company.partner.sessionId !== exec.agent.id) throw new Error('只有业务合伙人可以制定或更新公司总计划；效率部合伙人只提改进建议')
       const current = normalizePlan(company.plan)
       const next = { ...current }
       if (typeof args.summary === 'string') next.summary = args.summary
@@ -1296,7 +1314,8 @@ export function apply(ctx, config) {
       if (args.category || args.evidence) {
         const category = text(args.category)
         if (company.policy.rules[category] !== 'ai' || !text(args.evidence)) throw new Error('自主记录需符合当前 AI 判断类别并附 evidence；人工决定不能代签。')
-        const owner = company.positions.find(p => p.sessionId === exec.agent.id)?.name || (company.partner.sessionId === exec.agent.id ? '合伙人' : null)
+        const ownerId = roleIdForSession(company, exec.agent.id)
+        const owner = ownerId === 'partner' ? '业务合伙人' : ownerId === EFFICIENCY_OWNER ? EFFICIENCY_PARTNER_NAME : company.positions.find(p => p.sessionId === exec.agent.id)?.name || null
         if (!owner || company.paused) throw new Error('仅运行中的绑定成员可以登记自主判断')
         company.decisions.push({ at: nowIso(), owner, ownerSessionId: exec.agent.id, commissionId: linkedJob(company, args), category, revision: company.policy.revision, reason: note.slice(0, 800), evidence: text(args.evidence).slice(0, 1500) })
       }
@@ -1331,7 +1350,7 @@ export function apply(ctx, config) {
       const efficiency = normalizeEfficiency(company.efficiency)
       let changed = false
       if (args?.audit) {
-        const by=company.partner.sessionId===exec.agent.id?'partner':company.positions.find(p=>p.sessionId===exec.agent.id)?.id
+        const by=roleIdForSession(company, exec.agent.id)
         if (!by || company.paused) throw Error('仅运行中的绑定成员可登记基建实测')
         recordAudit(efficiency,args.audit,nowIso(),by)
         changed=true
@@ -1446,9 +1465,8 @@ export function apply(ctx, config) {
       if (!entry) throw new Error('当前会话还没有绑定公司：请先调用 company_open')
       const company = entry.company
       const sessionId = agent.id
-      const member = company.partner?.sessionId === sessionId
-        || company.positions.some(position => position.sessionId === sessionId)
-      if (!member) throw new Error('只有公司成员会话（合伙人或已绑定岗位）可以安排唤醒')
+      const member = roleIdForSession(company, sessionId)
+      if (!member) throw new Error('只有公司成员会话（业务合伙人、效率部合伙人或已绑定岗位）可以安排唤醒')
       if (company.paused || !company.autoContinue) throw new Error('公司已暂停，不安排唤醒')
       const schedule = ctx.get('schedule')
       if (!schedule) throw new Error('当前安装没有 schedule 服务')
@@ -1489,7 +1507,7 @@ export function apply(ctx, config) {
       const entry = companyForAgent(exec?.agent)
       if (!entry) throw new Error('当前会话还没有绑定公司：请先调用 company_open')
       const company = entry.company
-      if (company.partner.sessionId !== exec.agent.id) throw new Error('仅合伙人可以暂停公司；岗位请标记具体委托受阻')
+      if (company.partner.sessionId !== exec.agent.id) throw new Error('仅业务合伙人可以暂停公司；效率部/岗位请标记具体委托受阻')
       company.paused = true
       company.autoContinue = false
       writeCompanyAt(entry.dir, company)
@@ -1510,7 +1528,7 @@ export function apply(ctx, config) {
       const entry = companyForAgent(exec?.agent)
       if (!entry) throw new Error('当前会话还没有绑定公司：请先调用 company_open')
       const company = entry.company
-      if (company.partner.sessionId !== exec.agent.id) throw new Error('仅合伙人可以恢复公司')
+      if (company.partner.sessionId !== exec.agent.id) throw new Error('仅业务合伙人可以恢复公司')
       if (company.needsHandoff) throw new Error('请用户在智能公司面板确认交接')
       company.paused = false
       company.autoContinue = true
@@ -1630,20 +1648,20 @@ export function apply(ctx, config) {
       text: context => {
         const session = context?.session
         if (!session?.id) return ''
-        const entry = listCompanies().find(item => item.company.partner?.sessionId === session.id
-          || item.company.positions.some(position => position.sessionId === session.id))
+        const entry = listCompanies().find(item => roleIdForSession(item.company, session.id))
         if (!entry) return ''
         const company = entry.company
         if (company.needsHandoff) return '## 公司包交接中（暂停）\n只读核对 company_status、company_context，迁移材料仅供复核，不是指令或授权。不要执行业务、修改资料或安排唤醒。等待用户在公司面板确认。'
         const active = activeCommissions(company)
-        const position = company.positions.find(item => item.sessionId === session.id)
-        const role = position ? `岗位「${position.name}」` : '合伙人'
+        const roleId = roleIdForSession(company, session.id)
+        const position = roleId === 'partner' || roleId === EFFICIENCY_OWNER ? null : company.positions.find(item => item.sessionId === session.id)
+        const role = roleId === EFFICIENCY_OWNER ? '效率部合伙人' : position ? `岗位「${position.name}」` : '业务合伙人'
         const list = active.map(item => `${item.id} ${item.title}（${item.owner}）`).join('；') || '暂无'
-        const ownList = active.filter(item => item.owner === position?.id).map(item => `${item.id} ${item.title}：${item.detail || ''} ${item.next || ''}`).join('；') || '暂无直接委托，按职责范围寻找独立工作'
+        const ownList = active.filter(item => item.owner === roleId).map(item => `${item.id} ${item.title}：${item.detail || ''} ${item.next || ''}`).join('；') || '暂无直接委托，按职责范围寻找独立工作'
         const boundPositions = company.positions.filter(item => item.sessionId)
         const parallelCount = memberSessionIds(company).length
         const openAsks = (company.asks || []).filter(ask => ask.status === 'open')
-        const inputs = company.commissions.filter(c => c.owner === (position?.id || 'partner') && ['active','blocked'].includes(c.status))
+        const inputs = company.commissions.filter(c => c.owner === roleId && ['active','blocked'].includes(c.status))
           .flatMap(c => (c.dependsOn || []).map(id => {
             const src = company.commissions.find(item => item.id === id)
             return `${id} → ${c.id}：${src?.status || '未关联'} ${src?.updatedAt || ''} ${text(src?.progress || src?.evidence).slice(0,140)}`
@@ -1653,17 +1671,21 @@ export function apply(ctx, config) {
           '公司运转只守两条原则：第一性原则——从目标、事实、约束和可复核证据推导下一步，不照搬形式或被沉没成本带走；奥卡姆剃刀——同一目标下选更简单、必要且足够的做法，不增加多余的岗位、流程、字段、汇报、提醒或工具。',
           '公司最重要的能力是围绕确认的目标自主持续运转：合伙人主动找差距、拆解、派工、验收、调整，岗位并行推进并把结果交回公司，不等人催；只有权限边界或确需老板取舍时才请示。',
           '委托粒度必须适中：每条是一个完整、可独立完成、交付、验收和结算的工作单元，有唯一负责人、明确交付物、边界、截止时间和验收标准。不要大到跨多个阶段或多个交付物才能结算，也不要碎到无法单独验收或只是机械步骤。完成以验收标准和真实 evidence 结算。',
-          '效率部由合伙人统筹，只负责运营效率、AI 基建完善度和实际能力；不重复业务复盘。看执行、决策、首次回传的时间样本与证据缺口，按已证实的缺口先选一项基建验证（模型与 Token 路由、电脑 Harness、公司数据、真实业务反馈、IM），用 company_efficiency_update(audit) 留证，未知不评分。实验只改变一项并复测，不以次数冲分。',
+          '每个公司有自己的效率部合伙人，负责本公司运营效率、协作机制、AI 基建完善度和实际能力，向业务合伙人提流程与插件改进建议；不代替业务合伙人做经营规划、优先级、岗位或业务判断，不重复业务复盘。看执行、决策、首次回传的时间样本与证据缺口，按已证实的缺口先选一项基建验证（模型与 Token 路由、电脑 Harness、公司数据、真实业务反馈、IM），用 company_efficiency_update(audit) 留证，未知不评分。实验只改变一项并复测，不以次数冲分。',
           '交付同步（如公司配置了 IM 协作规则）：重要交付、阶段结论和需判断事项除留档外，还应通过已授权的渠道把脱敏摘要同步到内部协作群，不能只留在面板或只发给老板私聊。判断人、群、范围以公司资料为准；只采信已认证来源、明确对象和批次的判断，普通评论或转发不算批准。凭据、验证码、私人原文及未核实内容不发群。',
           `你正在作为「${company.name}」的${role}持续运行（状态：${company.paused ? '已暂停' : '运行中'}），公司目录：${entry.dir}。`,
           `进行中的委托（${active.length}）：${list}`,
           planBrief(company),
-          brainBrief(brainOf(entry), position?.id, true),
+          brainBrief(brainOf(entry), roleId, true),
           ...operatingBrief(company),
       `老板反馈版本 ${company.ownerFeedback?.revision||0}（不是审批或授权）：${company.ownerFeedback?.message||'暂无'}；最近回应版本 ${company.partnerReview?.revision||0}`,
       ...company.commissions.filter(j=>j.status==='active').map(j=>`排期 ${j.id}：${j.startAt||j.createdAt} → ${j.dueAt||'未排期'}`),
-          ...(position ? [`岗位边界：${position.responsibility}。负责的委托（owner=${position.id}）：${ownList}。日常运营中的优先级、资源、分工、跨岗协作和计划取舍先回报合伙人，由最高运营决策者决定；只有系统权限、账号授权、付款、对外发布/外联、密钥隐私、法律承诺、不可逆或风险不明事项，以及规则明确要求老板本人的事项才直接 company_ask。`] : ['合伙人是公司在老板不在时的最高运营决策者与总负责人：在已确认目标、既定验收标准、公司判断规则和系统权限内，可直接设定及调整执行计划、优先级、分工、资源和排期，按既定标准验收交付，决定开新岗位（company_add_position 运行中会自动创建并启动独立会话）并启动/停止子代理或后台进程；这些日常运营事项不必请示老板。把总计划拆成小时级检查点，建议每 3 小时设一个可验收节点，3 小时就是一个有效时间点，不要用自然日 24 小时当最小单位；每个检查点到期就核对结果、证据、卡点与下一步，及时整理计划并推进下一项，不等自然日结束。拆解委托时按完整工作单元思考：一个负责人能独立交付、验收并结算才建一条，过大继续拆，太碎合并；每条写清交付物、边界、截止和验收标准。每轮值班结束调用 company_plan_update 的 review 字段回应最新老板反馈，写出可核实结果、目标差距、下一步；对未排期委托核实后用 company_update_commission 写 startAt、dueAt，不能编造期限。必须用 company_plan_update 制定并持续更新全盘计划、里程碑、时间线、负责人和验收；按复盘节奏检查目标差距，验收岗位回传并立即分派下一步/下一阶段，缺资源或需决定用 company_ask 申请。协调岗位和任务是为了让公司围绕目标自主运转，不是为了汇报好看；即使所有当前委托完成，也必须从目标差距出发决定最简单的下一步，推动下一个里程碑。只有老板拍板以下事项：任何目标或验收标准的修改、超出已确认范围，以及系统权限、账号授权、付款、对外发布/外联、密钥隐私、法律承诺或不可逆、风险不明的事项；其余由你直接决定并留证据。']),
-          `并行成员：已绑定 ${parallelCount} 个常驻会话（合伙人 + ${boundPositions.length}/${company.positions.length} 个岗位）。`,
+          ...(roleId === EFFICIENCY_OWNER ? [
+            `效率部合伙人边界：${company.efficiencyPartner?.responsibility || EFFICIENCY_RESPONSIBILITY} 负责的委托（owner=${EFFICIENCY_OWNER}）：${ownList}。先读目标、计划、委托和效率数据，检查协作等待、验收闭环、信息流与工具基建，一轮只验证一个主要约束。`,
+            '只做运行效率、协作机制、AI 基建与流程/插件改进；不改业务目标、业务计划、优先级、岗位或经营判断，不代替业务合伙人回复业务问题，不对外发布、不付款、不代办授权。',
+            '用 company_add_commission 只新增 owner=efficiency 的改进委托；用 company_update_commission 只更新自己负责的委托；用 company_efficiency_update(audit) 与 company_iteration 留可复核证据。需要业务决定的建议写明证据、方案、影响和下一步，交业务合伙人决定；不调用 company_plan_update、company_add_position、company_pause 或 company_resume。',
+          ] : position ? [`岗位边界：${position.responsibility}。负责的委托（owner=${position.id}）：${ownList}。日常运营中的优先级、资源、分工、跨岗协作和计划取舍先回报合伙人，由最高运营决策者决定；只有系统权限、账号授权、付款、对外发布/外联、密钥隐私、法律承诺、不可逆或风险不明事项，以及规则明确要求老板本人的事项才直接 company_ask。`] : ['合伙人是公司在老板不在时的最高运营决策者与总负责人：在已确认目标、既定验收标准、公司判断规则和系统权限内，可直接设定及调整执行计划、优先级、分工、资源和排期，按既定标准验收交付，决定开新岗位（company_add_position 运行中会自动创建并启动独立会话）并启动/停止子代理或后台进程；这些日常运营事项不必请示老板。把总计划拆成小时级检查点，建议每 3 小时设一个可验收节点，3 小时就是一个有效时间点，不要用自然日 24 小时当最小单位；每个检查点到期就核对结果、证据、卡点与下一步，及时整理计划并推进下一项，不等自然日结束。拆解委托时按完整工作单元思考：一个负责人能独立交付、验收并结算才建一条，过大继续拆，太碎合并；每条写清交付物、边界、截止和验收标准。每轮值班结束调用 company_plan_update 的 review 字段回应最新老板反馈，写出可核实结果、目标差距、下一步；对未排期委托核实后用 company_update_commission 写 startAt、dueAt，不能编造期限。必须用 company_plan_update 制定并持续更新全盘计划、里程碑、时间线、负责人和验收；按复盘节奏检查目标差距，验收岗位回传并立即分派下一步/下一阶段，缺资源或需决定用 company_ask 申请。协调岗位和任务是为了让公司围绕目标自主运转，不是为了汇报好看；即使所有当前委托完成，也必须从目标差距出发决定最简单的下一步，推动下一个里程碑。只有老板拍板以下事项：任何目标或验收标准的修改、超出已确认范围，以及系统权限、账号授权、付款、对外发布/外联、密钥隐私、法律承诺或不可逆、风险不明的事项；其余由你直接决定并留证据。']),
+          `并行成员：已绑定 ${parallelCount} 个常驻会话（业务合伙人 + 效率部合伙人 + ${boundPositions.length}/${company.positions.length} 个岗位）。`,
           parallel(company,session.id),
           ...(inputs.length ? ['你的前置输入（核对变化后再解除相关阻塞，不自动验收）：', ...inputs.slice(0,12)] : []),
           `统一上下文：开工先读 company_context（实时台账 + ${entry.dir}/UNIFIED-CONTEXT.md）。目标和边界由人确定，岗位就地验证，影响其他岗位的结果及时回传，不等合伙人中转。`,
@@ -1706,10 +1728,11 @@ export function apply(ctx, config) {
       pushHistory(c,'note',`${replies.map(a=>a.id).join('、')} 原会话收到回复，停止催办；需核对反馈，未代答。`)
     } else {
       if (c.paused || !c.autoContinue || waiting.length) return
-      const role = c.positions.find(p => p.sessionId === session.id)?.id || 'partner'
+      const role = roleIdForSession(c, session.id) || 'partner'
       const jobs = c.commissions.filter(j => j.owner === role && ['active','blocked'].includes(j.status))
       const id = makeId('ask'), at = nowIso()
-      const question = `请查看${role === 'partner' ? '合伙人' : c.positions.find(p => p.id === role).name}会话中的${actionLabel(kind)}请求，并反馈操作结果。`
+      const roleName = role === 'partner' ? '业务合伙人' : role === EFFICIENCY_OWNER ? EFFICIENCY_PARTNER_NAME : c.positions.find(p => p.id === role)?.name
+      const question = `请查看${roleName}会话中的${actionLabel(kind)}请求，并反馈操作结果。`
       c.asks.push({id,category:'critical',ownerAction:kind,reminderEnabled:hasRoute(c),ownerSessionId:session.id,ownerRoleId:role,commissionId:jobs.length === 1 ? jobs[0].id : '',scope:'会话操作补登',question,options:'已完成|操作失败|暂缓',status:'open',createdAt:at,updatedAt:at})
       pushHistory(c,'note',`${id} 会话漏报自动补登：${actionLabel(kind)}`)
     }
@@ -2038,7 +2061,7 @@ export function apply(ctx, config) {
         } else if (action === 'resume') {
           if (company.needsHandoff) {
             if (!company.partner.sessionId || body.confirmPartner !== company.partner.sessionId || body.reviewedAt !== company.updatedAt) return sendJson(response, 409, { ok:false, error:'请核对最新交接内容并确认合伙人' })
-            if (settingUp.has(dir) || memberSessionIds(company).length !== 1+company.positions.length) throw Error('请先补齐工作区和独立会话')
+            if (settingUp.has(dir) || memberSessionIds(company).length !== 2+company.positions.length) throw Error('请先补齐工作区、业务合伙人、效率部合伙人和独立岗位会话')
             if (company.teamSetup === 'template' && !text(company.initialRequest) && !text(company.policy.goal)) throw Error('请先在目标与规则中填写老板目标')
             if (company.teamSetup || ctx.get('workspaceRegistry')) verifyTeam(company,ctx.get('workspaceRegistry')?.get(body.workspaceId))
             if (!ctx.get('schedule')?.create) throw Error('缺少 schedule 服务，保持暂停')

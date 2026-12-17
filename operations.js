@@ -216,7 +216,7 @@ export function operatingReview(company, sections = [], now = new Date()) {
     }
     seen.add(name)
     const owner = job.owner || 'partner'
-    const member = owner === 'partner' ? company.partner : company.positions.find(p => p.id === owner)
+    const member = owner === 'partner' ? company.partner : owner === 'efficiency' ? company.efficiencyPartner : company.positions.find(p => p.id === owner)
     Object.assign(row,{id,owner,assigned:!!member?.sessionId,status,observation,metric,evidence,next,at,due,review:today >= due,priority:priority === '是',jobStatus:job.status})
   }
   const focus = rows.filter(r => r.priority)
