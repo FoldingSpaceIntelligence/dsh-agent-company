@@ -921,7 +921,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.28.1'
+    const clientVersion='1.28.2'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1077,7 +1077,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             const createEfficiency = isEfficiency && !p.sessionId && !efficiencyAccess
             const label = isBusiness ? t('action.openPartner') : isEfficiency ? (p.sessionId ? t('action.openEfficiencyPartner') : t('access.requestCreate')) : t(p.sessionId ? 'action.openPosition' : 'action.spawnPosition')
             return h('li', {key:p.id, className:'ac-role-line'},
-              h('details', {className:'ac-brief'}, h('summary', null, h('strong', null, p.name), isBusiness && h('small', null, t('meta.partner')), isEfficiency && h('small', {className:'ac-access-tag'+(efficiencyAccess?'':' pending')}, t('meta.efficiencyPartner'), ' · ', efficiencyAccess ? t('access.grantedShort') : t('access.pendingShort'))),
+              h('details', {className:'ac-brief'}, h('summary', null, h('strong', null, p.name), isBusiness && h('small', null, t('meta.partner')), isEfficiency && h('small', {className:'ac-access-tag'+(efficiencyAccess?'':' pending')}, efficiencyAccess ? t('access.grantedShort') : t('access.pendingShort'))),
                 h('div', {className:'ac-brief-body'}, h('div', null, p.id), isBusiness ? t('position.partnerRole') : isEfficiency ? (p.responsibility || t('position.efficiencyPartnerRole')) : p.responsibility,
                   isEfficiency && h('div', null, t('access.repoLabel'), '：', h('a', {href:PLUGIN_REPOSITORY_URL,target:'_blank',rel:'noopener noreferrer'}, PLUGIN_REPOSITORY_URL)))),
               available && h('button', {type:'button', className:'ac-doclink',
