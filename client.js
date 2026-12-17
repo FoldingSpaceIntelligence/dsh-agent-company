@@ -473,14 +473,14 @@ window.__ModuleLoader__.load({
 .ac-grid .ac-list { gap:0 }
 .ac-grid .ac-log { margin-top:7px }
 .ac-brief { min-width:0; font-size:13px; line-height:1.5; overflow-wrap:anywhere }
-.ac-brief > summary { display:flex; align-items:center; gap:8px; cursor:pointer; padding:6px 0; list-style:none; border-radius:5px }
+.ac-brief > summary { display:flex; align-items:center; flex-wrap:wrap; gap:2px 8px; cursor:pointer; padding:6px 0; list-style:none; border-radius:5px }
 .ac-brief > summary::-webkit-details-marker { display:none }
 .ac-brief > summary::before { content:''; flex:none; width:5px; height:5px; margin:0 3px; border:solid var(--dsw-alias-label-secondary); border-width:1.5px 1.5px 0 0; transform:rotate(45deg) }
 .ac-brief[open] > summary::before { transform:rotate(135deg) }
 .ac-brief > summary:hover { background:var(--dsw-alias-bg-layer-2) }
-.ac-brief > summary > strong { flex:1; min-width:0; font-weight:500 }
-.ac-brief > summary > small { max-width:33%; text-align:end; color:var(--dsw-alias-label-secondary); font-size:12px }
-.ac-brief > summary > small.ac-access-tag { margin-left:0; max-width:52%; white-space:normal; color:var(--dsw-alias-label-secondary) }
+.ac-brief > summary > strong { flex:1 1 auto; min-width:max-content; font-weight:500 }
+.ac-brief > summary > small { max-width:100%; text-align:end; color:var(--dsw-alias-label-secondary); font-size:12px }
+.ac-brief > summary > small.ac-access-tag { margin-left:auto; max-width:100%; white-space:normal; color:var(--dsw-alias-label-secondary) }
 .ac-brief > summary > small.ac-access-tag.pending { color:var(--dsw-alias-state-warn-primary) }
 .ac-brief-body { background:var(--dsw-alias-bg-layer-2); padding:8px 12px; margin:0 0 6px; border-radius:8px; font-size:12px; line-height:1.65; color:var(--dsw-alias-label-secondary); white-space:pre-wrap }
 .ac-role-line { display:flex; align-items:flex-start; gap:8px }
@@ -921,7 +921,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.28.3'
+    const clientVersion='1.28.4'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
