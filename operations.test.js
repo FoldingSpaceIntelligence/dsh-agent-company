@@ -67,6 +67,26 @@ test('owner operation escalates, deduplicates, stops on reply without approval',
   await assert.rejects(f.call('ask',{...input,notes:'https://example.invalid/scan'}),/敏感/)
 })
 
+test('stale non-manual decision ask can be withdrawn without becoming an answer', async t => {
+  const f = fixture(t)
+  await f.call('ask', { question: '旧方案是否继续采用', category: 'critical', options: 'A 采用|B 不采用' }, 'role')
+  const ask = (await f.state()).asks[0]
+  assert.equal(ask.status, 'open')
+  assert.equal(ask.ownerAction, undefined)
+  await assert.rejects(f.call('stop_reminder', { id: ask.id, reason: 'expired' }, 'stranger'), /原提问成员/)
+  await f.call('stop_reminder', { id: ask.id, reason: 'expired' }, 'role')
+  const last = (await f.state()).asks[0]
+  assert.equal(last.status, 'withdrawn')
+  assert.equal(last.stopReason, 'expired')
+  assert.equal(last.answer, undefined)
+  assert.equal(last.answeredAt, undefined)
+  assert.match(await f.call('answer', { id: ask.id }, 'boss'), /已撤下/)
+  await f.call('ask', { question: '另一条旧方案问题', category: 'critical' }, 'role')
+  const second = (await f.state()).asks.find(a => a.status === 'open')
+  await f.call('stop_reminder', { id: second.id, reason: 'unneeded' }, 'boss')
+  assert.equal((await f.state()).asks.find(a => a.id === second.id).status, 'withdrawn')
+})
+
 test('single automatic panel fallback even on a machine without DM routing',async t=>{
   const f=fixture(t,{autoContinue:true})
   const emit = text=>f.emit({id:'role'},{type:'assistant/message',data:{message:{content:[{type:'text',text}]}}})

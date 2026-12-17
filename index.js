@@ -1187,16 +1187,16 @@ export function apply(ctx, config) {
 
   registerTool({
     name:'company_stop_reminder',
-    description:'本人操作已收到对话或飞书反馈、失效或无需再做时，原岗位或合伙人停止该项提醒并撤下待办；不写答案、不授予任何权限。',
+    description:'本人操作或普通提问已收到对话/飞书反馈、失效或无需再答时，原提问成员或业务合伙人停止该项提醒并撤下待办；不写答案、不授予任何权限。',
     parameters:{type:'object',additionalProperties:false,properties:{id:{type:'string'},reason:{type:'string',enum:['feedback','expired','unneeded']}},required:['id','reason']},
     output:{schema:OUTPUT_SCHEMA,render:(_args,value)=>[{type:'text',text:value.summary}]},
     async execute(args,exec) {
       const entry = companyForAgent(exec.agent), c = entry?.company
       const a = c?.asks.find(item => item.id === args.id)
-      if (!a?.ownerAction || !['feedback','expired','unneeded'].includes(args.reason) || (c.partner.sessionId !== exec.agent.id && verifiedRequester(c,a) !== exec.agent.id)) throw Error('仅业务合伙人或原提问成员可撤下本人操作')
+      if (!a || !['feedback','expired','unneeded'].includes(args.reason) || (c.partner.sessionId !== exec.agent.id && verifiedRequester(c,a) !== exec.agent.id)) throw Error('仅业务合伙人或原提问成员可撤下该项')
       if (a.status !== 'open') return {summary:'该项已结束，未改变答复。'}
       a.status = 'withdrawn'; a.stopReason = args.reason; a.updatedAt = nowIso()
-      pushHistory(c,'note',`${a.id} 本人操作撤下（${args.reason}），未生成授权。`)
+      pushHistory(c,'note',`${a.id} 提问撤下（${args.reason}），未生成授权。`)
       writeCompanyAt(entry.dir,c)
       return {summary:'已停止提醒并撤下该项，未代答或授予权限。'}
     },
