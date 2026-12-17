@@ -105,7 +105,7 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   const workTree = nodes(positionsWork.tag({ ...positionsWork.props, openSession: id => opened.push(id) }))
   assert.equal(textOf(workTree.find(node => node.tag === 'h3' && textOf(node).startsWith('岗位'))), '岗位 3')
   const roleButtons = workTree.filter(node => node.tag === 'button').map(node => textOf(node))
-  assert.deepEqual(roleButtons, ['打开合伙人会话', '打开效率部合伙人会话', '打开岗位会话'], 'both partner roles and positions sit in the team list')
+  assert.deepEqual(roleButtons, ['打开效率部合伙人会话', '打开合伙人会话', '打开岗位会话'], 'efficiency partner comes first; the business partner and business positions stay grouped below')
   assert.ok(textOf(workTree.find(node => node.tag === 'details')).includes('合伙人'), 'partner position is explicitly labelled')
   workTree.find(node => node.tag === 'button' && textOf(node) === '打开合伙人会话').props.onClick()
   assert.deepEqual(opened, ['boss'], 'moved button still opens the partner session')

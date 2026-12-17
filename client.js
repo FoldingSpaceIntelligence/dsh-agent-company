@@ -977,8 +977,10 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
 
     function CompanyWork({ entry, t, openSession, startPosition }) {
       const { commissions, positions } = entry.company
-      const members = [{ ...(entry.company.partner || {}), id: 'partner', name: entry.company.partner?.name || t('meta.partner') },
-        entry.company.efficiencyPartner && { ...entry.company.efficiencyPartner, id: 'efficiency', name: entry.company.efficiencyPartner.name || t('meta.efficiencyPartner'), responsibility: entry.company.efficiencyPartner.responsibility || t('position.efficiencyPartnerRole') },
+      // Keep the efficiency partner first: the business partner and all business
+      // positions stay together as one contiguous group underneath.
+      const members = [entry.company.efficiencyPartner && { ...entry.company.efficiencyPartner, id: 'efficiency', name: entry.company.efficiencyPartner.name || t('meta.efficiencyPartner'), responsibility: entry.company.efficiencyPartner.responsibility || t('position.efficiencyPartnerRole') },
+        { ...(entry.company.partner || {}), id: 'partner', name: entry.company.partner?.name || t('meta.partner') },
         ...positions].filter(Boolean)
       const names = new Map(positions.map(p => [p.id, p.name]))
       names.set('partner', t('meta.partner'))
