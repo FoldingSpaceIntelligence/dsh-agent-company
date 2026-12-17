@@ -509,11 +509,12 @@ export function apply(ctx, config) {
       '岗位未回传时检查计划和依赖，不重复催同一事项；有阻塞先做独立步骤。',
     ].join('')
     if (roleId === EFFICIENCY_OWNER) return [
-      `[公司效率部值班]「${company.name}」距离上次已过 ${Math.max(1, Math.round(seconds / 60))} 分钟。`,
-      '先调用 company_status、company_context 与 efficiency 字段，检查本公司的运转效率：信息是否顺畅、委托是否粒度适中、协作是否等待、基建是否缺证、改进是否复测。',
-      '你是本公司效率部合伙人，不是业务决策人。只负责运行效率、协作机制和 AI 基建；不动业务目标、优先级、岗位或经营计划。',
-      '一轮只看一个主要约束；先查已有迭代和证据，再有假设地用 company_iteration、company_efficiency_update 留证。有可执行的流程或插件改进建议，用 owner=efficiency 的委托推进；需要业务合伙人决定的建议写清证据与影响，不越权代替业务判断。',
-      '无新证据不空转，不重复催办，不抢岗位工作。',
+      `[效率部基建复盘]「${company.name}」距离上次已过 ${Math.max(1, Math.round(seconds / 60))} 分钟。`,
+      '这是效率与基建复盘，不是业务值班。只做运行效率、协作机制、AI 基建与 OKR/目标治理；不要检阅或播报具体业务任务状态，不替合伙人或岗位催办、验收。',
+      '先调用 company_status、company_context 与 efficiency 字段，核对已有迭代、审计和证据；从证据找最值得验证的一个主要约束。',
+      '有可复核的改进假设时，用 company_iteration 记录基线、单项改动与复测；基建能力用 company_efficiency_update(audit) 留证，未知不评分。',
+      '可执行的流程或插件改进用 owner=efficiency 委托推进；需要业务决策只写证据与建议，交业务合伙人决定，不越权。',
+      '无新证据或无可验证的改进时，保持静默：不输出业务任务清单、不重复催办、不重复报告无变化。',
     ].join('')
     return [
       `[公司自动续跑]「${company.name}」距离上次已过 ${Math.max(1, Math.round(seconds / 60))} 分钟。`,

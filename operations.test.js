@@ -555,6 +555,22 @@ test('each company has its own efficiency partner with efficiency-only authority
   assert.equal(saved.efficiency.iterations.at(-1).verdict, 'validated')
 })
 
+test('efficiency auto wake stays on efficiency and OKR governance, not business task reporting', async t => {
+  const f = fixture(t, { paused: false, autoContinue: true, efficiencyPartner: { name: '效率部合伙人', sessionId: 'efficiency-role' } })
+  f.prompt('efficiency-role')
+  f.end('efficiency-role')
+  await new Promise(resolve => setImmediate(resolve))
+  const wake = f.wakes.find(w => w.target.sessionId === 'efficiency-role')
+  assert.ok(wake, 'efficiency session should get its automatic wake')
+  assert.match(wake.prompt, /效率部基建复盘/)
+  assert.match(wake.prompt, /不是业务值班/)
+  assert.match(wake.prompt, /不要检阅或播报具体业务任务状态/)
+  assert.match(wake.prompt, /OKR\/目标治理/)
+  assert.match(wake.prompt, /保持静默/)
+  assert.doesNotMatch(wake.prompt, /公司效率部值班/)
+  assert.doesNotMatch(wake.prompt, /信息是否顺畅|委托是否粒度适中|协作是否等待/)
+})
+
 test('unrelated schedules do not block work, concurrent hooks coalesce, waiting backs off', async t => {
   const f = fixture(t, { commissions: [{ title: 'test', status: 'blocked' }] })
   f.wakes.push({ title: '个人提醒', target: { kind: 'session', sessionId: 'role' } })
