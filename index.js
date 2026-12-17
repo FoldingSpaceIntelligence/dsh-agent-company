@@ -27,6 +27,11 @@ const AUTO_TITLE_PREFIX = '[公司续跑]'
 const ALARM_TITLE_PREFIX = '[公司] 唤醒：'
 const HISTORY_LIMIT = 150
 const EFFICIENCY_FACTOR_KEYS = ['model', 'tools', 'data', 'feedback']
+const FEEDBACK_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
+const FEEDBACK_IMAGE_LIMIT = 9
+const FEEDBACK_IMAGE_BYTES = 10 * 1024 * 1024
+const FEEDBACK_IMAGES_BYTES = 24 * 1024 * 1024
+const FEEDBACK_REQUEST_BYTES = 36 * 1024 * 1024
 const OUTPUT_SCHEMA = {
   type: 'object',
   properties: { summary: { type: 'string' } },
@@ -44,6 +49,28 @@ const FEISHU_CONTEXT = [
 const nowIso = () => new Date().toISOString()
 const makeId = prefix => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 const text = value => (typeof value === 'string' ? value.trim() : '')
+
+function feedbackImageParts(raw) {
+  if (raw === undefined) return []
+  if (!Array.isArray(raw)) throw new Error('反馈图片格式无效')
+  if (raw.length > FEEDBACK_IMAGE_LIMIT) throw new Error(`反馈最多支持 ${FEEDBACK_IMAGE_LIMIT} 张图片`)
+  let total = 0
+  return raw.map((item, index) => {
+    if (!item || typeof item !== 'object') throw new Error('反馈图片格式无效')
+    const mediaType = text(item.mediaType)
+    if (!FEEDBACK_IMAGE_TYPES.has(mediaType)) throw new Error('反馈图片仅支持 PNG、JPEG、WebP 或 GIF')
+    const data = text(item.data)
+    if (!data || data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new Error('反馈图片编码无效')
+    const bytes = Buffer.from(data, 'base64')
+    if (!bytes.length || bytes.toString('base64') !== data) throw new Error('反馈图片编码无效')
+    if (bytes.length > FEEDBACK_IMAGE_BYTES) throw new Error('单张反馈图片不能超过 10 MB')
+    total += bytes.length
+    if (total > FEEDBACK_IMAGES_BYTES) throw new Error('反馈图片合计不能超过 24 MB')
+    const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' }[mediaType]
+    const name = text(item.name).replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').trim().slice(0, 120) || `feedback-${index + 1}.${ext}`
+    return { mediaType, data, name, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') }
+  })
+}
 
 function parseOptions(raw) {
   // The original string and older cached arrays can both contain a whole menu.
@@ -382,7 +409,7 @@ export function apply(ctx, config) {
       `并行成员会话 ${memberSessionIds(company).length} 个（业务合伙人 + 效率部合伙人 + ${company.positions.filter(position => position.sessionId).length}/${company.positions.length} 个岗位）`,
       `待你拍板 ${openAsks.length} 条`,
       ...operatingBrief(company),
-      `老板反馈版本 ${company.ownerFeedback?.revision||0}（不是审批或授权）：${company.ownerFeedback?.message||'暂无'}；最近回应版本 ${company.partnerReview?.revision||0}`,
+      `老板反馈版本 ${company.ownerFeedback?.revision||0}（不是审批或授权）：${company.ownerFeedback?.message || (company.ownerFeedback?.attachments?.length ? `（${company.ownerFeedback.attachments.length} 张图片）` : '暂无')}${company.ownerFeedback?.message && company.ownerFeedback?.attachments?.length ? `（附 ${company.ownerFeedback.attachments.length} 张图片）` : ''}；最近回应版本 ${company.partnerReview?.revision||0}`,
       ...company.commissions.filter(j=>j.status==='active').map(j=>`排期 ${j.id}：${j.startAt||j.createdAt} → ${j.dueAt||'未排期'}`),
     ]
     for (const position of company.positions) {
@@ -621,9 +648,10 @@ export function apply(ctx, config) {
     const sessionId = text(company.partner?.sessionId)
     if (!sessionId) return { delivery: 'unbound', error: '合伙人尚未绑定会话' }
     if (company.paused || !company.autoContinue) return { delivery: 'paused', error: '公司已暂停，反馈仅保存，未发送到合伙人会话' }
+    const images = Array.isArray(feedback.images) ? feedback.images : []
     const prompt = [
       `【智能公司 · 老板反馈】「${company.name}」的老板刚从面板直接给你一条反馈：`,
-      feedback.message,
+      feedback.message || `老板发来 ${images.length} 张图片反馈，没有另附文字。`,
       `你是公司在老板不在时的最高运营决策者。请先调用 company_status、company_context 核对最新事实；在已确认目标和现行规则内直接承接：调整优先级、计划、分工、岗位/进程与下一步，不必逐项请示。`,
       `涉及目标或验收变更、系统权限、账号授权、付款、对外发布/外联、密钥隐私或不可逆风险时，仍按现行边界请老板拍板。`,
       `执行后调用 company_plan_update 的 review 写出可核实结果、目标差距、下一步；revision 以 company_status 读到的最新老板反馈版本为准（本条为 ${feedback.revision}）。`,
@@ -634,7 +662,10 @@ export function apply(ctx, config) {
         // One delivery channel only: a lost receipt must never replay through a second API.
         const receipt = await controller.prompt({
           sessionId, requestId: `company-feedback-${feedback.revision}-${Date.parse(feedback.at)}`, mode: 'queue',
-          content: [{ type: 'text', text: prompt }],
+          content: [
+            { type: 'text', text: prompt },
+            ...images.map(image => ({ type: 'image', mediaType: image.mediaType, data: image.data, name: image.name })),
+          ],
         }, new AbortController().signal)
         return receipt?.accepted === true ? { delivery: 'sent' } : { delivery: 'failed', error: '合伙人会话未接受本次投递' }
       } catch (error) {
@@ -643,6 +674,7 @@ export function apply(ctx, config) {
       }
     }
     try {
+      if (images.length > 0) return { delivery: 'failed', error: '当前安装不支持把图片直接送到合伙人会话，请重试或更新 DSH 后再发' }
       const schedule = ctx.get('schedule')
       if (typeof schedule?.create !== 'function') return { delivery: 'failed', error: '当前安装无法直接发送或安排唤醒' }
       const wake = await schedule.create({
@@ -1678,7 +1710,7 @@ export function apply(ctx, config) {
           planBrief(company),
           brainBrief(brainOf(entry), roleId, true),
           ...operatingBrief(company),
-      `老板反馈版本 ${company.ownerFeedback?.revision||0}（不是审批或授权）：${company.ownerFeedback?.message||'暂无'}；最近回应版本 ${company.partnerReview?.revision||0}`,
+      `老板反馈版本 ${company.ownerFeedback?.revision||0}（不是审批或授权）：${company.ownerFeedback?.message || (company.ownerFeedback?.attachments?.length ? `（${company.ownerFeedback.attachments.length} 张图片）` : '暂无')}${company.ownerFeedback?.message && company.ownerFeedback?.attachments?.length ? `（附 ${company.ownerFeedback.attachments.length} 张图片）` : ''}；最近回应版本 ${company.partnerReview?.revision||0}`,
       ...company.commissions.filter(j=>j.status==='active').map(j=>`排期 ${j.id}：${j.startAt||j.createdAt} → ${j.dueAt||'未排期'}`),
           ...(roleId === EFFICIENCY_OWNER ? [
             `效率部合伙人边界：${company.efficiencyPartner?.responsibility || EFFICIENCY_RESPONSIBILITY} 负责的委托（owner=${EFFICIENCY_OWNER}）：${ownList}。先读目标、计划、委托和效率数据，检查协作等待、验收闭环、信息流与工具基建，一轮只验证一个主要约束。`,
@@ -1984,7 +2016,7 @@ export function apply(ctx, config) {
       if (!isOwner(peer)) return sendJson(response, 403, { ok: false, error: 'owner access required' })
       if (request.method !== 'POST') return sendJson(response, 405, { ok: false, error: 'method not allowed' })
       try {
-        const body = await readJsonBody(request)
+        const body = await readJsonBody(request, FEEDBACK_REQUEST_BYTES)
         const dir = text(body?.dir)
         const action = text(body?.action)
         if (!dir || !insideCompaniesRoot(dir)) return sendJson(response, 400, { ok: false, error: 'invalid company directory' })
@@ -2006,14 +2038,17 @@ export function apply(ctx, config) {
           return sendJson(response, 200, { ok: true, section })
         } else if (action === 'partner_feedback') {
           const message=text(body.message)
-          if(!message || message.length>800) throw new Error('反馈限 1–800 字')
+          const images=feedbackImageParts(body.images)
+          if((!message && !images.length) || message.length>800) throw new Error('反馈限 1–800 字或附图片')
+          const imageMeta=images.map(({name,mediaType,bytes,sha256})=>({name,mediaType,bytes,sha256}))
+          const imagesDigest=images.length?createHash('sha256').update(images.map(image=>image.sha256).join('')).digest('hex'):''
           const clientId=text(body.clientId)
           if(clientId && !/^[a-zA-Z0-9_-]{8,120}$/.test(clientId)) throw new Error('反馈标识格式无效')
           const prior=company.ownerFeedback
           if(clientId && prior?.clientId===clientId){
-            if(prior.message!==message) return sendJson(response,409,{ok:false,error:'该反馈标识已用于另一条内容，请重新编辑后发送'})
+            if(prior.message!==message || (prior.attachmentsDigest||'')!==imagesDigest) return sendJson(response,409,{ok:false,error:'该反馈标识已用于另一条内容，请重新编辑后发送'})
             if(prior.delivery==='paused' && !company.paused && company.autoContinue){
-              const delivery=await notifyPartnerFeedback(company,prior)
+              const delivery=await notifyPartnerFeedback(company,{...prior,images})
               const fresh=readCompanyAt(dir)
               if(fresh?.ownerFeedback?.revision===prior.revision){
                 fresh.ownerFeedback={...fresh.ownerFeedback,delivery:delivery.delivery,deliveryError:delivery.error||undefined}
@@ -2025,10 +2060,11 @@ export function apply(ctx, config) {
             return sendJson(response,200,{ok:true,dir,company,delivery:prior.delivery||'unknown',...(prior.deliveryError?{error:prior.deliveryError}:{error:'前次投递结果待核对，未重复发送'})})
           }
           if(body.revision!==(company.ownerFeedback?.revision||0)) return sendJson(response,409,{ok:false,error:'反馈已更新，请核对后重试'})
-          company.ownerFeedback={revision:body.revision+1,at:nowIso(),message,...(clientId?{clientId}:{})}
-          pushHistory(company,'note',`老板提交第 ${body.revision+1} 条反馈`)
+          const savedFeedback={revision:body.revision+1,at:nowIso(),message,...(clientId?{clientId}:{}),...(images.length?{attachments:imageMeta,attachmentsDigest:imagesDigest}:{})}
+          company.ownerFeedback=savedFeedback
+          pushHistory(company,'note',`老板提交第 ${body.revision+1} 条反馈${images.length?`（附 ${images.length} 张图片）`:''}`)
           writeCompanyAt(dir, company)
-          const delivery = await notifyPartnerFeedback(company, company.ownerFeedback)
+          const delivery = await notifyPartnerFeedback(company, {...savedFeedback, images})
           const fresh = readCompanyAt(dir)
           if (fresh?.ownerFeedback?.revision === company.ownerFeedback.revision) {
             fresh.ownerFeedback = { ...fresh.ownerFeedback, delivery: delivery.delivery, deliveryError: delivery.error || undefined }

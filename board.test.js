@@ -127,7 +127,11 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   assert.ok(dutyText.includes('可直接拍板') && dutyText.includes('先请你拍板') && dutyText.includes('调研') && dutyText.includes('下载'), 'policy is translated into direct decisions and escalation items')
   assert.ok(dutyTree.some(node => hasClass(node, 'ac-duty-admin')), 'goals and records are folded into the duty panel')
   assert.ok(!dutyTree.some(node => hasClass(node, 'ac-feedback-state')) && !dutyText.includes('已回应'), 'old green addressed-feedback block is removed')
-  assert.ok(dutyTree.some(node => node.tag === 'details' && hasClass(node, 'ac-duty-feedback')), 'the owner can always open the direct feedback form')
+  const dutyRoot = dutyTree.find(node => node.tag === 'div' && hasClass(node, 'ac-duty'))
+  assert.ok(dutyRoot && textOf(dutyRoot.children[0]).includes('AI合伙人值班'), 'duty heading says AI partner')
+  assert.ok(dutyRoot && hasClass(dutyRoot.children[1], 'ac-duty-feedback'), 'feedback input sits directly under the duty heading')
+  assert.ok(!dutyTree.some(node => node.tag === 'details' && hasClass(node, 'ac-duty-feedback')), 'feedback form is expanded by default, not hidden in a disclosure')
+  assert.ok(dutyTree.some(node => node.tag === 'textarea' && hasClass(node, 'ac-feedback-input') && typeof node.props.onPaste === 'function'), 'feedback input is an expanded textarea that accepts pasted images')
   const plan = dutyTree.find(node => typeof node.tag === 'function' && node.tag.name === 'PlanCard')
   assert.ok(plan && !nodes(plan.tag(plan.props)).some(node => node.tag === 'h2'), 'expanded goal settings do not repeat the section heading')
 

@@ -5,6 +5,11 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const NS = 'agent-company'
     const RECEIPT_TTL_MS = 10 * 60 * 1000
+    const FEEDBACK_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
+    const FEEDBACK_IMAGE_LIMIT = 9
+    const FEEDBACK_IMAGE_BYTES = 10 * 1024 * 1024
+    const FEEDBACK_IMAGES_BYTES = 24 * 1024 * 1024
+    const FEEDBACK_IMAGE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' }
     // Feishu/Lark mark from Semi Design's feishu_logo.svg; shown only as the service brand icon.
     const FEISHU_PATHS = [
       'M6.13732 3.80654C8.76716 5.98777 11.0232 8.49408 12.7428 11.4327L14.4397 9.75535C15.2458 8.96545 16.2113 8.34129 17.258 7.93496C16.7802 6.31936 16.0033 4.98005 14.9403 3.65376C14.8135 3.49449 14.6185 3.40346 14.4137 3.40346L6.28362 3.40021C6.06906 3.40021 5.9748 3.67001 6.13732 3.80654Z',
@@ -279,7 +284,7 @@ window.__ModuleLoader__.load({
       'handoff.title':'团队就绪核对 · 暂停中', 'handoff.bind':'补齐工作区和成员会话', 'handoff.hint':'先填写或核对目标、岗位与权限，确认后各成员独立续跑。原授权无效，待拍板须重提：', 'handoff.check':'我已核对资料与权限；如有旧机，已停止旧机运行', 'handoff.resume':'确认交接并运行',
       'handoff.path':'在安装会话调用下方工具，替换为已核对快照的绝对路径及新目录名。', 'handoff.off':'暂停期间不会自动唤醒', 'brain.redacted':'过滤行数', 'brain.lost':'被过滤的回传字段', 'brain.exporting':'正在生成…', 'brain.proof':'核对来源、证据与答复',
       'map.fit': '适应全图', 'map.plus': '放大', 'map.minus': '缩小', 'map.reset': '原始大小', 'map.canvas': '公司架构图，方向键平移，加减号缩放，0 适应全图', 'map.dep': '前置依赖', 'map.jobs': '委托',
-      'board.gantt':'任务甘特图', 'board.timeline':'时间线', 'board.duty':'合伙人值班', 'board.next':'合伙人下次唤醒', 'board.interval':'岗位续跑',
+      'board.gantt':'任务甘特图', 'board.timeline':'时间线', 'board.duty':'AI合伙人值班', 'board.next':'合伙人下次唤醒', 'board.interval':'岗位续跑',
       'map.title': '智能公司地图', 'map.context': '统一上下文', 'map.line': '业务线', 'map.flow': '信息线', 'map.team': '负责节点', 'map.source': '信息来源', 'map.more': '查看章节', 'map.close': '收起详情',
       'map.noWork': '未分配当前委托', 'map.noOwner': '未关联岗位', 'map.free': '暂无关联信息', 'map.noSession': '未绑定会话', 'map.bound': '已绑定', 'map.missing': '实时台账可用 · 暂无文档',
       'map.in': '前置', 'map.out': '下游', 'map.progress': '当前进展', 'map.archived': '已完成与暂停', 'map.done': '已完成', 'map.paused': '已暂停', 'map.active': '进行中', 'map.blocked': '受阻',
@@ -313,7 +318,7 @@ window.__ModuleLoader__.load({
       'handoff.title':'Review team · paused', 'handoff.bind':'Prepare workspace and sessions', 'handoff.hint':'Confirm the goal, roles and permissions. No prior authorizations apply. Requests to reissue: ', 'handoff.check':'I reviewed the team and stopped any previous instance', 'handoff.resume':'Confirm handoff and run',
       'handoff.path':'Use the setup tool with a new directory name and the absolute path to a trusted snapshot.', 'handoff.off':'No automatic wakes while paused', 'brain.redacted':'Lines filtered', 'brain.lost':'Report fields filtered', 'brain.exporting':'Preparing…', 'brain.proof':'Review source, evidence and replies',
       'map.fit': 'Fit all', 'map.plus': 'Zoom in', 'map.minus': 'Zoom out', 'map.reset': 'Actual size', 'map.canvas': 'Company chart. Arrow keys to pan, +/- to zoom, 0 to fit.', 'map.dep': 'Dependency', 'map.jobs': 'Commissions',
-      'board.gantt':'Task Gantt', 'board.timeline':'Timeline', 'board.duty':'Partner review', 'board.next':'Partner wake', 'board.interval':'Role interval',
+      'board.gantt':'Task Gantt', 'board.timeline':'Timeline', 'board.duty':'AI partner review', 'board.next':'Partner wake', 'board.interval':'Role interval',
       'map.title': 'Company map', 'map.context': 'Unified context', 'map.line': 'Workstream', 'map.flow': 'Information', 'map.team': 'Owner', 'map.source': 'Source', 'map.more': 'Read section', 'map.close': 'Close details',
       'map.noWork': 'No current work assigned', 'map.noOwner': 'Unlinked role', 'map.free': 'No linked information yet', 'map.noSession': 'Not bound', 'map.bound': 'Bound', 'map.missing': 'Live ledger only · no document',
       'map.in': 'Inputs', 'map.out': 'Downstream', 'map.progress': 'Progress', 'map.archived': 'Done & paused', 'map.done': 'Done', 'map.paused': 'Paused', 'map.active': 'Active', 'map.blocked': 'Blocked',
@@ -470,10 +475,18 @@ window.__ModuleLoader__.load({
 .ac-duty-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 12px; margin-bottom:6px }
 .ac-duty-head > b { font-size:14px; font-weight:650 }
 .ac-duty-meta { font-size:11px; color:var(--dsw-alias-label-secondary) }
-.ac-duty-feedback { margin-top:12px; padding-top:10px; border-top:1px solid var(--dsw-alias-border-l1) }
-.ac-duty-feedback > summary { cursor:pointer; font-size:12px; font-weight:600 }
-.ac-feedback-form { display:flex; flex-wrap:wrap; gap:8px }
-.ac-feedback-form input { flex:1 1 240px; min-width:0; padding:7px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background:var(--dsw-alias-bg-layer-1); color:inherit; font:inherit }
+.ac-duty-feedback { margin:0 0 12px }
+.ac-feedback-form { display:grid; gap:6px }
+.ac-feedback-input { width:100%; min-height:56px; max-height:180px; box-sizing:border-box; resize:vertical; padding:8px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background:var(--dsw-alias-bg-layer-1); color:inherit; font:inherit; line-height:1.55 }
+.ac-feedback-input:focus { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:1px; border-color:transparent }
+.ac-feedback-tools { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px }
+.ac-feedback-help { flex:1 1 260px; min-width:0; color:var(--dsw-alias-label-secondary); font-size:11px; line-height:1.5 }
+.ac-feedback-attachments { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px }
+.ac-feedback-attachment { display:flex; align-items:center; gap:6px; max-width:230px; padding:4px 5px 4px 4px; border:1px solid var(--dsw-alias-border-l1); border-radius:8px; background:var(--dsw-alias-bg-layer-2); min-width:0 }
+.ac-feedback-attachment img { width:48px; height:48px; flex:none; object-fit:cover; border-radius:5px; background:var(--dsw-alias-bg-layer-1) }
+.ac-feedback-attachment span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:var(--dsw-alias-label-secondary) }
+.ac-feedback-attachment button { flex:none; border:0; padding:2px 4px; background:transparent; color:inherit; cursor:pointer; font-size:16px; line-height:1 }
+.ac-feedback-error { margin-top:6px; color:var(--dsw-alias-state-error-primary) }
 .ac-duty-review-row > summary::-webkit-details-marker { display:none }
 .ac-duty-state { display:inline-flex; align-items:center; gap:4px; padding:1px 7px; border-radius:999px; font-size:10.5px; font-weight:650 }
 .ac-duty-state i { width:6px; height:6px; border-radius:50%; background:currentColor }
@@ -838,7 +851,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.26.0'
+    const clientVersion='1.27.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1738,20 +1751,53 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
     function Duty({entry,t,reload}) {
       const c=entry.company, r=c.partnerReview, f=c.ownerFeedback, policy=c.policy||{rules:{},revision:0}
       const l=(zh,en)=>t('board.gantt')==='任务甘特图'?zh:en
-      const [draft,edit]=React.useState(''), [error,fail]=React.useState(''), [saving,save]=React.useState(false)
-      const sendKey=React.useRef(null)
+      const [draft,edit]=React.useState(''), [images,setImages]=React.useState([]), [error,fail]=React.useState(''), [saving,save]=React.useState(false)
+      const sendKey=React.useRef(null), imageInput=React.useRef(null)
+      const addImages=async incoming=>{
+        const files=Array.from(incoming||[])
+        if(!files.length) return
+        let total=images.reduce((sum,image)=>sum+image.bytes,0), added=[], problem=''
+        for(const file of files){
+          if(images.length+added.length>=FEEDBACK_IMAGE_LIMIT){problem=`最多添加 ${FEEDBACK_IMAGE_LIMIT} 张图片`;break}
+          if(!FEEDBACK_IMAGE_TYPES.has(file.type)){problem='仅支持 PNG、JPEG、WebP 或 GIF 图片';continue}
+          if(file.size>FEEDBACK_IMAGE_BYTES){problem='单张图片不能超过 10 MB';continue}
+          if(total+file.size>FEEDBACK_IMAGES_BYTES){problem='图片合计不能超过 24 MB';break}
+          try{
+            const value=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('read'));reader.onload=()=>resolve(String(reader.result||''));reader.readAsDataURL(file)})
+            const match=/^data:([^;,]+);base64,(.+)$/s.exec(value), mediaType=match?.[1]||file.type, data=match?.[2]||''
+            if(!FEEDBACK_IMAGE_TYPES.has(mediaType)||!data){problem='图片读取结果无效，请重新粘贴';continue}
+            const ext=FEEDBACK_IMAGE_EXT[mediaType]
+            added.push({id:`${Date.now().toString(36)}-${Math.random().toString(36).slice(2,9)}`,name:(file.name||`粘贴图片-${images.length+added.length+1}.${ext}`).slice(0,120),mediaType,bytes:file.size,data})
+            total+=file.size
+          }catch{problem='图片读取失败，请重试'}
+        }
+        if(added.length){setImages(list=>[...list,...added]);sendKey.current=null}
+        fail(problem)
+      }
+      const pasteImages=event=>{
+        const items=Array.from(event.clipboardData?.items||[])
+        let files=items.filter(item=>item.kind==='file'&&item.type.startsWith('image/')).map(item=>item.getAsFile()).filter(Boolean)
+        if(!files.length) files=Array.from(event.clipboardData?.files||[]).filter(file=>String(file.type).startsWith('image/'))
+        if(!files.length) return
+        event.preventDefault(); void addImages(files)
+      }
+      const pickImages=event=>{const files=Array.from(event.target.files||[]);event.target.value='';void addImages(files)}
+      const removeImage=id=>{setImages(list=>list.filter(image=>image.id!==id));sendKey.current=null}
       const send=async()=>{
         save(true); fail('')
         try {
           const clientId=sendKey.current||(sendKey.current=`feedback-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,10)}`)
-          const res=await fetch('company/action',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'partner_feedback',dir:entry.dir,revision:f?.revision||0,message:draft,clientId})})
+          const payloadImages=images.map(({name,mediaType,data})=>({name,mediaType,data}))
+          const res=await fetch('company/action',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'partner_feedback',dir:entry.dir,revision:f?.revision||0,message:draft,clientId,...(payloadImages.length?{images:payloadImages}:{})})})
           const result=await res.json()
           if(!res.ok||!result.ok) throw new Error(result.error||`HTTP ${res.status}`)
-          edit(''); sendKey.current=null; reload()
-          if(!['sent','scheduled','duplicate'].includes(result.delivery)){
+          const delivered=['sent','scheduled','duplicate'].includes(result.delivery)
+          if(delivered){edit('');setImages([]);sendKey.current=null}
+          reload()
+          if(!delivered){
             fail((result.delivery==='paused'
-              ?l('已保存；公司暂停中，反馈未发送到合伙人会话。','Saved. The company is paused, so feedback was not sent to the partner session.')
-              :l('反馈已保存，但未送达合伙人会话。','Feedback was saved but not delivered to the partner session.'))+(result.error?' '+result.error:''))
+              ?l('已保存；公司暂停中，反馈未发送到AI合伙人会话。','Saved. The company is paused, so feedback was not sent to the AI partner session.')
+              :l('反馈已保存，但未送达AI合伙人会话。','Feedback was saved but not delivered to the AI partner session.'))+(result.error?' '+result.error:''))
           }
         } catch(e){fail(e.message)} finally {save(false)}
       }
@@ -1806,9 +1852,22 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const categories=Object.keys(policy.rules||{})
       const direct=categories.filter(k=>policy.rules[k]==='ai').map(k=>t(`short.${k}`))
       const askFirst=categories.filter(k=>policy.rules[k]==='human').map(k=>t(`short.${k}`))
+      const feedback=h('div',{className:'ac-duty-feedback'},
+        h('div',{className:'ac-feedback-form'},
+          h('textarea',{className:'ac-feedback-input',rows:2,maxLength:800,value:draft,disabled:saving,'aria-label':l('给AI合伙人反馈','Feedback for the AI partner'),placeholder:l('调整优先级、提出问题或要求下一步；可直接粘贴图片…','Set a priority, ask a question or request next steps; paste images here…'),onChange:e=>{sendKey.current=null;edit(e.target.value)},onPaste:pasteImages}),
+          h('div',{className:'ac-feedback-tools'},
+            h('button',{type:'button',className:'ac-btn',disabled:saving,onClick:()=>imageInput.current?.click()},l('添加图片','Add images')),
+            h('span',{className:'ac-feedback-help'},l('可直接粘贴图片（最多 9 张、单张≤10 MB），与文字一起发送到 AI 合伙人会话。公司暂停时只保存，不发送。','Paste images (up to 9, 10 MB each); they are sent with the text to the AI partner session. Saved only while paused.')),
+            h('button',{type:'button',className:'ac-btn primary',disabled:saving||(!draft.trim()&&!images.length),onClick:send},saving?'…':l('提交反馈','Send'))),
+          h('input',{ref:imageInput,type:'file',accept:'image/png,image/jpeg,image/webp,image/gif',multiple:true,style:{display:'none'},onChange:pickImages})),
+        images.length>0&&h('div',{className:'ac-feedback-attachments','aria-label':l('待发送图片','Images to send')},images.map(image=>h('div',{key:image.id,className:'ac-feedback-attachment'},
+          h('img',{src:`data:${image.mediaType};base64,${image.data}`,alt:image.name}),h('span',null,image.name),
+          h('button',{type:'button',onClick:()=>removeImage(image.id),'aria-label':`${l('移除图片','Remove image')} ${image.name}`},'×')))),
+        error&&h('div',{role:'alert',className:'ac-feedback-error'},error))
       return h('div',{className:'ac-duty'},
         h('div',{className:'ac-duty-head'},h('b',null,t('board.duty')),
           h('span',{className:'ac-duty-meta'},l('复盘间隔 ','Review every '),Math.round((c.plan?.reviewEverySeconds||600)/60),' min')),
+        feedback,
         h('div',{className:'ac-duty-notes ac-duty-checks'},blockerRow,planRow),
         r?h('section',{className:'ac-duty-review'},
           h('div',{className:'ac-duty-review-head'},h('b',null,l('最近复盘','Latest review')),h('time',{dateTime:r.at},formatDateTime(r.at))),
@@ -1819,11 +1878,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           h('dl',null,
             h('div',null,h('dt',null,l('可直接拍板','Decide directly')),h('dd',null,l('在已确认目标与既定验收标准内，调整计划、排期、分工和资源，按标准验收交付；可开新岗位、启动子代理或后台进程','Within the approved goal and acceptance standard, adjust plans, scheduling, assignments and resources, accept deliverables against that standard; open positions and start subagent or background processes'),direct.length?' · '+direct.join('、'):'', '。',t('plan.scope'))),
             h('div',null,h('dt',null,l('先请你拍板','Ask you first')),h('dd',null,t('plan.fixed'),askFirst.length?' '+l('当前须你判断：','Currently yours: ')+askFirst.join('、'):'')))),
-        entry.context&&c.policy&&h('details',{className:'ac-duty-admin'},h('summary',null,l('目标、验收与历史记录','Goals, acceptance & history')),h(PlanCard,{entry,t})),
-        h('details',{className:'ac-duty-feedback'},h('summary',null,l('给合伙人反馈','Send direction')),
-          h('p',{className:'ac-row-sub'},l('直接发送到合伙人会话。公司暂停时只保存，不发送。','Sent directly to the partner session. While paused, feedback is saved but not sent.')),
-          h('div',{className:'ac-feedback-form'},h('input',{maxLength:800,value:draft,disabled:saving,'aria-label':l('给合伙人反馈','Send direction'),placeholder:l('调整优先级、提出问题或要求下一步','Set a priority, ask a question or request next steps'),onChange:e=>{sendKey.current=null;edit(e.target.value)}}),
-          h('button',{type:'button',className:'ac-btn',disabled:saving||!draft.trim(),onClick:send},saving?'…':l('提交反馈','Send'))),error&&h('div',{role:'alert'},error)))
+        entry.context&&c.policy&&h('details',{className:'ac-duty-admin'},h('summary',null,l('目标、验收与历史记录','Goals, acceptance & history')),h(PlanCard,{entry,t})))
     }
 
     function WorkBoard({c,t,view,roleFor,onSelect,onRefresh}) {

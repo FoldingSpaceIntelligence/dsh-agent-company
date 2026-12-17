@@ -790,6 +790,55 @@ test('owner feedback goes directly to the partner queue and allows consecutive m
   assert.equal((await f.api({ action: 'partner_feedback', revision: 1, message: '旧反馈' })).status, 409)
 })
 
+test('owner feedback sends pasted images with the text to the partner and never stores image bytes in the ledger', async t => {
+  const f = fixture(t, { paused: false, autoContinue: true })
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+  const image = { name: '界面截图.png', mediaType: 'image/png', data: png }
+  const first = await f.api({ action: 'partner_feedback', revision: 0, message: '请按图里红框调整', images: [image], clientId: 'feedback-image-1' })
+  assert.equal(first.status, 200)
+  assert.equal(first.data.delivery, 'sent')
+  assert.equal(f.prompts.length, 1)
+  const request = f.prompts[0].request
+  assert.equal(request.sessionId, 'boss', 'image feedback still goes to the business partner session')
+  assert.equal(request.content.length, 2)
+  assert.match(request.content[0].text, /请按图里红框调整/)
+  assert.deepEqual(request.content[1], { type: 'image', mediaType: 'image/png', data: png, name: '界面截图.png' })
+  let saved = await f.state()
+  assert.equal(saved.ownerFeedback.attachments.length, 1)
+  assert.equal(saved.ownerFeedback.attachments[0].name, '界面截图.png')
+  assert.equal(saved.ownerFeedback.attachments[0].bytes, Buffer.from(png, 'base64').length)
+  assert.equal(saved.ownerFeedback.attachments[0].sha256.length, 64)
+  assert.ok(!JSON.stringify(saved).includes(png), 'base64 image bytes must not be persisted in company.json')
+  const sameAgain = await f.api({ action: 'partner_feedback', revision: 1, message: '请按图里红框调整', images: [image], clientId: 'feedback-image-1' })
+  assert.equal(sameAgain.data.delivery, 'duplicate')
+  assert.equal(f.prompts.length, 1)
+  const changedImage = await f.api({ action: 'partner_feedback', revision: 1, message: '请按图里红框调整', images: [{ ...image, data: Buffer.from('different image').toString('base64') }], clientId: 'feedback-image-1' })
+  assert.equal(changedImage.status, 409)
+  const imageOnly = await f.api({ action: 'partner_feedback', revision: 1, images: [image], clientId: 'feedback-image-2' })
+  assert.equal(imageOnly.status, 200)
+  assert.equal(imageOnly.data.delivery, 'sent')
+  assert.equal(f.prompts.length, 2)
+  assert.match(f.prompts[1].request.content[0].text, /1 张图片反馈/)
+  assert.equal(f.prompts[1].request.content[1].type, 'image')
+  saved = await f.state()
+  assert.match(saved.history.at(-1).text, /附 1 张图片/)
+  const invalidImageSets = [[...Array(10).fill(image)], [{ ...image, mediaType: 'image/svg+xml' }], [{ ...image, data: 'not base64!' }], [null]]
+  for (const images of invalidImageSets) {
+    const rejected = await f.api({ action: 'partner_feedback', revision: 2, images, clientId: 'feedback-image-bad' })
+    assert.equal(rejected.status, 400)
+  }
+})
+
+test('image feedback does not silently drop images on a host without a prompt controller', async t => {
+  const f = fixture(t, { paused: false, autoContinue: true })
+  delete f.services.sessionController
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+  const reply = await f.api({ action: 'partner_feedback', revision: 0, message: '图片反馈', images: [{ name: 'a.png', mediaType: 'image/png', data: png }] })
+  assert.equal(reply.data.delivery, 'failed')
+  assert.match(reply.data.error, /不支持把图片/)
+  assert.equal(f.wakes.length, 0)
+})
+
 test('feedback falls back to one immediate scoped wake only when no prompt controller exists', async t => {
   const f = fixture(t, { paused: false, autoContinue: true })
   delete f.services.sessionController
