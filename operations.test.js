@@ -568,6 +568,39 @@ test('unrelated schedules do not block work, concurrent hooks coalesce, waiting 
   assert.equal(f.wakes.length, 3)
 })
 
+test('abnormal turn ends re-arm the wake chain with a recovery prompt', async t => {
+  const f = fixture(t, { wakeAfterSeconds: 600 })
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+
+  await f.emit({ id: 'role' }, { type: 'turn/end', data: { reason: { kind: 'aborted', reason: { kind: 'disposed' } } } })
+  await settle()
+  assert.equal(f.wakes.length, 1)
+  assert.deepEqual(f.wakes[0].target, { kind: 'session', sessionId: 'role' })
+  assert.equal(f.wakes[0].timing.after_seconds, 600)
+  assert.match(f.wakes[0].title, /异常结束后续跑/)
+  assert.match(f.wakes[0].prompt, /aborted/)
+  assert.match(f.wakes[0].prompt, /从断点继续/)
+
+  // A pending wake already exists; another abnormal end must not stack a duplicate.
+  await f.emit({ id: 'role' }, { type: 'turn/end', data: { reason: { kind: 'aborted' } } })
+  await settle()
+  assert.equal(f.wakes.length, 1)
+
+  f.wakes.length = 0
+  await f.emit({ id: 'role' }, { type: 'turn/end', data: { reason: { kind: 'error', error: { code: 'TRANSPORT', message: 'write EPIPE' } } } })
+  await settle()
+  assert.equal(f.wakes.length, 1)
+  assert.match(f.wakes[0].prompt, /TRANSPORT/)
+  assert.ok((await f.state()).history.some(entry => /异常结束/.test(entry.text || '')))
+
+  f.wakes.length = 0
+  await f.emit({ id: 'role' }, { type: 'turn/end', data: { reason: { kind: 'error', error: { code: 'QUOTA', message: 'insufficient balance' } } } })
+  await settle()
+  assert.equal(f.wakes.length, 1)
+  assert.match(f.wakes[0].title, /配额恢复重试/)
+  assert.equal(f.wakes[0].timing.after_seconds, 1800)
+})
+
 test('quiet hours and pause do not grant permission or schedule tasks', async t => {
   const f = fixture(t, { paused: true })
   assert.deepEqual([8,9,18,19,23].map(hour => reviewTime(new Date(2025,0,1,hour))), [false,true,true,false,false])

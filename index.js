@@ -1885,7 +1885,18 @@ export function apply(ctx, config) {
         prompt: `[公司配额恢复重试]「${entry.company.name}」上一轮因模型配额/限流（${code || 'QUOTA'}：${message.slice(0, 160)}）中断，任务已挂起并等待恢复。请先 company_status 看上次未完成的工作与最近动态，再从断点继续；若仍不可用，本轮说明原因后继续留下一次重试。`,
         historyNote: `配额/限流挂起：${code || 'QUOTA'}（${message.slice(0, 100)}）。已安排 ${Math.round(seconds / 60)} 分钟后自动重试；恢复后从断点继续。`,
       })
+      return
     }
+    // 非配额异常结束（如 aborted/disposed、连接中断）同样会留下未完成的工作。
+    // 若不再排下一轮，成员的续跑链会静默断掉，直到用户偶发发现。用退避后的
+    // 正常续跑节奏补排，并在提示里带上断点说明。
+    const seconds = Math.max(300, Math.round(Number(entry.company.wakeAfterSeconds) || defaultWakeSeconds))
+    void armAutoWake(session.id, {
+      seconds,
+      title: `${AUTO_TITLE_PREFIX} ${entry.company.name} · 异常结束后续跑`,
+      prompt: `[公司异常后续跑]「${entry.company.name}」上一轮异常结束（${kind || 'unknown'}${code ? `：${code}` : ''}）。请先 company_status 查看上次未完成的工作与最近动态，从断点继续，不重复已完成的工作；若仍有错误或需要本人操作，按规则 company_ask，不空转。`,
+      historyNote: `异常结束（${kind || 'unknown'}${code ? `/${code}` : ''}）：已自动重排下一轮，从断点继续。`,
+    })
   })
 
   // --------------------------------------------------------------- web routes
