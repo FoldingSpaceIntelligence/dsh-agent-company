@@ -14,6 +14,9 @@ test('company import uses an inline panel instead of unsupported browser prompt'
   assert.ok(!source.includes("foreign && h('div', { role:'status', className:'ac-im-notice' }, t('im.bridgeOther'))"), 'redundant foreign-bridge notice stays removed')
   for (const signal of ['function ImBoard(', 'ac-im-board-spokes', 'ac-im-board-detail', 'directory.contacts', 'directory.channels', 'directory.wikis', 'directory.mailboxes']) assert.ok(source.includes(signal), signal)
   assert.ok(source.includes('const RECEIPT_TTL_MS = 10 * 60 * 1000') && source.includes('createdAt:Date.now()'), 'approval receipts carry a timestamp for automatic cleanup')
+  assert.ok(source.includes('lastUpdate: data?.update'), 'the persisted update result is passed into the update control')
+  assert.ok(source.includes("t('update.lastUpdated')") && source.includes("t('update.lastFailed')") && source.includes("t('update.lastIncomplete')"), 'the control reads all persisted outcomes')
+  assert.ok(source.includes('300000'), 'update requests and the confirmation poll wait five minutes for slow GitHub installs')
   assert.ok(source.indexOf('          receiptBlock,') > source.indexOf('          switcher,') && source.indexOf('          receiptBlock,') < source.indexOf("          openAsks.length > 0 && h('section'"), 'approval receipts render at the top next to approvals')
 })
 test('sidebar and company page: 24h approvals, paused teams, answers, withdrawals and stale states',async()=>{
@@ -33,6 +36,10 @@ test('sidebar and company page: 24h approvals, paused teams, answers, withdrawal
   const control=titlebar.children[1]
   assert.equal(control.tag.name,'UpdateControl')
   assert.equal(control.tag(control.props).children[0].children[0].children[0],`v${version}`)
+  const updated = control.tag({ ...control.props, lastUpdate: { phase: 'updated', from: '1.24.0', to: version } })
+  assert.ok(JSON.stringify(updated).includes(`上次更新 v1.24.0 → v${version} 已完成。`), 'a reloaded panel still shows that the last update finished')
+  const failed = control.tag({ ...control.props, lastUpdate: { phase: 'failed', from: version, to: '9.9.9', message: 'boom' } })
+  assert.ok(JSON.stringify(failed).includes('上次更新到 v9.9.9 未完成：boom'))
   assert.equal(titlebar.children.length,2)
   const card=inner.children.flat(3).find(node=>node?.tag?.name==='EfficiencyCard')
   const company=card.props.company

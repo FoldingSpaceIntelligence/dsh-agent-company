@@ -265,6 +265,7 @@ test('export → restore → bind partner and role → fresh owner confirmation 
 test('version, evidence updates, real clocks, first report immutable and local audits excluded from exports',async t=>{
   const f=fixture(t), read=async()=> (await f.api()).data.companies[0].context.brain.lab
   assert.equal((await f.api()).data.pluginVersion,manifest.version)
+  assert.ok('update' in (await f.api()).data, 'state exposes the persisted last update result across HMR reloads')
   await f.call('add_commission',{title:'sample'})
   const id=(await f.state()).commissions[0].id
   await f.call('ask',{commissionId:id,question:'confirm?',scope:'sample 1',category:'critical'})

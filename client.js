@@ -39,8 +39,11 @@ window.__ModuleLoader__.load({
       'update.check': '检查更新', 'update.checkAgain': '再次检查', 'update.checking': '正在检查…',
       'update.available': '发现新版本 v{version}', 'update.latest': '已是最新',
       'update.updateTo': '更新到 v{version}', 'update.updating': '正在更新…',
-      'update.updatingHint': '正在从 GitHub 安装新版，插件会短暂重载，请稍候。',
+      'update.updatingHint': '正在从 GitHub 安装新版。更新期间「智能公司」会从侧栏和插件列表短暂消失（可能 1–3 分钟），请等待，不要到「发现」重复点安装。',
       'update.installed': 'v{version} 已安装，正在刷新…', 'update.restartRequired': 'v{version} 已安装，重启 DSH 后生效。',
+      'update.lastUpdated': '上次更新 v{from} → v{to} 已完成。',
+      'update.lastFailed': '上次更新到 v{to} 未完成：{message}',
+      'update.lastIncomplete': '上次更新到 v{to} 没有完成，可重新检查更新；更新期间请勿到「发现」重复安装。',
       'update.failed': '检查更新失败', 'update.failedShort': '操作失败：{message}',
       'update.networkRetry': '连接中断，正在核对新版是否已安装…', 'update.verifyFailed': '未能确认新版已生效。请完全退出并重新打开 DSH；若仍显示 Host 旧版本，到「插件」页只保留新版 @foldingspaceintelligence/dsh-agent-company，禁用或移除旧的 @local/dsh-agent-company。', 'update.timeout': '等待新版生效超时。请完全退出并重新打开 DSH，并在「插件」页确认只剩新版智能公司插件。', 'version.mismatch': '前后端版本未对齐：页面 v{client}，宿主 v{host}。请完全退出并重新打开 DSH；若仍不一致，到「插件」页只保留新版 @foldingspaceintelligence/dsh-agent-company，禁用或移除旧的 @local/dsh-agent-company。',
       'update.reason.registry': '当前为 npm 安装，请到 DSH 的插件页检查版本并更新。',
@@ -153,8 +156,11 @@ window.__ModuleLoader__.load({
       'update.check': 'Check for updates', 'update.checkAgain': 'Check again', 'update.checking': 'Checking…',
       'update.available': 'Version v{version} is available', 'update.latest': 'Up to date',
       'update.updateTo': 'Update to v{version}', 'update.updating': 'Updating…',
-      'update.updatingHint': 'Installing the new release from GitHub. The plugin reloads briefly.',
+      'update.updatingHint': 'Installing the new release from GitHub. The company plugin briefly disappears from the sidebar and plugin list (1–3 minutes). Please wait and do not install again from Discover.',
       'update.installed': 'v{version} installed. Refreshing…', 'update.restartRequired': 'v{version} installed. Restart DSH to apply it.',
+      'update.lastUpdated': 'Last update v{from} → v{to} completed.',
+      'update.lastFailed': 'Last update to v{to} did not finish: {message}',
+      'update.lastIncomplete': 'Last update to v{to} did not finish. Check for updates again, and do not reinstall from Discover while an update is running.',
       'update.failed': 'Update check failed', 'update.failedShort': 'Action failed: {message}',
       'update.networkRetry': 'The connection dropped. Checking whether the new version is installed…', 'update.verifyFailed': 'Could not confirm the new version. Quit and reopen DSH completely. If the old Host still appears, keep only @foldingspaceintelligence/dsh-agent-company in Plugins and disable or remove the old @local/dsh-agent-company.', 'update.timeout': 'Timed out waiting for the new version. Quit and reopen DSH completely, then confirm in Plugins that only the new Agent Company plugin remains.', 'version.mismatch': 'Frontend and Host versions differ: page v{client}, Host v{host}. Quit and reopen DSH completely. If it still differs, keep only @foldingspaceintelligence/dsh-agent-company in Plugins and disable or remove the old @local/dsh-agent-company.',
       'update.reason.registry': 'This is an npm installation. Check and update it from the DSH Plugins page.',
@@ -822,7 +828,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.24.0'
+    const clientVersion='1.25.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1554,7 +1560,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       )
     }
 
-    function UpdateControl({ t }) {
+    function UpdateControl({ t, lastUpdate }) {
       const [phase, setPhase] = React.useState('idle')
       const [info, setInfo] = React.useState(null)
       const [message, setMessage] = React.useState('')
@@ -1604,7 +1610,8 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         } catch { return false }
       }
       const waitForInstalled = async target => {
-        const deadline = Date.now() + 150000
+        // GitHub HEAD timeouts on this network made one real update take 3m6s.
+        const deadline = Date.now() + 300000
         while (alive.current && Date.now() < deadline) {
           await wait(1500)
           if (!alive.current) return false
@@ -1630,7 +1637,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             method: 'POST',
             headers: { 'content-type': 'application/json', accept: 'application/json' },
             body: JSON.stringify({ version: target }),
-          }, 180000)
+          }, 300000)
           result = await response.json().catch(() => null)
         } catch (error) { transportError = error }
         if (!alive.current) return
@@ -1681,6 +1688,20 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       else if (phase === 'installed') status = t('update.installed').replace('{version}', info?.latest || '')
       else if (phase === 'restart') { status = t('update.restartRequired').replace('{version}', info?.latest || ''); tone = 'info' }
       else if (phase === 'error') { status = t('update.failedShort').replace('{message}', message || t('update.failed')); tone = 'error' }
+      // The HMR reload replaces this component, so a finished update must be
+      // recognized from the Host's persisted status rather than local state.
+      if (phase === 'idle' && lastUpdate) {
+        if (lastUpdate.phase === 'updated' && lastUpdate.to === clientVersion) {
+          status = t('update.lastUpdated').replace('{from}', lastUpdate.from || '?').replace('{to}', lastUpdate.to)
+          tone = 'info'
+        } else if (lastUpdate.phase === 'failed' && lastUpdate.from === clientVersion) {
+          status = t('update.lastFailed').replace('{to}', lastUpdate.to || '?').replace('{message}', lastUpdate.message || t('update.failed'))
+          tone = 'warn'
+        } else if ((lastUpdate.phase === 'updating' || lastUpdate.phase === 'restart-required') && lastUpdate.from === clientVersion) {
+          status = t('update.lastIncomplete').replace('{to}', lastUpdate.to || '?')
+          tone = 'warn'
+        }
+      }
       if (phase === 'blocked' && info?.detail) status += ` (${info.detail})`
       return h('div', { className: 'ac-update' },
         h('button', {
@@ -2142,7 +2163,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const header = h('div', { className: 'ac-head' },
         h('div', null,
           h('div', { className: 'ac-kicker' }, t('kicker')),
-          h('div', { className: 'ac-titlebar' }, h('h1', { className: 'ac-title' }, t('title')), h(UpdateControl, { t })),
+          h('div', { className: 'ac-titlebar' }, h('h1', { className: 'ac-title' }, t('title')), h(UpdateControl, { t, lastUpdate: data?.update })),
           data && data.pluginVersion!==clientVersion && h('small',{className:'ac-warn'}, t('version.mismatch').replace('{client}',clientVersion).replace('{host}',data.pluginVersion||'—')),
           h('p', { className: 'ac-sub' }, t('subtitle')),
         ),

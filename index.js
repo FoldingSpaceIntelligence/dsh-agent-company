@@ -18,7 +18,7 @@ import manifest from './package.json' with {type:'json'}
 import { createFeishuRuntime, findLarkCli, getFeishuAuthStatus, loadLiveConfig, resolveLiveConfigPath, saveLiveConfig, DEFAULT_LIVE_CONFIG_PATH } from './im-live.js'
 import { detectAction, actionLabel, localRoute, dispatchDue, pendingFor } from './owner-action.js'
 import { scopes, fixedBoundary, policyOf, reviewTime, operatingBrief, decisionKey, linkFlow, flowFields, contextSections, sectionIndex, companyBrain, brainBrief, resourceLibrary, resourceBrief, normalizeImInfo, imInfoBrief } from './operations.js'
-import { checkForUpdate, resolveUpdateOptions, summarizeUpdateResult, writeUpdateStatus, errorMessage } from './updater.js'
+import { checkForUpdate, resolveUpdateOptions, summarizeUpdateResult, writeUpdateStatus, readUpdateStatus, errorMessage } from './updater.js'
 
 export const name = 'agent-company'
 export const inject = ['tools', 'webServer', 'workspaceRegistry', 'sessionController']
@@ -1798,7 +1798,9 @@ export function apply(ctx, config) {
       const context = { at: doc.at, error: doc.error, sections: sectionIndex(doc.rows || [], entry.company), origin: brain.origin, brain, resources: resources(entry.dir) }
       companies.push({ dir: entry.dir, workspaceId, company: entry.company, wakes, context })
     }
-    return { ok: true, pluginVersion:manifest.version, now: Date.now(), companiesRoot, companies, scopes, fixedBoundary, reviewTime: reviewTime() }
+    // The last update's outcome survives the HMR reload that replaces this plugin.
+    // Without it the detail page has no way to say "the update you started has finished".
+    return { ok: true, pluginVersion:manifest.version, now: Date.now(), companiesRoot, companies, scopes, fixedBoundary, reviewTime: reviewTime(), update: readUpdateStatus(updateOptions.statusFile) }
   }
 
   ctx.effect(() => ctx.webServer.register({
