@@ -4,6 +4,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const NS = 'agent-company'
+    const RECEIPT_TTL_MS = 10 * 60 * 1000
     // Feishu/Lark mark from Semi Design's feishu_logo.svg; shown only as the service brand icon.
     const FEISHU_PATHS = [
       'M6.13732 3.80654C8.76716 5.98777 11.0232 8.49408 12.7428 11.4327L14.4397 9.75535C15.2458 8.96545 16.2113 8.34129 17.258 7.93496C16.7802 6.31936 16.0033 4.98005 14.9403 3.65376C14.8135 3.49449 14.6185 3.40346 14.4137 3.40346L6.28362 3.40021C6.06906 3.40021 5.9748 3.67001 6.13732 3.80654Z',
@@ -576,6 +577,8 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
 .ac-graph-tools output { font-size:12px; width:44px; text-align:center; font-variant-numeric:tabular-nums }
 .ac-receipt { display:flex; gap:10px; align-items:center; justify-content:space-between; padding:10px 14px; margin-bottom:12px; border-radius:10px; font-size:13px; background:var(--dsw-alias-bg-layer-2) }
 .ac-receipt .ac-doclink { flex:none }
+.ac-receipts { display:grid; gap:8px; margin-bottom:16px }
+.ac-receipts .ac-receipt { margin-bottom:0 }
 .ac-ask:focus { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:4px; border-radius:6px }
 .ac-legend { margin-top:10px; color:var(--dsw-alias-label-secondary); font-size:12px; gap:6px 14px }
 .ac-legend i { display:inline-block; vertical-align:middle; width:20px; border-top:2px solid var(--wire); margin-right:5px }
@@ -819,7 +822,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.23.0'
+    const clientVersion='1.24.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1831,7 +1834,12 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }
         for(const m of ms) add(m.dueAt,'milestone',m.title,`${roleFor(m).name} · ${m.status==='planned'?l('计划中','Planned'):t('map.'+m.status)}${m.note?' · '+clip(m.note,48):''}`)
         for(const r of c.reviewLog||[]) add(r.at,'review',r.result,`${l('差距：','Gap: ')}${r.gap} · ${l('下一步：','Next: ')}${r.next}`)
-        add(now,'now',l('今天','Today'),day(now)+' '+clock(now))
+        const activeJobs=jobs.filter(j=>['active','blocked'].includes(j.status))
+        const progressJobs=activeJobs.filter(j=>String(j.progress||j.next||'').trim()).sort((a,b)=>String(b.updatedAt||b.createdAt).localeCompare(String(a.updatedAt||a.createdAt)))
+        const todayFocus=progressJobs.find(j=>day(Date.parse(j.updatedAt||j.createdAt))===day(now))||progressJobs[0]
+        const todayProgress=todayFocus ? (todayFocus.progress||todayFocus.next||todayFocus.title) : (c.partnerReview?.next||l('今日暂无在办待办','No active todo for today'))
+        const todayDetail=todayFocus?`${roleFor(todayFocus).name} · ${todayFocus.title} · ${clip(todayProgress,180)}`:l('今日暂无在办待办','No active todo for today')
+        add(now,'now',clip(todayProgress,48),todayDetail,todayFocus)
         events.sort((a,b)=>a.time-b.time)
         const count=events.length, cardW=138, cardH=82, cardTop=22, gap=16, pad=24
         const natural=pad*2+count*cardW+Math.max(0,count-1)*gap
@@ -1851,7 +1859,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           if(line&&lines.length<2) lines.push(line)
           return lines.slice(0,2)
         }
-        const kindLabel={created:l('建立','Created'),updated:l('更新','Updated'),completed:l('完成','Completed'),due:l('截止','Due'),milestone:l('里程碑','Milestone'),review:l('复盘','Review'),now:l('现在','Now')}
+        const kindLabel={created:l('建立','Created'),updated:l('更新','Updated'),completed:l('完成','Completed'),due:l('截止','Due'),milestone:l('里程碑','Milestone'),review:l('复盘','Review'),now:l('今日待办','Today’s todo')}
         const chart=h('svg',{className:'ac-chart ac-timeline',viewBox:`0 0 ${width} ${height}`,style:{width:width+'px'},role:'group','aria-label':t('board.timeline')},
           count>1&&h('line',{x1:xAt(0),y1:axisY,x2:xAt(count-1),y2:axisY,className:'ac-tl-axis'}),
           events.map((e,i)=>{
@@ -1968,6 +1976,12 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const lastPress = React.useRef(null)
       const [receipts, setReceipts] = React.useState([])
       const dismiss = key => setReceipts(list => list.filter(item => item.key !== key))
+      React.useEffect(() => {
+        setReceipts(list => {
+          const live = list.filter(item => now - item.createdAt < RECEIPT_TTL_MS)
+          return live.length === list.length ? list : live
+        })
+      }, [now])
 
       const data = state.data
       const companies = (data && data.companies) || []
@@ -2027,7 +2041,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         submitted.current.add(key)
         setAskBusy(old => ({ ...old, [key]: option ? answer : true }))
         dismiss(key)
-        const receipt = (text, error) => setReceipts(list => [...list, { key, dir:selected.dir, text, error }])
+        const receipt = (text, error) => setReceipts(list => [...list, { key, dir:selected.dir, text, error, createdAt:Date.now() }])
         try {
           const response = await fetch('company/action', {
             method: 'POST',
@@ -2159,6 +2173,11 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         onName: name => setPendingImport(current => current ? { ...current, name } : current),
         onConfirm: submitImport, onCancel: () => { setPendingImport(null); setImportError('') },
       })
+      const liveReceipts = receipts.filter(receipt => receipt.dir === selected?.dir && now - receipt.createdAt < RECEIPT_TTL_MS)
+      const receiptBlock = liveReceipts.length > 0 && h('div', { className: 'ac-receipts', 'aria-live': 'polite' },
+        liveReceipts.map(receipt => h('div', { key: receipt.key, className: `ac-receipt${receipt.error ? ' ac-error' : ''}` },
+          h('span', { role: receipt.error ? 'alert' : 'status' }, receipt.text),
+          h('button', { type: 'button', className: 'ac-doclink', 'aria-label': t('ask.dismiss'), onClick: () => dismiss(receipt.key) }, '×'))))
 
       if (!data && state.loading) {
         return h('div', { className: 'ac-page' },
@@ -2221,6 +2240,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           createBlock,
           importBlock,
           switcher,
+          receiptBlock,
           openAsks.length > 0 && h('section', { id: 'ac-queue', className: 'ac-card', style: { marginBottom: '16px' } },
             h('h2', null, company.name, ' · ', t('section.asks'), h('span', { className: 'ac-count' }, String(openAsks.length))),
             h('div', { className: 'ac-row-sub' }, t('plan.once')),
@@ -2257,8 +2277,6 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             h(Duty,{key:selected.dir,entry:selected,t,reload}),
           ),
           h(CompanyMap, { key: `map-${selected.dir}`, entry: selected, t, openSession: props.openSession, busy, download, refresh: reload, exportPack:() => { setDownload(null); runAction('export_pack') } }),
-          receipts.filter(r => r.dir === selected.dir).map(r => h('div', { key:r.key, className:`ac-receipt${r.error ? ' ac-error' : ''}` },
-            h('span', { role:r.error ? 'alert' : 'status' }, r.text), h('button', { type:'button', className:'ac-doclink', 'aria-label':t('ask.dismiss'), onClick:() => dismiss(r.key) }, '×'))),
           h(EfficiencyCard, { key: `eff-${selected.dir}`, company, brain:selected.context?.brain, t }),
           h(ActivityCard, { key: `activity-${selected.dir}`, history: company.history, t }),
           h('div', { className: 'ac-foot' },

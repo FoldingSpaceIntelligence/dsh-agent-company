@@ -13,6 +13,8 @@ test('company import uses an inline panel instead of unsupported browser prompt'
   assert.match(source, /update\.verifyFailed[\s\S]*?只保留新版 @foldingspaceintelligence\/dsh-agent-company/)
   assert.ok(!source.includes("foreign && h('div', { role:'status', className:'ac-im-notice' }, t('im.bridgeOther'))"), 'redundant foreign-bridge notice stays removed')
   for (const signal of ['function ImBoard(', 'ac-im-board-spokes', 'ac-im-board-detail', 'directory.contacts', 'directory.channels', 'directory.wikis', 'directory.mailboxes']) assert.ok(source.includes(signal), signal)
+  assert.ok(source.includes('const RECEIPT_TTL_MS = 10 * 60 * 1000') && source.includes('createdAt:Date.now()'), 'approval receipts carry a timestamp for automatic cleanup')
+  assert.ok(source.indexOf('          receiptBlock,') > source.indexOf('          switcher,') && source.indexOf('          receiptBlock,') < source.indexOf("          openAsks.length > 0 && h('section'"), 'approval receipts render at the top next to approvals')
 })
 test('sidebar and company page: 24h approvals, paused teams, answers, withdrawals and stale states',async()=>{
   let module, state, zh

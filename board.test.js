@@ -32,7 +32,7 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
     ] },
     commissions: [
       { id: 'j1', title: '已完成任务', owner: 'partner', status: 'done', createdAt: iso(now - 3 * 86400000), startAt: iso(now - 2 * 86400000), dueAt: iso(now - 86400000), completedAt: iso(now) },
-      { id: 'j2', title: '执行中任务', owner: 'pos-a', status: 'active', createdAt: iso(now - 86400000), startAt: iso(now - 86400000), dueAt: iso(now + 2 * 86400000), updatedAt: iso(now) },
+      { id: 'j2', title: '执行中任务', owner: 'pos-a', status: 'active', createdAt: iso(now - 86400000), startAt: iso(now - 86400000), dueAt: iso(now + 2 * 86400000), updatedAt: iso(now), progress: '已核对 App 审核回执' },
       { id: 'j3', title: '未排期任务', owner: 'pos-a', status: 'blocked', createdAt: iso(now - 2 * 86400000), updatedAt: iso(now - 86400000) },
     ],
   }
@@ -80,6 +80,8 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   assert.equal(timeline.filter(node => hasClass(node, 'ac-tl-event')).length, 11, 'all record and plan events')
   assert.equal(timeline.filter(node => hasClass(node, 'ac-tl-card')).length, 11, 'events drawn as timeline cards')
   assert.equal(timeline.filter(node => hasClass(node, 'ac-kind-now')).length, 1, 'now marker')
+  const nowCard = timeline.find(node => hasClass(node, 'ac-tl-event') && hasClass(node, 'ac-kind-now'))
+  assert.ok(textOf(nowCard).includes('今日待办') && textOf(nowCard).includes('已核对 App 审核回执'), 'today card carries the latest todo progress instead of only a blank label')
   assert.equal(timeline.filter(node => hasClass(node, 'ac-tl-axis')).length, 1, 'timeline axis')
   const axis = timeline.find(node => hasClass(node, 'ac-tl-axis'))
   assert.equal(axis.props.y1, axis.props.y2, 'timeline is horizontal')
@@ -87,7 +89,7 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   const timelineScroll = timeline.find(node => hasClass(node, 'ac-timeline-scroll'))
   assert.ok(timelineScroll && timelineScroll.children.length === 1, 'timeline viewport owns the horizontal chart')
   const eventRows = timeline.filter(node => node.tag === 'g' && hasClass(node, 'ac-tl-event') && node.props?.role === 'button')
-  assert.equal(eventRows.length, 7, 'only work events select their ledger record')
+  assert.equal(eventRows.length, 8, 'work events and today progress select their ledger record')
   assert.doesNotThrow(() => eventRows[0].props.onClick())
   const todayButton = timeline.find(node => node.tag === 'button' && hasClass(node, 'ac-today-btn'))
   assert.ok(todayButton && todayButton.children[0].includes('今天'), 'button to jump back to today is visible')
