@@ -480,6 +480,8 @@ window.__ModuleLoader__.load({
 .ac-brief > summary:hover { background:var(--dsw-alias-bg-layer-2) }
 .ac-brief > summary > strong { flex:1; min-width:0; font-weight:500 }
 .ac-brief > summary > small { max-width:33%; text-align:end; color:var(--dsw-alias-label-secondary); font-size:12px }
+.ac-brief > summary > small.ac-access-tag { margin-left:0; max-width:52%; white-space:normal; color:var(--dsw-alias-label-secondary) }
+.ac-brief > summary > small.ac-access-tag.pending { color:var(--dsw-alias-state-warn-primary) }
 .ac-brief-body { background:var(--dsw-alias-bg-layer-2); padding:8px 12px; margin:0 0 6px; border-radius:8px; font-size:12px; line-height:1.65; color:var(--dsw-alias-label-secondary); white-space:pre-wrap }
 .ac-role-line { display:flex; align-items:flex-start; gap:8px }
 .ac-role-line > details { flex:1 }
@@ -919,7 +921,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.28.0'
+    const clientVersion='1.28.1'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1075,7 +1077,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             const createEfficiency = isEfficiency && !p.sessionId && !efficiencyAccess
             const label = isBusiness ? t('action.openPartner') : isEfficiency ? (p.sessionId ? t('action.openEfficiencyPartner') : t('access.requestCreate')) : t(p.sessionId ? 'action.openPosition' : 'action.spawnPosition')
             return h('li', {key:p.id, className:'ac-role-line'},
-              h('details', {className:'ac-brief'}, h('summary', null, h('strong', null, p.name), isBusiness && h('small', null, t('meta.partner')), isEfficiency && h('small', null, t('meta.efficiencyPartner')), isEfficiency && h('small', {className:'ac-access-tag'+(efficiencyAccess?'':' pending')}, efficiencyAccess ? t('access.grantedShort') : t('access.pendingShort'))),
+              h('details', {className:'ac-brief'}, h('summary', null, h('strong', null, p.name), isBusiness && h('small', null, t('meta.partner')), isEfficiency && h('small', {className:'ac-access-tag'+(efficiencyAccess?'':' pending')}, t('meta.efficiencyPartner'), ' · ', efficiencyAccess ? t('access.grantedShort') : t('access.pendingShort'))),
                 h('div', {className:'ac-brief-body'}, h('div', null, p.id), isBusiness ? t('position.partnerRole') : isEfficiency ? (p.responsibility || t('position.efficiencyPartnerRole')) : p.responsibility,
                   isEfficiency && h('div', null, t('access.repoLabel'), '：', h('a', {href:PLUGIN_REPOSITORY_URL,target:'_blank',rel:'noopener noreferrer'}, PLUGIN_REPOSITORY_URL)))),
               available && h('button', {type:'button', className:'ac-doclink',
