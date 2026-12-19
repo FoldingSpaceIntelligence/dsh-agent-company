@@ -2,6 +2,17 @@
 
 This directory is the standalone cloud-side reference for the **Company Context Network** tab in Agent Company. It uses only Node.js built-ins (Node ≥22) and stores metadata in one JSON file. It is deliberately small enough to deploy behind a TLS reverse proxy or replace with a production database service.
 
+## Docker / Dokploy
+
+This directory contains a self-contained `Dockerfile` and `compose.yaml`. They contain **no company domain, server address, token or Feishu secret**: anyone can deploy their own gateway with their own domain and Feishu app.
+
+1. Create a Docker Compose application (in Dokploy: Compose / build from this repository, Compose Path `gateway/compose.yaml`, or build context `gateway` with Dockerfile `gateway/Dockerfile`, container port `8787`). Generic `docker compose -f gateway/compose.yaml up -d --build` works too when a `dokploy-network` external network exists; remove the external network entries if using plain Docker Compose without Dokploy.
+2. Set these in the deployment platform's environment/secret manager — never in Git: `GATEWAY_PUBLIC_URL` (the public HTTPS origin assigned to this gateway), `FEISHU_APP_ID`, `FEISHU_APP_SECRET`; optional `FEISHU_OAUTH_SCOPE` (default `user_profile`) and build arg `NODE_IMAGE` for a Docker Hub mirror. The platform should route HTTPS to container port `8787` and persist volume `gateway-data` at `/data`.
+3. Register `<GATEWAY_PUBLIC_URL>/auth/feishu/callback` as the redirect URL in the Feishu app security settings and publish the app/scopes.
+4. Check `GET <GATEWAY_PUBLIC_URL>/v1/health` returns `ok:true` and `auth.mode:"feishu-oauth"`. Then users enter that public HTTPS origin in Agent Company → 统一上下文 → Context 网络; they are not given any built-in company endpoint.
+
+The image runs as non-root UID 65532, exposes only the container-internal port, has a `/v1/health` healthcheck and stores state in the named volume. The reference server uses a JSON file and one process; for a multi-company production service replace it with a shared database and add rate limiting/audit/backups.
+
 ## Run locally (development only)
 
 ```sh

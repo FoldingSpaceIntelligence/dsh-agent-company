@@ -26,12 +26,17 @@ test('every local runtime module is included in the published file list', () => 
 })
 
 test('the public source does not carry machine paths or private workspace references', () => {
-  const publicFiles = ['index.js', 'client.js', 'context-network.js', 'gateway/server.mjs', 'im-live.js', 'owner-action.js', 'updater.js', 'docs/DETAIL.md', 'docs/DESIGN.md', 'docs/CONTEXT-NETWORK.md', 'docs/MIGRATION.md', 'docs/REVIEW.md']
+  const publicFiles = ['index.js', 'client.js', 'context-network.js', 'gateway/server.mjs', 'gateway/README.md', 'gateway/Dockerfile', 'gateway/compose.yaml', 'gateway/.env.example', 'gateway/.dockerignore', 'im-live.js', 'owner-action.js', 'updater.js', 'docs/DETAIL.md', 'docs/DESIGN.md', 'docs/CONTEXT-NETWORK.md', 'docs/MIGRATION.md', 'docs/REVIEW.md']
   for (const name of publicFiles) {
     const content = read(name)
     assert.doesNotMatch(content, /\/Users\//, name)
     assert.doesNotMatch(content, /Agent的小公司|feishu_im_config\.json|IM-COLLABORATION\.md|MAIL-TRIAGE-|backgrounds-2026|ou_mooting|\bMooting\b(?!Mozart)/, name)
     assert.doesNotMatch(content, /-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}/, name)
+  }
+  for (const name of ['gateway/README.md', 'gateway/Dockerfile', 'gateway/compose.yaml', 'gateway/.env.example']) {
+    const content = read(name)
+    assert.doesNotMatch(content, /muningring\.com|110\.41\.190\.15|dokploy\.muningring|FEISHU_APP_SECRET=(?!replace_me|replace_me_in_secret_store|\.\.\.)[A-Za-z0-9_-]{8,}|cli_[A-Za-z0-9]{12,}/i, name)
+    assert.doesNotMatch(content, /-----BEGIN [A-Z ]*PRIVATE KEY-----/, name)
   }
 })
 

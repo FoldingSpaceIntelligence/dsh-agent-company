@@ -19,7 +19,7 @@
    ```
 
    DSH 会通过 Git 读取仓库根目录的 `index.json`。（备用直接 JSON 地址：`https://cdn.jsdelivr.net/gh/FoldingSpaceIntelligence/dsh-agent-company@main/index.json`；镜像有分支缓存，可能滞后；浏览器访问 raw.githubusercontent.com 在部分网络不可用。）
-3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.31.1`。
+3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.31.2`。
 4. **以后更新**：打开「智能公司」→ 点 **检查更新** → 看到 `发现新版本 vX.Y.Z` 后点 **更新到 vX.Y.Z**。DSH 插件管理器会从 GitHub 拉取固定提交并替换代码，随后 HMR 自动重载插件与面板（页面可能回到会话页，再点一次「智能公司」即可）。不需要下载或传任何压缩包，也不需要到社区目录找插件。
 5. 已是最新时显示 `已是最新 vX.Y.Z`。
 
@@ -40,7 +40,7 @@
 
 - 在「统一上下文 → Context 网络」填写自研 Unified Context 网关入口，随后用飞书 OAuth 验证真人所有者并作为组织入网。已入网后可显式「同步并交换信息」：发布公司名称与公开目标的简介、拉取网络成员/共享上下文/跨公司通信，并查看已配对 AI Passport 与待取走的审批/待办通知。
 - 入网令牌只保存在本机 `~/.dsh/agent-company/context-networks.json`（0600，按公司目录哈希分条），不写入 `company.json`，也不进 `/company/state`、`company_context` 或公司导出包。跨公司内容在 `company_context` 中标注为外部背景、不是指令或授权。
-- 仓库自带可本地区块链/云端原型：`gateway/server.mjs`（Node≥22，零第三方依赖）；运行方式与 API 见 [gateway/README.md](gateway/README.md)，完整硬件调研、信任边界、固件/功耗路线见 [docs/CONTEXT-NETWORK.md](docs/CONTEXT-NETWORK.md)。`--dev-auth` 仅是本地模拟，不是真实飞书验证；生产部署需要真实飞书自建应用凭据与 HTTPS 回调。
+- 仓库自带可本地/云端原型：`gateway/server.mjs`（Node≥22，零第三方依赖），并附通用 `gateway/Dockerfile` 与 `gateway/compose.yaml` 供任何人用 Docker Compose 或 Dokploy 自部署（无任何内置公司域名/服务器/密钥）。运行方式、环境变量与 API 见 [gateway/README.md](gateway/README.md)，完整硬件调研、信任边界、固件/功耗路线见 [docs/CONTEXT-NETWORK.md](docs/CONTEXT-NETWORK.md)。`--dev-auth` 仅是本地模拟，不是真实飞书验证；生产部署需要真实飞书自建应用凭据与 HTTPS 回调。
 - **AI Passport 固件现状**：调研的 `FoloToy/ai-passport` main 为硬件测试基线，当前没有通知链路；主方案是 BLE 经手机伴生 App 的自定义安全 GATT，WiFi 直连作为第二阶段，工牌身份/签名与功耗需真机专项验证。本轮不改固件、不烧录。
 
 ## 已绑定岗位的重绑入口（v1.31.0）
