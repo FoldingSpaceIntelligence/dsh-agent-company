@@ -843,6 +843,39 @@ test('an assignment pulls an existing periodic auto-wake forward instead of wait
   assert.equal(f4.wakes[0].timing.after_seconds, 120)
 })
 
+test('efficiency auto-wake backs off while the whole company waits on the owner; partner cadence unchanged', async t => {
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+  const eff = { name: '效率部合伙人', sessionId: 'efficiency-role' }
+  const blocked = { id: 'waiting-job', title: '等待授权', owner: 'pos-a', status: 'blocked' }
+  const openAsk = { id: 'ask-wait', question: '请确认？', status: 'open', createdAt: new Date().toISOString() }
+
+  // No active commission and an open ask: efficiency backs off to 3600s.
+  const f = fixture(t, { paused: false, autoContinue: true, wakeAfterSeconds: 900, efficiencyPartner: eff, commissions: [blocked], asks: [openAsk] })
+  f.end('efficiency-role')
+  await settle()
+  assert.equal(f.wakes.length, 1)
+  assert.equal(f.wakes[0].timing.after_seconds, 3600)
+  assert.match(f.wakes[0].prompt, /效率部基建复盘/)
+
+  // Same idle state signalled by a blocked commission only.
+  const f2 = fixture(t, { paused: false, autoContinue: true, wakeAfterSeconds: 900, efficiencyPartner: eff, commissions: [blocked] })
+  f2.end('efficiency-role')
+  await settle()
+  assert.equal(f2.wakes[0].timing.after_seconds, 3600)
+
+  // An active commission keeps the normal efficiency cadence.
+  const f3 = fixture(t, { paused: false, autoContinue: true, wakeAfterSeconds: 900, efficiencyPartner: eff, commissions: [{ id: 'active-job', title: '改进', owner: 'efficiency', status: 'active' }] })
+  f3.end('efficiency-role')
+  await settle()
+  assert.equal(f3.wakes[0].timing.after_seconds, 900)
+
+  // The partner keeps the cadence from its plan even while waiting on the owner.
+  const f4 = fixture(t, { paused: false, autoContinue: true, wakeAfterSeconds: 900, efficiencyPartner: eff, commissions: [blocked], asks: [openAsk] })
+  f4.end('boss')
+  await settle()
+  assert.equal(f4.wakes[0].timing.after_seconds, 600)
+})
+
 test('plans default to short horizons and preserve 3-hour checkpoints', async t => {
   const f = fixture(t, { paused: true })
   const initial = (await f.state()).plan

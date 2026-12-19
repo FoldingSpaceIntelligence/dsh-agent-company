@@ -554,7 +554,12 @@ export function apply(ctx, config) {
     const requestedSeconds = Number(options.seconds)
     const explicitSeconds = Number.isFinite(requestedSeconds) && requestedSeconds > 0
     const roleId = roleIdForSession(company, sessionId)
-    const waiting = !['partner', EFFICIENCY_OWNER].includes(roleId) && !company.commissions.some(c => c.status === 'active') && (company.commissions.some(c => c.status === 'blocked') || company.asks.some(a => a.status === 'open'))
+    // Idle backoff: while nothing is active and the company waits on blocked work or open
+    // asks, positions and the efficiency partner wait an hour instead of re-reading context
+    // every cycle. Owner replies / assignments / completions still wake the relevant session
+    // immediately (direct prompt or 60s pull-forward); the partner's own review cadence from
+    // the plan is never changed here.
+    const waiting = roleId !== 'partner' && !company.commissions.some(c => c.status === 'active') && (company.commissions.some(c => c.status === 'blocked') || company.asks.some(a => a.status === 'open'))
     const fallback = company.partner.sessionId === sessionId && !options.seconds ? (Number(company.plan?.reviewEverySeconds) || 600) : (Number(company.wakeAfterSeconds) || defaultWakeSeconds)
     const seconds = Math.max(waiting && !options.seconds ? 3600 : 60, Math.round(Number.isFinite(requestedSeconds) ? requestedSeconds : fallback))
     const autoTitle = `${AUTO_TITLE_PREFIX} ${company.name}`
