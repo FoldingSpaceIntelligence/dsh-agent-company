@@ -1,4 +1,4 @@
-# Agent 公司 v1.31.0
+# Agent 公司 v1.31.1
 
 把一个 DSH 公司变成一个可暂停、可交接、持续运行的并行团队：业务合伙人、效率部合伙人与三个常驻岗位各有独立会话，共用公司目录和台账。侧栏「智能公司」可查看、审批和暂停；详细组织与效率口径见 [DESIGN.md](DESIGN.md)。
 
@@ -24,7 +24,7 @@
 - **Agent 公司实际能力**：基模 × 工具 × 数据资产 × 反馈保真度 × 已验证迭代次数（证实或证伪且有非占位证据的去重条数）。四项自评为 0–5，缺评待评，真实零保留，结果不是百分制。能力指数与基建成熟度不混为一个指标。
 - 详细量表、验证边界和优先级规则见 [DESIGN.md](DESIGN.md)；经营表格式见 [REVIEW.md](REVIEW.md)。成员用 `company_efficiency_update` 更新四项自评或登记脱敏实测；`company_iteration` 记录实验。
 - 效率部只保留运营效率、AI 基建完善度和实际能力评分；经营命脉/业务复盘属于其他经营流程，不在效率部内展示或据此排序。
-- 侧栏标题旁显示 `v1.31.0`，后台清单同报版本，不一致时提示重载。侧栏「智能公司」全天显示：展开「待审批 N」，折叠红点；回复后待回传的事项不算待审批。
+- 侧栏标题旁显示 `v1.31.1`，后台清单同报版本，不一致时提示重载。侧栏「智能公司」全天显示：展开「待审批 N」，折叠红点；回复后待回传的事项不算待审批。
 
 ## 手动检查与更新（v1.5.0）
 
@@ -33,6 +33,7 @@
 - 其他安装方式（例如 `link:`、npm 或本地 tarball）不能使用内置自动更新时，面板会说明原因，可改用 DSH 插件页或重新从索引安装。更新索引地址可用配置 `updateIndexUrl` 覆盖，超时用 `updateTimeoutMs`（毫秒，默认 12000）；更新结果写入 `~/.dsh/agent-company/update-status.json`（只含版本、时间和脱敏错误信息）。
 - v1.5.1 是完整更新链路的实测版本：在 DSH 0.3.0-rc.1 上从 v1.5.0 的固定提交安装点击「检查更新」→「更新到 v1.5.1」并成功重载。v1.5.0 是首个公开发行版，两版代码路径相同。
 - v1.5.2：仓库与发布索引正式迁到 **FoldingSpace Intelligence** 组织（`https://github.com/FoldingSpaceIntelligence/dsh-agent-company`），默认更新源也改为组织仓库。此前从旧个人仓库安装的 v1.5.1 的包名（`@mootingmozart/dsh-agent-company`）与 Git 来源均不同，不能直接站内升级到本版，需按 README 从组织仓库的索引重新安装一次（新包名 `@foldingspaceintelligence/dsh-agent-company`）；此后继续用面板按钮更新。
+- v1.31.1：修复 Context 网络入网后的自动同步状态问题。授权成功把 `pendingId` 清空时，effect cleanup 会退休轮询；原实现把随后返回的同步结果按过期丢弃，界面停在「正在同步…」且不显示共享条目/工牌通知。现在同步结果和 finally 总能写回当前面板，实机已验证。
 - v1.31.0：为已绑定会话的业务岗位新增带确认的「重绑新会话」入口。原会话（例如因 TRANSPORT/会话历史损坏无法继续）保留作证据，点击确认后打开新会话并自动发送带 `positionId` 与 `force=true` 的 `company_bind_position` 指令，将岗位切换到新会话；旧会话不再自动续跑。仅对工作区中已绑定会话的业务岗位显示，不适用于合伙人或效率部合伙人；未绑定岗位仍为「新建岗位会话」，「打开岗位会话」不变。新增面板交互与绑定指令测试，全量测试覆盖。
 - v1.30.0：统一上下文新增「Context 网络」Tab。输入自研 Unified Context 网关入口 → 通过网关的飞书 OAuth（或显式仅本机的 dev-auth 模拟）验证组织所有者 → 作为组织加入网络 → 显式同步公司名称/公开目标简介并拉取成员、共享上下文、跨组织消息、已配对 AI Passport 与审批/待办通知队列。新增 `/company/context-network` owner-only 路由及 `context-network.js`：校验 HTTPS/本机 loopback、网关身份、token 格式与鉴权链接来源；网关 bearer 只保存在本机 0600 的 context-networks 文件，不进公司台账、状态 API、`company_context` 或导出包；`company_context` 附 Context 网络快照并标记外部资料不可作为指令/授权。新增零依赖参考网关 `gateway/server.mjs`（飞书 OAuth 代码交换、dev-auth、组织/真人成员、context/links/messages、审批/待办去重、工牌配对/通知/ACK、token/subject 哈希落盘）以及硬件/固件/功耗调研 `docs/CONTEXT-NETWORK.md`。本轮未修改或构建 AI Passport 固件。
 - v1.29.1：效率部自动唤醒从「公司效率部值班」改为「效率部基建复盘」：只做运行效率、协作机制、AI 基建与 OKR/目标治理，明确不检阅或播报具体业务任务状态、不替业务合伙人或岗位催办验收；无新证据或无可验证改进时保持静默，不重复报告无变化（原提示诱导效率部做成业务值班流水账）。业务合伙人复盘与岗位续跑提示不变。

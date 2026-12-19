@@ -1053,7 +1053,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.31.0'
+    const clientVersion='1.31.1'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1587,12 +1587,14 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
               setBusy('sync'); setNotice(t('net.connected'))
               try {
                 const result = await send('sync')
-                if (stopped) return
+                // setInfo(joined) above clears pendingId and retires this polling
+                // effect; the request is still for the mounted panel and must
+                // deliver its result instead of being discarded as stale.
                 setInfo(result)
                 setNotice(result.notificationWarnings?.length ? t('net.syncedPartial') : t('net.synced'))
                 if (result.notificationWarnings?.length) setError(result.notificationWarnings.join(' · '))
-              } catch (e) { if (!stopped) setError(String(e?.message || e)) }
-              finally { if (!stopped) setBusy('') }
+              } catch (e) { setError(String(e?.message || e)) }
+              finally { setBusy('') }
               return
             }
             if (payload.authStatus === 'expired' || payload.authStatus === 'denied') { setError(t('net.expired')); return }
