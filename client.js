@@ -47,6 +47,9 @@ window.__ModuleLoader__.load({
       'action.import': '导入公司包', 'im.title': '飞书通信', 'im.intro': '飞书应用授权和机器人接入由 DSH 的飞书 / 机器人插件提供；这里统一查看接入状态并管理本公司的实时桥。', 'im.howto': '接入飞书', 'im.stepUser': '在 DSH「插件 → 飞书」登录并授权你的飞书用户账号。', 'im.stepBot': '在「插件 → 机器人」添加飞书 / Lark 机器人，选择「扫码创建」，一次批准消息、事件及所需权限。', 'im.stepCheck': '完成后点「刷新状态」。机器人就绪后开启实时桥，接收即时消息并唤醒相关会话。', 'im.enable': '开启实时桥', 'im.disable': '关闭实时桥', 'im.inUse': '其他会话占用中', 'im.other': '由其他会话使用', 'im.bridgeOther': '实时桥目前绑定其他会话，请先到对应公司的面板关闭。', 'im.starting': '正在启动…', 'im.working': '正在处理…', 'im.bridgeOn': '飞书实时桥已开启，私聊或群内 @ 机器人会唤醒合伙人。', 'im.bridgeOff': '飞书实时桥已关闭，已有授权保留。', 'im.pausedHint': '公司暂停中，恢复运行后可开启实时桥。', 'im.refresh': '刷新状态', 'im.loading': '正在检查飞书连接…', 'im.guide': '设置机器人（插件方式）：在 DSH 插件页的「机器人」添加机器人，选「飞书 / Lark」→ 选择「扫码创建（推荐）」，用手机飞书扫码；一次申请消息、事件、回调及所需权限。也可在插件页「飞书」一次登录飞书用户。完成后刷新本页。', 'im.user': '用户账号', 'im.authorized': '已授权用户', 'im.bot': '机器人', 'im.bridge': '实时桥', 'im.chat': '已允许的群', 'im.docs': '文档资源', 'im.ready': '就绪', 'im.not': '未就绪', 'im.directory':'公司 IM 信息', 'im.boardMeta':'公司 IM 资源', 'im.boardHint':'点击节点查看明细', 'im.updated':'核对', 'im.contacts':'对接人', 'im.workgroups':'工作通道', 'im.wikis':'Wiki 空间', 'im.mailboxes':'邮箱', 'im.assistant':'助手身份', 'im.work':'对接', 'im.wikiPages':'顶层页面', 'im.mode.bot':'机器人', 'im.mode.user_branded':'助手账号', 'im.mode.observe_only':'只观察', 'im.mode.allowed':'已允许', 'im.directoryEmpty':'尚未整理该公司的 IM 信息。', 'im.prefix': '设置机器人插件：DSH「插件 → 机器人 → 添加机器人 → 飞书/Lark → 扫码创建」，一次申请权限。',  'import.title':'导入公司包', 'import.hint':'确认新公司名称后导入。原公司保持不变；导入会创建新公司并保持暂停交接，等待你核对目标、规则、计划和成员后再确认运行。', 'import.file':'包文件', 'import.source':'原公司', 'import.nameLabel':'新公司名称', 'import.defaultName':'导入公司', 'import.confirm':'确认并导入', 'import.cancel':'取消', 'import.busy':'正在导入…', 'import.summary':'包内容', 'import.positions':'岗位', 'import.commissions':'委托', 'import.milestones':'里程碑', 'import.dated':'含排期委托', 'import.iterations':'已验证实验', 'import.pending':'待确认', 'import.filtered':'过滤处数', 'import.legacy':'这是旧版导出包：可以导入，但旧包不包含公司计划、里程碑、任务排期和最近复盘，导入后需要重新制定这些内容。', 'import.missing':'包内缺少文档：', 'import.nameRequired':'请输入新公司名称', 'import.invalid':'请选择本插件导出的公司包（.company.json）', 'import.unsupported':'公司包数据版本较新，请先更新智能公司插件', 'import.tooLarge':'公司包超出 12 MB 上限', 'import.failed':'导入失败',
       'action.openPosition': '打开岗位会话',
       'action.spawnPosition': '新建岗位会话',
+      'action.rebindPosition': '重绑新会话',
+      'action.rebindHint': '保留旧会话，另建新会话并重绑到该岗位',
+      'action.rebindConfirm': '重绑会把该岗位切换到新会话；旧会话仍然保留，但不再自动续跑。继续打开新会话并重绑吗？',
       'action.spawnEfficiencyPartner': '新建效率部合伙人会话',
       'action.refresh': '刷新',
       'update.check': '检查更新', 'update.checkAgain': '再次检查', 'update.checking': '正在检查…',
@@ -190,6 +193,9 @@ window.__ModuleLoader__.load({
       'action.import': 'Import company pack', 'im.title': 'Feishu communications', 'im.intro': 'Feishu app authorization and bots are provided by DSH Feishu / Bot plugins. Manage connection status and this company’s live bridge from this single entry point.', 'im.howto': 'Connect Feishu', 'im.stepUser': 'Open Plugins → Feishu in DSH and sign in to authorize your Feishu user account.', 'im.stepBot': 'Open Plugins → Bots and add a Feishu / Lark bot using Scan to create. Approve message, event and required permissions once.', 'im.stepCheck': 'Click Refresh status. When the bot is ready, enable the live bridge to receive messages and wake the relevant sessions.', 'im.enable': 'Enable live bridge', 'im.disable': 'Disable live bridge', 'im.inUse': 'Used by another session', 'im.other': 'Used by another session', 'im.bridgeOther': 'The live bridge belongs to another session. Disable it in that company’s panel first.', 'im.starting': 'Starting…', 'im.working': 'Working…', 'im.bridgeOn': 'The Feishu live bridge is on. Private messages and group mentions will wake the partner.', 'im.bridgeOff': 'The Feishu live bridge is off. Existing authorization is kept.', 'im.pausedHint': 'Company is paused. Resume it before enabling the live bridge.', 'im.refresh': 'Refresh status', 'im.loading': 'Checking Feishu connection…', 'im.guide': 'Set up a bot (plugin route): open Plugins → Bots → Add bot → Feishu / Lark → Scan to create (recommended). Scan with the Feishu mobile app to request message, event and callback permissions once. You can also sign in with your Feishu user once from Plugins → Feishu. Then refresh this tab.', 'im.user': 'User account', 'im.authorized': 'Authorized user', 'im.bot': 'Bot', 'im.bridge': 'Live bridge', 'im.chat': 'Allowed groups', 'im.docs': 'Document resources', 'im.ready': 'ready', 'im.not': 'not ready', 'im.directory':'Company IM directory', 'im.boardMeta':'Company IM resources', 'im.boardHint':'Select a node for details', 'im.updated':'Checked', 'im.contacts':'Contacts', 'im.workgroups':'Work channels', 'im.wikis':'Wiki spaces', 'im.mailboxes':'Mailboxes', 'im.assistant':'Assistant identity', 'im.work':'Works on', 'im.wikiPages':'Top-level pages', 'im.mode.bot':'Bot', 'im.mode.user_branded':'Assistant account', 'im.mode.observe_only':'Observe only', 'im.mode.allowed':'Allowed', 'im.directoryEmpty':'No IM directory has been curated for this company yet.', 'im.prefix': 'Bot plugin setup: Plugins → Bots → Add bot → Feishu/Lark → Scan to create. Permissions are requested once.',  'import.title':'Import company pack', 'import.hint':'Confirm the new company name to import. The original stays unchanged. The new company keeps its goals, rules, plan and tasks, and waits paused in handoff until you review members and confirm.', 'import.file':'Pack file', 'import.source':'Original company', 'import.nameLabel':'New company name', 'import.defaultName':'Imported company', 'import.confirm':'Confirm and import', 'import.cancel':'Cancel', 'import.busy':'Importing…', 'import.summary':'Pack contents', 'import.positions':'Positions', 'import.commissions':'Tasks', 'import.milestones':'Milestones', 'import.dated':'Dated tasks', 'import.iterations':'Supported experiments', 'import.pending':'Pending decisions', 'import.filtered':'Filtered occurrences', 'import.legacy':'This is an older export: it can be imported, but it does not contain the company plan, milestones, task dates or latest review. Those must be recreated after import.', 'import.missing':'Documents missing from pack: ', 'import.nameRequired':'Enter a new company name', 'import.invalid':'Choose a company pack exported by this plugin (.company.json)', 'import.unsupported':'This pack has a newer data version. Update the Agent Company plugin first.', 'import.tooLarge':'Company pack exceeds the 12 MB limit', 'import.failed':'Import failed',
       'action.openPosition': 'Open position session',
       'action.spawnPosition': 'New position session',
+      'action.rebindPosition': 'Rebind session',
+      'action.rebindHint': 'Keep the old session, start a new one, and rebind this position',
+      'action.rebindConfirm': 'Rebinding switches this position to a new session. The old session is kept but no longer runs this position. Open a new session and rebind?',
       'action.spawnEfficiencyPartner': 'New efficiency partner session',
       'action.refresh': 'Refresh',
       'update.check': 'Check for updates', 'update.checkAgain': 'Check again', 'update.checking': 'Checking…',
@@ -1047,7 +1053,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.30.0'
+    const clientVersion='1.31.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1202,12 +1208,18 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             const available = isEfficiency ? Boolean(p.sessionId || entry.workspaceId) : isBusiness ? Boolean(p.sessionId) : Boolean(p.sessionId || entry.workspaceId)
             const createEfficiency = isEfficiency && !p.sessionId && !efficiencyAccess
             const label = isBusiness ? t('action.openPartner') : isEfficiency ? (p.sessionId ? t('action.openEfficiencyPartner') : t('access.requestCreate')) : t(p.sessionId ? 'action.openPosition' : 'action.spawnPosition')
+            const canRebind = !isPartner && Boolean(p.sessionId && entry.workspaceId)
             return h('li', {key:p.id, className:'ac-role-line'},
               h('details', {className:'ac-brief'}, h('summary', null, h('strong', null, p.name), isBusiness && h('small', null, t('meta.partner')), isEfficiency && h('small', {className:'ac-access-tag'+(efficiencyAccess?'':' pending')}, efficiencyAccess ? t('access.grantedShort') : t('access.pendingShort'))),
                 h('div', {className:'ac-brief-body'}, h('div', null, p.id), isBusiness ? t('position.partnerRole') : isEfficiency ? (p.responsibility || t('position.efficiencyPartnerRole')) : p.responsibility,
                   isEfficiency && h('div', null, t('access.repoLabel'), '：', h('a', {href:PLUGIN_REPOSITORY_URL,target:'_blank',rel:'noopener noreferrer'}, PLUGIN_REPOSITORY_URL)))),
               available && h('button', {type:'button', className:'ac-doclink',
-                onClick:() => createEfficiency ? requestEfficiencyAccess?.(entry) : p.sessionId ? openSession(p.sessionId) : startPosition(entry.workspaceId, p.id, p.name)}, label))
+                onClick:() => createEfficiency ? requestEfficiencyAccess?.(entry) : p.sessionId ? openSession(p.sessionId) : startPosition(entry.workspaceId, p.id, p.name)}, label),
+              canRebind && h('button', {type:'button', className:'ac-doclink ac-rebind', title:t('action.rebindHint'),
+                onClick:() => {
+                  if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(t('action.rebindConfirm'))) return
+                  startPosition(entry.workspaceId, p.id, p.name, true)
+                }}, t('action.rebindPosition')))
           }))))
     }
 
@@ -2812,10 +2824,12 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           locale: NS,
           inject: () => ({
             openSession: sessionId => ctx.uiWorkspace.openSession(sessionId),
-            startPosition: (workspaceId, positionId, positionName) => {
+            startPosition: (workspaceId, positionId, positionName, rebind = false) => {
               const prompt = positionId === 'efficiency'
                 ? `请调用 company_bind_position(positionId="efficiency") 把本会话绑定为本公司的效率部合伙人。绑定后读取 company_status、company_context 和已有简报，只看公司的运行效率、协作机制、AI 基建和流程/插件改进：建立首项可验证的改进，用 company_iteration 和 company_efficiency_update(audit) 留证；不改业务目标、计划、优先级或岗位，也不代做业务答复。`
-                : `请调用 company_bind_position 把本会话绑定为岗位 ${positionId}「${positionName}」，读取 company_status、company_context 和已有简报。若运行中，按职责自主拆分、实测并提交验收证据；不等合伙人派下一步。`
+                : rebind
+                  ? `请调用 company_bind_position(positionId="${positionId}", force=true) 把本会话绑定为岗位 ${positionId}「${positionName}」，替换原会话绑定（旧会话保留）。绑定后读取 company_status、company_context 和已有简报。若运行中，按职责自主拆分、实测并提交验收证据；不等合伙人派下一步。`
+                  : `请调用 company_bind_position 把本会话绑定为岗位 ${positionId}「${positionName}」，读取 company_status、company_context 和已有简报。若运行中，按职责自主拆分、实测并提交验收证据；不等合伙人派下一步。`
               return ctx.uiWorkspace.startSession(workspaceId, { prompt, whenDraftExists: 'append' })
             },
           }),

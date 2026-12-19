@@ -1,6 +1,12 @@
-# v1.30.0 设计：团队、效率部、Company Context 网络
+# v1.31.0 设计：团队、效率部、Company Context 网络
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 已绑定岗位的重绑入口（v1.31.0）
+
+- 面板 CompanyWork 对已有 `sessionId` 的业务岗位在「打开岗位会话」旁显示「重绑新会话」；仅在岗位属于工作区时显示。不改变未绑定岗位的「新建岗位会话」，也不给 `partner` / `efficiency` 特殊角色增加此入口。
+- 点击先 `window.confirm`，取消不发请求；确认后调用注入的 `startPosition(workspaceId, positionId, positionName, true)`，由 `uiWorkspace.startSession` 在新会话中发送带 `positionId` 和 `force=true` 的 `company_bind_position` 指令。新会话绑定前旧会话仍是当前绑定，失败不会损坏台账；绑定成功后旧会话保留、不再自动续跑。模型、权限、岗位与委托不变。
+- 这是为「原会话已不可继续（例如历史引用已删除附件）」提供的最小恢复路径，不改变绑定 API 本身；`force` 仍仅由 `company_bind_position` 校验，UI 不能直接改台账。
 
 ## 异常结束后的续跑（v1.29.0）
 

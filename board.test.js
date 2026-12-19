@@ -36,7 +36,7 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
       { id: 'j3', title: '未排期任务', owner: 'pos-a', status: 'blocked', createdAt: iso(now - 2 * 86400000), updatedAt: iso(now - 86400000) },
     ],
   }
-  state = { data: { reviewTime: false, companies: [{ dir: 'sample', company, context: { sections: [], resources: { rows: [], skipped: [8, 12, 43], error: null } } }] } }
+  state = { data: { reviewTime: false, companies: [{ dir: 'sample', workspaceId: 'ws-sample', company, context: { sections: [], resources: { rows: [], skipped: [8, 12, 43], error: null } } }] } }
   const walk = (node, visit) => { if (Array.isArray(node)) return node.forEach(child => walk(child, visit)); if (!node || typeof node !== 'object') return; visit(node); (node.children || []).forEach(child => walk(child, visit)) }
   const find = (root, name) => { let found; walk(root, node => { if (!found && typeof node.tag === 'function' && node.tag.name === name) found = node }); return found }
   const nodes = tree => { const values = []; walk(tree, node => { if (node.tag) values.push(node) }); return values }
@@ -102,10 +102,13 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   assert.ok(pageHead && !textOf(pageHead).includes('打开合伙人会话'), 'top header no longer has the partner-session button')
   const positionsWork = find(page, 'CompanyWork'); assert.ok(positionsWork)
   const opened = []
-  const workTree = nodes(positionsWork.tag({ ...positionsWork.props, openSession: id => opened.push(id) }))
+  const started = []
+  let confirmCalls = 0
+  globalThis.window.confirm = () => { confirmCalls++; return true }
+  const workTree = nodes(positionsWork.tag({ ...positionsWork.props, openSession: id => opened.push(id), startPosition: (...args) => started.push(args) }))
   assert.equal(textOf(workTree.find(node => node.tag === 'h3' && textOf(node).startsWith('岗位'))), '岗位 3')
   const roleButtons = workTree.filter(node => node.tag === 'button').map(node => textOf(node))
-  assert.deepEqual(roleButtons, ['打开效率部合伙人会话', '打开合伙人会话', '打开岗位会话'], 'efficiency partner comes first; the business partner and business positions stay grouped below')
+  assert.deepEqual(roleButtons, ['打开效率部合伙人会话', '打开合伙人会话', '打开岗位会话', '重绑新会话'], 'efficiency partner comes first; bound business positions also expose confirmed rebind')
   assert.ok(textOf(workTree.find(node => node.tag === 'details')).includes('合伙人'), 'partner position is explicitly labelled')
   const accessBanner = pageNodes.find(node => hasClass(node, 'ac-access-banner'))
   assert.ok(accessBanner, 'an ungranted efficiency partner shows the one-time maintenance request')
@@ -115,6 +118,23 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   assert.ok(textOf(workTree).includes('FoldingSpaceIntelligence/dsh-agent-company'), 'the official repo is visible from the efficiency partner details')
   workTree.find(node => node.tag === 'button' && textOf(node) === '打开合伙人会话').props.onClick()
   assert.deepEqual(opened, ['boss'], 'moved button still opens the partner session')
+  const rebindButton = () => workTree.find(node => node.tag === 'button' && textOf(node) === '重绑新会话')
+  assert.ok(rebindButton(), 'bound business position exposes rebind next to open')
+  rebindButton().props.onClick()
+  assert.equal(confirmCalls, 1, 'rebind asks for confirmation before opening a new session')
+  assert.deepEqual(started, [['ws-sample', 'pos-a', '质检', true]], 'confirmed rebind starts a new session with force=true')
+  globalThis.window.confirm = () => { confirmCalls++; return false }
+  rebindButton().props.onClick()
+  assert.equal(started.length, 1, 'cancelled rebind does not start a session')
+  company.positions[0].sessionId = null
+  const unboundTree = nodes(positionsWork.tag({ ...positionsWork.props, openSession() {}, startPosition: (...args) => started.push(args) }))
+  const unboundButtons = unboundTree.filter(node => node.tag === 'button').map(node => textOf(node))
+  assert.ok(unboundButtons.includes('新建岗位会话'), 'unbound position keeps the new-session action')
+  assert.ok(!unboundButtons.includes('重绑新会话'), 'unbound position does not offer rebind')
+  unboundTree.find(node => node.tag === 'button' && textOf(node) === '新建岗位会话').props.onClick()
+  assert.deepEqual(started.at(-1), ['ws-sample', 'pos-a', '质检'], 'initial creation does not request force')
+  company.positions[0].sessionId = 'role'
+  globalThis.window.confirm = () => true
   assert.ok(pageNodes.findIndex(node => typeof node.tag === 'function' && node.tag.name === 'CompanyWork') < pageNodes.findIndex(node => typeof node.tag === 'function' && node.tag.name === 'Duty'), 'commissions come before partner duty')
   assert.ok(pageNodes.findIndex(node => typeof node.tag === 'function' && node.tag.name === 'Duty') < pageNodes.findIndex(node => typeof node.tag === 'function' && node.tag.name === 'CompanyMap'), 'duty stays with company overview before the map')
   assert.ok(!pageNodes.some(node => typeof node.tag === 'function' && node.tag.name === 'PlanCard'), 'rule management is no longer a separate card below the page')
