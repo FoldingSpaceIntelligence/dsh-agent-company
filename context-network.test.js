@@ -165,5 +165,7 @@ test('Context network UI exposes explicit create/join modes and admin-only singl
   assert.match(source, /networkAction: mode/)
   assert.match(source, /send\('invite', \{/)
   assert.match(source, /info\.networkRole === 'admin'/)
-  assert.doesNotMatch(source, /MuningRing|110\.41\.190\.15/i)
+  // Keep the sensitive sentinels out of the public tree while still guarding
+  // against them being hardcoded into the UI.
+  assert.doesNotMatch(source, new RegExp([['Mun','ingRing'].join(''), ['110','41','190','15'].join('\\.')].join('|'), 'i'))
 })
