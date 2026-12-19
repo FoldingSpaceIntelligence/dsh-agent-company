@@ -25,8 +25,16 @@ function fixture(t, extra = {}, bootstrap = false) {
   const tools = {}, routes = {}, hooks = {}, events = [], wakes = [], prompts = []
   const schedule = {
     list: async () => ({ items: wakes }),
-    create: async w => { events.push('create'); wakes.push(w); return { ...w, id: `wake-${wakes.length}` } },
-    run: async () => events.push('run'), edit: async () => events.push('edit'),
+    create: async w => { events.push('create'); const entry = { ...w, id: `wake-${wakes.length + 1}` }; wakes.push(entry); return entry },
+    run: async () => events.push('run'),
+    edit: async request => {
+      events.push('edit')
+      const index = wakes.findIndex(w => w.id === request?.id)
+      if (index < 0) return { id: request?.id, code: 'schedule_not_found' }
+      if (request.action === 'delete') { wakes.splice(index, 1); return { id: request.id, deleted: true } }
+      wakes[index] = { ...wakes[index], ...(request.patch || {}) }
+      return wakes[index]
+    },
   }
   const sessionController = { prompt: async (request, signal) => {
     prompts.push({ request, signal })
@@ -783,6 +791,56 @@ test('assignment and completion wake the respective owner once; reject reversed 
   await f.call('update_commission',{id:j.id,status:'done',evidence:'sample'})
   await f.api({action:'partner_feedback',revision:0,message:'复核'})
   assert.deepEqual(f.wakes.map(w=>w.target.sessionId),['role','boss'])
+})
+
+test('an assignment pulls an existing periodic auto-wake forward instead of waiting for it', async t => {
+  const f = fixture(t, { paused: false, autoContinue: true, wakeAfterSeconds: 900 })
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+  // A member that just finished a turn always has a periodic wake armed.
+  f.end('role')
+  await settle()
+  assert.equal(f.wakes.length, 1)
+  assert.equal(f.wakes[0].timing.after_seconds, 900)
+  const pendingId = f.wakes[0].id
+  // The partner now assigns a new commission: it should reach the owner within 60s.
+  await f.call('add_commission', { title: '新委托', owner: 'pos-a' }, 'boss')
+  await settle()
+  assert.equal(f.wakes.length, 1, 'still exactly one pending wake for the role')
+  assert.equal(f.wakes[0].id, pendingId, 'same wake is rescheduled, not duplicated')
+  assert.deepEqual(f.wakes[0].timing, { kind: 'after', after_seconds: 60 })
+  assert.match(f.wakes[0].prompt, /距离上次已过 1 分钟/)
+  assert.match(f.wakes[0].prompt, /【并行工作指令】/)
+
+  // A periodic wake that is already due sooner than the request stays untouched.
+  const f2 = fixture(t, { paused: false, autoContinue: true, wakeAfterSeconds: 900 })
+  f2.wakes.push({ id: 'due-soon', title: '[公司续跑] sample', prompt: 'soon', timing: { kind: 'after', after_seconds: 30 }, scheduledAt: new Date(Date.now() + 20_000).toISOString(), target: { kind: 'session', sessionId: 'role' } })
+  await f2.call('add_commission', { title: '新委托', owner: 'pos-a' }, 'boss')
+  await settle()
+  assert.equal(f2.wakes.length, 1)
+  assert.equal(f2.wakes[0].id, 'due-soon')
+  assert.equal(f2.wakes[0].timing.after_seconds, 30)
+
+  // Completion by a position also pulls the partner's pending review wake forward.
+  const f3 = fixture(t, { paused: false, autoContinue: true, wakeAfterSeconds: 900 })
+  f3.end('boss')
+  await settle()
+  assert.equal(f3.wakes.length, 1)
+  assert.ok(f3.wakes[0].timing.after_seconds >= 600, 'partner review wake defaults to the plan cadence')
+  await f3.call('add_commission', { title: '验收', owner: 'pos-a' }, 'boss')
+  const [commission] = (await f3.state()).commissions
+  await f3.call('update_commission', { id: commission.id, status: 'done', evidence: 'sample' })
+  await settle()
+  assert.equal(f3.wakes.filter(w => w.target.sessionId === 'boss').length, 1)
+  assert.deepEqual(f3.wakes.find(w => w.target.sessionId === 'boss').timing, { kind: 'after', after_seconds: 60 })
+
+  // Ask reminders are a different kind of wake and must stay untouched.
+  const f4 = fixture(t, { paused: false, autoContinue: true, wakeAfterSeconds: 900 })
+  f4.wakes.push({ id: 'answer-reminder', title: '[公司续跑] 核对拍板 ask-1', prompt: 'reminder', timing: { kind: 'after', after_seconds: 120 }, scheduledAt: new Date(Date.now() + 120_000).toISOString(), target: { kind: 'session', sessionId: 'role' } })
+  await f4.call('add_commission', { title: '新委托', owner: 'pos-a' }, 'boss')
+  await settle()
+  assert.equal(f4.wakes.length, 1)
+  assert.equal(f4.wakes[0].id, 'answer-reminder')
+  assert.equal(f4.wakes[0].timing.after_seconds, 120)
 })
 
 test('plans default to short horizons and preserve 3-hour checkpoints', async t => {

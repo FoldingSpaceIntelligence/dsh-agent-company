@@ -542,23 +542,57 @@ export function apply(ctx, config) {
     if (company.paused || !company.autoContinue) return
     const schedule = ctx.get('schedule')
     if (!schedule) return
-    let busy = false
+    let pending = []
     try {
       const result = await schedule.list({ active: true, limit: 500 })
-      busy = (result?.items ?? []).some(item => companyOwnedSchedule(item) && item?.target?.kind === 'session' && item.target.sessionId === sessionId)
+      pending = (result?.items ?? []).filter(item => companyOwnedSchedule(item) && item?.target?.kind === 'session' && item.target.sessionId === sessionId)
     } catch (error) {
       ctx.logger?.warn?.('agent-company: cannot inspect schedules before auto-wake', error)
       return
     }
-    if (busy || readCompanyAt(entry.dir)?.paused !== false) return
+    if (readCompanyAt(entry.dir)?.paused !== false) return
     const requestedSeconds = Number(options.seconds)
+    const explicitSeconds = Number.isFinite(requestedSeconds) && requestedSeconds > 0
     const roleId = roleIdForSession(company, sessionId)
     const waiting = !['partner', EFFICIENCY_OWNER].includes(roleId) && !company.commissions.some(c => c.status === 'active') && (company.commissions.some(c => c.status === 'blocked') || company.asks.some(a => a.status === 'open'))
     const fallback = company.partner.sessionId === sessionId && !options.seconds ? (Number(company.plan?.reviewEverySeconds) || 600) : (Number(company.wakeAfterSeconds) || defaultWakeSeconds)
     const seconds = Math.max(waiting && !options.seconds ? 3600 : 60, Math.round(Number.isFinite(requestedSeconds) ? requestedSeconds : fallback))
+    const autoTitle = `${AUTO_TITLE_PREFIX} ${company.name}`
+    if (pending.length) {
+      // Reuse the single pending wake when a fresh assignment/completion asks to wake the
+      // owner sooner: pull this company's plain auto-continue wake forward instead of
+      // dropping the request on busy. Never touch ask reminders, alarms, retry prompts,
+      // another company's wakes, or a wake already due sooner than requested.
+      const item = explicitSeconds && pending.find(entry => text(entry.title) === autoTitle)
+      if (!item) return
+      const dueAt = Date.parse(item.scheduledAt || '')
+      if (Number.isFinite(dueAt) && dueAt - Date.now() <= seconds * 1000) return
+      try {
+        const updated = await schedule.edit({
+          id: item.id,
+          action: 'update',
+          patch: {
+            timing: { kind: 'after', after_seconds: seconds },
+            prompt: [autoPrompt(company, seconds, sessionId), parallel(company, sessionId)].join('\n'),
+          },
+        }, sessionId)
+        if (updated?.code) {
+          ctx.logger?.warn?.('agent-company: auto-wake pull-forward rejected', updated.code)
+          return
+        }
+        const fresh = readCompanyAt(entry.dir)
+        if (fresh) {
+          pushHistory(fresh, 'wake', `自动续跑提前：下一次唤醒已安排在 ${updated?.scheduledAt || new Date(Date.now() + seconds * 1000).toISOString()}`)
+          writeCompanyAt(entry.dir, fresh)
+        }
+      } catch (error) {
+        ctx.logger?.warn?.('agent-company: auto-wake pull-forward failed', error)
+      }
+      return
+    }
     try {
       const scheduled = await schedule.create({
-        title: text(options.title) || `${AUTO_TITLE_PREFIX} ${company.name}`,
+        title: text(options.title) || autoTitle,
         prompt: [text(options.prompt) || autoPrompt(company, seconds, sessionId), parallel(company,sessionId)].join('\n'),
         timing: { kind: 'after', after_seconds: seconds },
         target: { kind: 'session', sessionId },
