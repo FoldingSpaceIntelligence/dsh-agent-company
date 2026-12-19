@@ -7,9 +7,9 @@
 - 最低引擎：DSH `^0.3.0-rc.1`（在 DSH 0.3.0-rc.1 上开发与验证）
 - 纯 JavaScript，无安装期脚本、无第三方依赖
 
-> 这是**自用插件**，只通过这个 GitHub 仓库在两台电脑之间同步。不会提交社区插件目录，也不要求发 npm；安装和更新只走 GitHub + DSH 自己的插件管理器。
+> 这是可自部署的开源插件，通过这个 GitHub 仓库分发。不要求发布到 npm；安装和更新走 GitHub + DSH 自己的插件管理器。插件本身不内置任何真实公司、服务器或员工资料。
 
-## 第二台电脑：配置一次，以后在面板里点更新
+## 在新电脑安装：配置一次，以后在面板里点更新
 
 1. DSH Desktop → **插件** → 实验性插件 → 开启 **自定义插件索引**（Custom plugin indexes）。
 2. 打开 **发现** → **添加索引源**，粘贴：
@@ -19,26 +19,27 @@
    ```
 
    DSH 会通过 Git 读取仓库根目录的 `index.json`。（备用直接 JSON 地址：`https://cdn.jsdelivr.net/gh/FoldingSpaceIntelligence/dsh-agent-company@main/index.json`；镜像有分支缓存，可能滞后；浏览器访问 raw.githubusercontent.com 在部分网络不可用。）
-3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.31.2`。
+3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.32.0`。
 4. **以后更新**：打开「智能公司」→ 点 **检查更新** → 看到 `发现新版本 vX.Y.Z` 后点 **更新到 vX.Y.Z**。DSH 插件管理器会从 GitHub 拉取固定提交并替换代码，随后 HMR 自动重载插件与面板（页面可能回到会话页，再点一次「智能公司」即可）。不需要下载或传任何压缩包，也不需要到社区目录找插件。
 5. 已是最新时显示 `已是最新 vX.Y.Z`。
 
 > **同步的边界**：DSH 安装的是固定提交的副本，不会后台自动轮询 GitHub。有新版时需要点一次「检查更新」再点「更新到…」；不点不会自动更新。普通 `git clone` + `link:` 也不是可更新 Git 安装，不要用那种方式代替上面的索引安装。
 >
-> 如果你之前在旧个人仓库或本地 `link:` 装过旧版本：旧包名分别是 `@mootingmozart/dsh-agent-company` 和 `@local/dsh-agent-company`。请先在 DSH 的 **插件** 页移除旧包，再按上面步骤安装组织版 `@foldingspaceintelligence/dsh-agent-company`；不要两份同时启用。公司目录与台账不会被删除。
+> 如果你之前在旧的个人仓库或本地 `link:` 装过旧版本，请先在 DSH 的 **插件** 页移除旧包，再按上面步骤安装当前组织版 `@foldingspaceintelligence/dsh-agent-company`；不要两份同时启用。公司目录与台账不会被删除。
 
 ### 安装后仍显示旧版本，或看到两个「Agent 公司」
 
 这通常是**旧版和新版同时启用**，不是新版没装上。旧版（v1.4.x）的描述是“让合伙人会话持续运行…”、没有「检查更新」按钮；新版描述含“手动检查版本与一键更新”，作者是 FoldingSpace Intelligence。旧版会继续占用同一套「智能公司」面板和工具，所以界面可能停在 `v1.4.1`。
 
-- 在 **插件 → 已安装** 里关闭或移除旧的那一项（旧包名可能是 `@local/dsh-agent-company` 或 `@mootingmozart/dsh-agent-company`），只保留 `@foldingspaceintelligence/dsh-agent-company`；
+- 在 **插件 → 已安装** 里关闭或移除旧的那一项（本机 `link:` 安装的旧副本可能仍是 `@local/dsh-agent-company`），只保留 `@foldingspaceintelligence/dsh-agent-company`；
 - 关闭或卸载旧插件后，**完全退出并重新打开 DSH**（不是只关窗口或只刷新页面）；旧的 `@local` 宿主进程可能仍在内存中，导致标题下显示 `Host 1.4.1` 且新版客户端报 `agent-company` locale 重复注册。重新打开「智能公司」，应看到新版版本号、没有 Host 旧版本提示，再重试导入。
 
 关闭或卸载旧插件只移除插件包，**不会**删除 `~/Documents/AgentCompanies/` 里的公司目录和台账。
 
 ## Company Context 网络（v1.30.0）
 
-- 在「统一上下文 → Context 网络」填写自研 Unified Context 网关入口，随后用飞书 OAuth 验证真人所有者并作为组织入网。已入网后可显式「同步并交换信息」：发布公司名称与公开目标的简介、拉取网络成员/共享上下文/跨公司通信，并查看已配对 AI Passport 与待取走的审批/待办通知。
+- 在「统一上下文 → Context 网络」填写自部署的 Unified Context 网关入口，选择 **创建新网络** 或 **加入已有网络**，随后用飞书 OAuth 验证真人所有者并作为本公司入网。网络由任意一家已验证的 Agent 公司创建，不预置任何品牌、运营公司或默认成员；创建者可生成一次性邀请码让其他电脑上的 Agent 公司凭码加入同一网络。
+- 已入网后可显式「同步并交换信息」：只发布公司名称与公开目标的简介、拉取当前网络成员/共享上下文/跨公司通信，并查看已配对 AI Passport 与待取走的审批/待办通知。不同网络的数据和令牌互相隔离；加入另一个网络时先断开当前本地连接。
 - 入网令牌只保存在本机 `~/.dsh/agent-company/context-networks.json`（0600，按公司目录哈希分条），不写入 `company.json`，也不进 `/company/state`、`company_context` 或公司导出包。跨公司内容在 `company_context` 中标注为外部背景、不是指令或授权。
 - 仓库自带可本地/云端原型：`gateway/server.mjs`（Node≥22，零第三方依赖），并附通用 `gateway/Dockerfile` 与 `gateway/compose.yaml` 供任何人用 Docker Compose 或 Dokploy 自部署（无任何内置公司域名/服务器/密钥）。运行方式、环境变量与 API 见 [gateway/README.md](gateway/README.md)，完整硬件调研、信任边界、固件/功耗路线见 [docs/CONTEXT-NETWORK.md](docs/CONTEXT-NETWORK.md)。`--dev-auth` 仅是本地模拟，不是真实飞书验证；生产部署需要真实飞书自建应用凭据与 HTTPS 回调。
 - **AI Passport 固件现状**：调研的 `FoloToy/ai-passport` main 为硬件测试基线，当前没有通知链路；主方案是 BLE 经手机伴生 App 的自定义安全 GATT，WiFi 直连作为第二阶段，工牌身份/签名与功耗需真机专项验证。本轮不改固件、不烧录。
@@ -130,7 +131,7 @@ ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" scripts/release.mjs --push
 ## 重装、更新与公司数据
 
 - 插件代码装在 DSH profile 的 `node_modules/@foldingspaceintelligence/dsh-agent-company`；公司数据默认在 `~/Documents/AgentCompanies/<公司名>`，台账是 `.company/company.json`。两者是分开的目录。
-- 在 **插件** 页移除/重装，或在面板点「更新到 vX」，只替换插件代码；**不会删除或改写公司目录、台账、成员会话和定时唤醒**。本机已多次实测（v1.5.0→v1.5.1、v1.5.2→v1.5.3），`MuningRing` 的数据始终保留。
+- 在 **插件** 页移除/重装，或在面板点「更新到 vX」，只替换插件代码；**不会删除或改写公司目录、台账、成员会话和定时唤醒**。
 - 不要将 `companiesRoot` 指向插件源码/安装目录，也不要把公司台账提交到 Git 仓库。
 - `~/.dsh/agent-company/` 存更新状态和可选的飞书桥配置，同样不随插件更新删除。
 - 动插件前仍建议备份 `~/Documents/AgentCompanies/`（或在面板「导出公司包」）。**同一家公司同一时间只让一台主机运行**，重装/升级也一样。
@@ -147,8 +148,8 @@ node --test *.test.js
 
 ## English
 
-**Agent Company** is a self-use DSH bundle for running a persistent multi-session AI company in DeepSeek Harness. The repository is synced directly between two machines on GitHub; it is not submitted to community plugin directories or npm.
+**Agent Company** is a self-hostable, open-source DSH bundle for running a persistent multi-session AI company in DeepSeek Harness. It is distributed from GitHub and does not require npm. The plugin contains no real company, server or employee data.
 
-First-time setup on the second machine: enable **Custom plugin indexes** in DSH, add the Git repository URL `https://github.com/FoldingSpaceIntelligence/dsh-agent-company` under **Discover**, and install **Agent Company**. For later upgrades, open the **Company** panel and click **Check for updates**, then **Update to vX.Y.Z**. DSH's plugin manager replaces the commit-pinned Git copy and HMR reloads the plugin and page automatically. No package files are passed around.
+First-time setup on a new machine: enable **Custom plugin indexes** in DSH, add the Git repository URL `https://github.com/FoldingSpaceIntelligence/dsh-agent-company` under **Discover**, and install **Agent Company**. For later upgrades, open the **Company** panel and click **Check for updates**, then **Update to vX.Y.Z**. DSH's plugin manager replaces the commit-pinned Git copy and HMR reloads the plugin and page automatically. No package files are passed around.
 
 The repository root is both the DSH bundle and a format-1 index (`index.json`). The updater does not poll or auto-update in the background; it only checks when you click. MIT licensed. See [docs/RELEASING.md](docs/RELEASING.md) for the maintainer release checklist.

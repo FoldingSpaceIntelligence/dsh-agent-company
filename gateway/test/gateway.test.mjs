@@ -9,7 +9,7 @@ async function fixture(t, options = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ucn-gateway-'))
   t.after(() => { assert.match(path.basename(dir), /^ucn-gateway-/); fs.rmSync(dir, { recursive: true, force: true }) })
   const dataFile = path.join(dir, 'state.json')
-  const gateway = createGateway({ dataFile, devAuth: true, networkName: 'Test Context Network', ...options })
+  const gateway = createGateway({ dataFile, devAuth: true, ...options })
   const address = await gateway.listen(0)
   t.after(() => gateway.close())
   const base = `http://127.0.0.1:${address.port}`
@@ -23,8 +23,7 @@ async function fixture(t, options = {}) {
   return { gateway, dataFile, base, api }
 }
 
-async function enroll(api, agentId, companyName, displayName) {
-  const started = await api('POST', '/v1/auth/feishu/start', { agentId, companyName })
+async function approveStarted(api, started, displayName) {
   assert.equal(started.status, 200, JSON.stringify(started.data))
   assert.equal(started.data.provider, 'feishu-dev')
   assert.match(started.data.verificationUrl, /\/auth\/dev\/flow_/)
@@ -38,72 +37,122 @@ async function enroll(api, agentId, companyName, displayName) {
   assert.equal(polled.status, 200)
   assert.equal(polled.data.status, 'approved')
   assert.match(polled.data.token, /^ucn_/)
-  return { flowId: started.data.flowId, token: polled.data.token, member: polled.data.member, network: polled.data.network }
+  return { flowId: started.data.flowId, token: polled.data.token, member: polled.data.member, network: polled.data.network, owner: polled.data.owner }
 }
 
-test('two Agent companies and their human owners enroll, see each other and exchange context without leaking secrets', async t => {
+async function createNetwork(api, agentId, companyName, displayName, networkName) {
+  const started = await api('POST', '/v1/auth/feishu/start', { agentId, companyName, action: 'create', networkName })
+  return approveStarted(api, started, displayName)
+}
+
+async function joinNetwork(api, agentId, companyName, displayName, inviteCode) {
+  const started = await api('POST', '/v1/auth/feishu/start', { agentId, companyName, action: 'join', inviteCode })
+  return approveStarted(api, started, displayName)
+}
+
+async function invite(api, token, label = 'Partner invite') {
+  const response = await api('POST', '/v1/networks/invites', { label }, token)
+  assert.equal(response.status, 200, JSON.stringify(response.data))
+  assert.match(response.data.code, /^inv_/)
+  return response.data
+}
+
+test('a gateway starts empty; a verified company creates a network, invites another company, and each network is isolated', async t => {
   const { gateway, dataFile, api } = await fixture(t)
   const health = await api('GET', '/v1/health')
   assert.equal(health.status, 200)
   assert.equal(health.data.auth.configured, true)
   assert.equal(health.data.auth.provider, 'feishu-dev')
-  assert.match(health.data.network.id, /^net_/)
-  const one = await enroll(api, 'agent_company_alpha', 'Alpha Company', 'Alice Owner')
-  const two = await enroll(api, 'agent_company_beta', 'Beta Studio', 'Bob Owner')
-  assert.notEqual(one.member.id, two.member.id)
-  assert.equal(one.member.kind, 'organization')
-  assert.equal(one.member.scopes.includes('context:write'), true)
-  assert.ok(one.network.id)
-  const me = await api('GET', '/v1/me', undefined, one.token)
+  assert.equal(health.data.counts.networks, 0)
+  assert.equal('network' in health.data, false, 'health does not advertise an operator-owned default network')
+  assert.equal(gateway.state.networks.length, 0)
+  assert.equal((await api('POST', '/v1/auth/feishu/start', { agentId: 'agent_company_alpha', companyName: 'Alpha Company' })).status, 400, 'creating or joining must be explicit')
+
+  const alpha = await createNetwork(api, 'agent_company_alpha', 'Alpha Company', 'Alice Owner', 'Hardware Circle')
+  assert.match(alpha.network.id, /^net_/)
+  assert.equal(alpha.network.name, 'Hardware Circle')
+  assert.equal(alpha.member.networkRole, 'admin')
+  const duplicateCreate = await createNetwork(api, 'agent_company_alpha', 'Alpha Company', 'Alice Owner', 'Another Circle')
+  assert.notEqual(duplicateCreate.network.id, alpha.network.id, 'a separate create action makes a separate network')
+  assert.equal((await api('GET', '/v1/health')).data.counts.networks, 2)
+  const secondNetworkOrg = await (async () => {
+    // A fresh company (not an admin token) joins nothing until invited; it can create its own independent network.
+    return createNetwork(api, 'agent_company_gamma', 'Gamma Lab', 'Gina Owner', 'Services Circle')
+  })()
+  assert.notEqual(secondNetworkOrg.network.id, alpha.network.id)
+
+  const invitation = await invite(api, alpha.token, 'Beta invitation')
+  const savedAfterInvite = fs.readFileSync(dataFile, 'utf8')
+  assert.equal(savedAfterInvite.includes(invitation.code), false, 'raw invite code is never persisted')
+  const beta = await joinNetwork(api, 'agent_company_beta', 'Beta Studio', 'Bob Owner', invitation.code)
+  assert.equal(beta.network.id, alpha.network.id)
+  assert.equal(beta.member.kind, 'organization')
+  assert.equal(beta.member.networkRole, 'member')
+  assert.equal(beta.network.name, 'Hardware Circle')
+  assert.equal((await api('POST', '/v1/networks/invites', { label: 'not admin' }, beta.token)).status, 403)
+  assert.equal((await api('POST', '/v1/auth/feishu/start', { agentId: 'agent_company_delta', companyName: 'Delta', action: 'join', inviteCode: invitation.code })).status, 410, 'an invite is single-use')
+  assert.equal((await api('POST', '/v1/auth/feishu/start', { agentId: 'agent_company_delta', companyName: 'Delta', action: 'join', inviteCode: 'inv_not-real' })).status, 410)
+
+  const me = await api('GET', '/v1/me', undefined, alpha.token)
+  assert.equal(me.data.network.name, 'Hardware Circle')
   assert.equal(me.data.me.name, 'Alpha Company')
+  assert.equal(me.data.me.networkRole, 'admin')
   assert.equal(me.data.owner.name, 'Alice Owner')
-  const before = await api('GET', '/v1/directory', undefined, one.token)
-  assert.equal(before.data.members.length, 4, 'two organizations and their two human owners')
-  assert.equal(before.data.members.filter(member => member.kind === 'human').length, 2)
+  const directory = await api('GET', '/v1/directory', undefined, alpha.token)
+  assert.equal(directory.data.members.length, 4, 'two organizations and their two human owners')
+  assert.equal(directory.data.members.filter(member => member.kind === 'human').length, 2)
 
   const pushed = await api('POST', '/v1/context', { items: [
     { key: 'profile', kind: 'profile', title: 'Alpha Company', content: 'Builds context infrastructure. Public contact: hello@example.test', tags: ['agent-company', 'infrastructure'] },
     { key: 'need', kind: 'need', title: 'Need firmware power measurements', content: 'Want measured sleep current for ESP32-C3 badge.', tags: ['hardware'] },
-  ] }, one.token)
+  ] }, alpha.token)
   assert.equal(pushed.status, 200)
   assert.equal(pushed.data.stored.length, 2)
-  assert.equal(pushed.data.stored[0].sourceMemberId, one.member.id)
-  const other = await api('POST', '/v1/context', { items: [{ key: 'offer', kind: 'offer', title: 'Retail distribution', content: 'Can distribute across three stores.', tags: ['retail'] }] }, two.token)
+  assert.equal(pushed.data.stored[0].sourceMemberId, alpha.member.id)
+  const other = await api('POST', '/v1/context', { items: [{ key: 'offer', kind: 'offer', title: 'Retail distribution', content: 'Can distribute across three stores.', tags: ['retail'] }] }, beta.token)
   assert.equal(other.status, 200)
-  const readByTwo = await api('GET', '/v1/context', undefined, two.token)
+  const readByTwo = await api('GET', '/v1/context', undefined, beta.token)
   assert.equal(readByTwo.data.items.length, 3)
-  assert.ok(readByTwo.data.items.some(item => item.sourceMemberId === one.member.id))
-  const upsert = await api('POST', '/v1/context', { items: [{ key: 'profile', kind: 'profile', title: 'Alpha v2', content: 'Updated shared profile', tags: [] }] }, one.token)
+  assert.ok(readByTwo.data.items.some(item => item.sourceMemberId === alpha.member.id))
+  const upsert = await api('POST', '/v1/context', { items: [{ key: 'profile', kind: 'profile', title: 'Alpha v2', content: 'Updated shared profile', tags: [] }] }, alpha.token)
   assert.equal(upsert.data.stored[0].id, pushed.data.stored[0].id, 'same member+key updates one item')
-  const link = await api('POST', '/v1/links', { toMemberId: two.member.id, relation: 'collaborates_with', note: 'Hardware + distribution' }, one.token)
+  const link = await api('POST', '/v1/links', { toMemberId: beta.member.id, relation: 'collaborates_with', note: 'Hardware + distribution' }, alpha.token)
   assert.equal(link.status, 200)
-  assert.equal(link.data.link.fromMemberId, one.member.id)
-  assert.equal(link.data.link.toMemberId, two.member.id)
-  const message = await api('POST', '/v1/messages', { toMemberId: two.member.id, subject: 'Power test', body: 'Can we measure together?' }, one.token)
+  assert.equal(link.data.link.fromMemberId, alpha.member.id)
+  assert.equal(link.data.link.toMemberId, beta.member.id)
+  const message = await api('POST', '/v1/messages', { toMemberId: beta.member.id, subject: 'Power test', body: 'Can we measure together?' }, alpha.token)
   assert.equal(message.status, 200)
-  const inbox = await api('GET', '/v1/messages', undefined, two.token)
+  const inbox = await api('GET', '/v1/messages', undefined, beta.token)
   assert.equal(inbox.data.messages.at(-1).body, 'Can we measure together?')
-  const overview = await api('GET', '/v1/overview', undefined, two.token)
+  const overview = await api('GET', '/v1/overview', undefined, beta.token)
   assert.equal(overview.status, 200)
   assert.equal(overview.data.items.length, 3)
   assert.equal(overview.data.members.length, 4)
   assert.equal(overview.data.owner.name, 'Bob Owner')
 
+  // The Gamma network's token can only see its own network; it cannot infer or touch Hardware Circle members/items.
+  const gammaOverview = await api('GET', '/v1/overview', undefined, secondNetworkOrg.token)
+  assert.equal(gammaOverview.data.network.id, secondNetworkOrg.network.id)
+  assert.equal(gammaOverview.data.members.length, 2)
+  assert.equal(gammaOverview.data.items.length, 0)
+  assert.equal((await api('GET', '/v1/context', undefined, secondNetworkOrg.token)).data.items.length, 0)
+  assert.equal((await api('POST', '/v1/messages', { toMemberId: alpha.member.id, body: 'cross-tenant attempt' }, secondNetworkOrg.token)).status, 404)
+  assert.equal((await api('POST', '/v1/links', { toMemberId: alpha.member.id, relation: 'collaborates_with' }, secondNetworkOrg.token)).status, 404)
+
   const saved = fs.readFileSync(dataFile, 'utf8')
-  assert.equal(saved.includes(one.token), false, 'raw company bearer is hashed on disk')
-  assert.equal(saved.includes(two.token), false)
+  assert.equal(saved.includes(alpha.token), false, 'raw company bearer is hashed on disk')
+  assert.equal(saved.includes(beta.token), false)
   assert.equal(saved.includes('Alice Owner'), true, 'display name is allowed public profile context')
   assert.equal(saved.includes('developer-should-not-leak'), false)
-  const denial = await api('POST', '/v1/messages', { toMemberId: one.member.id, body: 'no token' })
-  assert.equal(denial.status, 401)
-  const wrongToken = await api('POST', '/v1/links', { toMemberId: one.member.id, relation: 'collaborates_with' }, 'ucn_not-a-real-token')
-  assert.equal(wrongToken.status, 401)
+  assert.equal((await api('POST', '/v1/messages', { toMemberId: alpha.member.id, body: 'no token' })).status, 401)
+  assert.equal((await api('POST', '/v1/links', { toMemberId: alpha.member.id, relation: 'collaborates_with' }, 'ucn_not-a-real-token')).status, 401)
 })
 
 test('approval and todo notifications are deduplicated, queued for a paired passport and acknowledge idempotently', async t => {
   const { api, dataFile } = await fixture(t)
-  const alpha = await enroll(api, 'agent_company_alpha', 'Alpha Company', 'Alice Owner')
-  const beta = await enroll(api, 'agent_company_beta', 'Beta Studio', 'Bob Owner')
+  const alpha = await createNetwork(api, 'agent_company_alpha', 'Alpha Company', 'Alice Owner', 'Test Network')
+  const invitation = await invite(api, alpha.token, 'Beta invitation')
+  const beta = await joinNetwork(api, 'agent_company_beta', 'Beta Studio', 'Bob Owner', invitation.code)
   assert.equal((await api('GET', '/v1/passport/notifications')).status, 401)
   const queued = await api('POST', '/v1/notifications', { kind: 'approval', title: '审批：是否发布 v2?', body: '请查看公司面板；本条只通知，不包含审批答复。', refId: 'ask-1', dedupeKey: 'ask:ask-1:open' }, alpha.token)
   assert.equal(queued.status, 200)
@@ -147,18 +196,18 @@ test('strict validation: no silent production mock auth, bounded inputs and unkn
   const base = `http://127.0.0.1:${address.port}`
   const health = await (await fetch(`${base}/v1/health`)).json()
   assert.equal(health.auth.configured, false)
-  const start = await fetch(`${base}/v1/auth/feishu/start`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ agentId: 'agent_1234', companyName: 'Test' }) })
+  assert.equal(health.counts.networks, 0)
+  const start = await fetch(`${base}/v1/auth/feishu/start`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ agentId: 'agent_1234', companyName: 'Test', action: 'create', networkName: 'Test Network' }) })
   assert.equal(start.status, 503)
   assert.match((await start.json()).error, /飞书鉴权尚未配置/)
   assert.equal((await fetch(`${base}/auth/dev/flow_deadbeef`)).status, 404)
   assert.equal((await fetch(`${base}/v1/does-not-exist`)).status, 401)
 
   const dev = await fixture(t)
-  const started = await dev.api('POST', '/v1/auth/feishu/start', { agentId: 'agent_1234', companyName: 'Test' })
-  const approved = await dev.api('POST', `/auth/dev/${started.data.flowId}/approve`, { displayName: 'Test Owner' }, undefined, true)
-  assert.equal(approved.status, 200)
-  const poll = await dev.api('GET', `/v1/auth/feishu/poll?flowId=${started.data.flowId}`)
-  const token = poll.data.token
+  assert.equal((await dev.api('POST', '/v1/auth/feishu/start', { agentId: 'agent_1234', companyName: 'Test', action: 'create', networkName: '' })).status, 400)
+  assert.equal((await dev.api('POST', '/v1/auth/feishu/start', { agentId: 'agent_1234', companyName: 'Test', action: 'join', inviteCode: 'not-real' })).status, 410)
+  const created = await createNetwork(dev.api, 'agent_1234', 'Test', 'Test Owner', 'Test Network')
+  const token = created.token
   for (const body of [
     { items: [] },
     { items: [{ key: 'x', kind: 'secret', title: 'x', content: 'x' }] },
@@ -171,5 +220,4 @@ test('strict validation: no silent production mock auth, bounded inputs and unkn
   assert.equal((await dev.api('POST', '/v1/links', { toMemberId: 'org_does_not_exist', relation: 'collaborates_with' }, token)).status, 404)
   assert.equal((await dev.api('GET', '/v1/does-not-exist', undefined, token)).status, 404)
   assert.equal((await dev.api('POST', '/v1/context', { items: [{ key: 'profile', kind: 'profile', title: 'x', content: 'x', tags: Array(13).fill('x') }] }, token)).status, 400)
-  assert.equal((await dev.api('GET', `/v1/auth/feishu/poll?flowId=${started.data.flowId}`)).data.status, 'approved', 'polling is idempotent while flow is valid')
 })

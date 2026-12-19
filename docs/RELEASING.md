@@ -60,6 +60,6 @@ node scripts/release.mjs --push     # 真正发布
 - 更新按钮只对**固定提交的 Git 安装**有效；`link:`、npm、本地压缩包都不支持。
 - 插件代码位于 DSH profile 的 `node_modules`；公司数据默认在 `~/Documents/AgentCompanies/`，两者物理分离。更新/重装插件不会删除公司数据。
 - 如果在插件页看到两个「Agent 公司」：旧版（v1.4.x，短描述，没有「检查更新」）与新组织版（长描述，含手动更新）不要同时启用。关闭/移除旧包，只保留 `@foldingspaceintelligence/dsh-agent-company`，然后刷新或重开 DSH。
-- 从旧个人仓库（旧包名 `@mootingmozart/dsh-agent-company`）或旧 `link:` 安装迁过来时，包名和/或 Git 来源变了，DSH 会拒绝直接按钮更新；请先从插件页移除旧包，再从本仓库索引重装一次。
+- 从旧个人仓库或旧的 `link:` 安装迁过来时，包名和/或 Git 来源变了，DSH 会拒绝直接按钮更新；请先从插件页移除旧包，再从本仓库索引重装一次。
 
 > 这个仓库不参与社区目录；**`index.json` 是更新按钮唯一读取的版本清单**。

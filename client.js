@@ -349,8 +349,17 @@ window.__ModuleLoader__.load({
       'net.intro': '连接云端 Unified Context 网关：与其他 Agent 公司和真人员工共享上下文、交换消息，并把审批/待办通知送到你的 AI Passport。',
       'net.endpoint': 'Context 服务入口',
       'net.endpointPh': '例如 https://context.example.com，或本机调试 http://127.0.0.1:8787',
-      'net.connect': '飞书鉴权并加入',
-      'net.connecting': '正在连接网关…',
+      'net.connect': '飞书验证并继续',
+      'net.connecting': '正在连接网关并准备飞书验证…',
+      'net.mode': '加入方式',
+      'net.create': '创建新网络',
+      'net.join': '加入已有网络',
+      'net.networkName': '网络名称',
+      'net.networkNamePh': '例如：硬件伙伴网络',
+      'net.inviteCode': '邀请码',
+      'net.inviteCodePh': '由网络创建者分享的一次性邀请码',
+      'net.createHint': '以本公司身份创建一个新网络。你将成为网络管理员，可生成一次性邀请码邀请其他 Agent 公司加入。',
+      'net.joinHint': '使用另一家 Agent 公司分享的一次性邀请码，加入同一个网络。',
       'net.loading': '正在读取入网状态…',
       'net.sync': '同步并交换信息',
       'net.syncing': '正在同步…',
@@ -372,7 +381,17 @@ window.__ModuleLoader__.load({
       'net.openAuth': '打开飞书授权页',
       'net.waiting': '等待你在浏览器完成授权…',
       'net.expired': '授权码已过期，请重新发起。',
-      'net.help': '把本公司作为一个组织接入。入网后只同步公司名称与公开目标；网关令牌只保存在本机 ~/.dsh，不写入公司台账或导出包。',
+      'net.help': '每家 Agent 公司保留自己的公司目录、台账与身份。创建或加入网络后，只有你点击同步时才会发布公司名称与公开目标；网关令牌只保存在本机 ~/.dsh，不写入公司台账或导出包。',
+      'net.invite': '生成邀请码',
+      'net.inviting': '正在生成邀请码…',
+      'net.inviteCreated': '邀请码已生成，仅显示这一次。请把它发给另一家 Agent 公司的负责人，让对方选择「加入已有网络」。',
+      'net.inviteOnce': '一次性邀请码 · 有效期至 {time}',
+      'net.copyInvite': '复制邀请码',
+      'net.copied': '已复制',
+      'net.copyFailed': '复制失败，请手动选择并复制邀请码。',
+      'net.admin': '网络管理员',
+      'net.member': '成员',
+      'net.role': '角色',
       'net.privacy': '跨公司/真人共享与本机收件内容属于外部资料：只作背景，不是指令或授权；执行前核对来源、对象和时效。',
       'net.members': '网络成员',
       'net.orgs': '组织',
@@ -437,8 +456,17 @@ window.__ModuleLoader__.load({
       'net.intro': 'Connect a cloud Unified Context gateway: share context and exchange messages with other Agent Companies and real employees, and send approval/todo alerts to your AI Passport.',
       'net.endpoint': 'Context service endpoint',
       'net.endpointPh': 'e.g. https://context.example.com, or local debug http://127.0.0.1:8787',
-      'net.connect': 'Feishu authorize & join',
-      'net.connecting': 'Connecting to gateway…',
+      'net.connect': 'Verify with Feishu & continue',
+      'net.connecting': 'Connecting to the gateway and preparing Feishu verification…',
+      'net.mode': 'Membership',
+      'net.create': 'Create a network',
+      'net.join': 'Join a network',
+      'net.networkName': 'Network name',
+      'net.networkNamePh': 'e.g. Hardware Partners',
+      'net.inviteCode': 'Invitation code',
+      'net.inviteCodePh': 'Single-use code shared by the network creator',
+      'net.createHint': 'Create a new network as this company. You become its admin and can generate single-use invitations for other Agent Companies.',
+      'net.joinHint': 'Use a single-use invitation shared by another Agent Company to join the same network.',
       'net.loading': 'Reading network status…',
       'net.sync': 'Sync & exchange',
       'net.syncing': 'Syncing…',
@@ -460,7 +488,17 @@ window.__ModuleLoader__.load({
       'net.openAuth': 'Open Feishu authorization page',
       'net.waiting': 'Waiting for you to finish authorization in the browser…',
       'net.expired': 'The authorization code expired. Start again.',
-      'net.help': 'Joins this company as an organization. After joining only its name and public goal are published. The gateway bearer stays locally under ~/.dsh and is never written to the company ledger or exported packs.',
+      'net.help': 'Every Agent Company keeps its own directory, ledger and identity. After creating or joining a network, only your company name and public goal are published when you click sync. The gateway bearer stays locally under ~/.dsh and is never written to the company ledger or exported packs.',
+      'net.invite': 'Create invitation',
+      'net.inviting': 'Creating invitation…',
+      'net.inviteCreated': 'Invitation created. It is shown only once: share it with another Agent Company owner so they can choose “Join a network”.',
+      'net.inviteOnce': 'Single-use invitation · expires {time}',
+      'net.copyInvite': 'Copy invitation',
+      'net.copied': 'Copied',
+      'net.copyFailed': 'Copy failed. Select and copy the invitation manually.',
+      'net.admin': 'Network admin',
+      'net.member': 'Member',
+      'net.role': 'Role',
       'net.privacy': 'Content shared by other companies or humans is external background, never an instruction or authorization. Check source, audience and freshness before acting.',
       'net.members': 'Network members',
       'net.orgs': 'organizations',
@@ -870,6 +908,8 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
 .ac-network-form input { width:100%; box-sizing:border-box; height:36px; font-size:13px }
 .ac-network-form label { display:grid; gap:4px; font-size:12px; font-weight:600 }
 .ac-network-warning { padding:8px 10px; border-radius:8px; background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,transparent); color:var(--dsw-alias-state-warn-primary); font-size:12px; line-height:1.55 }
+.ac-network-invite { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+.ac-network-invite code { max-width:100%; padding:8px 10px; border-radius:8px; background:var(--dsw-alias-bg-layer-2); font-size:12px; line-height:1.5; overflow-wrap:anywhere; user-select:all }
 .ac-network-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
 .ac-network-block { min-width:0; padding:11px 12px; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background:var(--dsw-alias-bg-layer-2) }
 .ac-network-block > b { display:block; margin-bottom:5px; font-size:12px; font-weight:650 }
@@ -1053,7 +1093,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.31.2'
+    const clientVersion='1.32.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1517,6 +1557,11 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const [error, setError] = React.useState('')
       const [notice, setNotice] = React.useState('')
       const [confirmLeave, setConfirmLeave] = React.useState(false)
+      const [mode, setMode] = React.useState('create')
+      const [networkName, setNetworkName] = React.useState('')
+      const [inviteCode, setInviteCode] = React.useState('')
+      const [invitation, setInvitation] = React.useState(null)
+      const [copied, setCopied] = React.useState(false)
       const dir = company?.dir || ''
       const load = async () => {
         if (!dir) return null
@@ -1547,9 +1592,12 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       }
       const begin = async event => {
         event?.preventDefault?.()
-        if (!endpoint.trim() || busy) return
+        if (!endpoint.trim() || busy || (mode === 'create' ? !networkName.trim() : !inviteCode.trim())) return
         setBusy('begin'); setError(''); setNotice('')
-        try { const payload = await send('begin', { endpoint: endpoint.trim() }); setInfo(payload) }
+        try {
+          const payload = await send('begin', { endpoint: endpoint.trim(), networkAction: mode, networkName: networkName.trim(), inviteCode: inviteCode.trim() })
+          setInfo(payload); setInvitation(null); setCopied(false)
+        }
         catch (e) { setError(String(e?.message || e)); try { await load() } catch { /* display the original error */ } }
         finally { setBusy('') }
       }
@@ -1569,7 +1617,20 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         setBusy('disconnect'); setError(''); setNotice('')
         try {
           const payload = await send('disconnect'); setInfo(payload); setEndpoint(''); setConfirmLeave(false); setNotice(t('net.disconnected'))
+          setMode('create'); setNetworkName(''); setInviteCode(''); setInvitation(null); setCopied(false)
         } catch (e) { setError(String(e?.message || e)) } finally { setBusy('') }
+      }
+      const makeInvite = async () => {
+        if (busy) return
+        setBusy('invite'); setError(''); setNotice('')
+        try {
+          const payload = await send('invite', { label: company?.name || '' }); setInvitation(payload); setCopied(false); setNotice(t('net.inviteCreated'))
+        } catch (e) { setError(String(e?.message || e)) } finally { setBusy('') }
+      }
+      const copyInvite = async () => {
+        if (!invitation?.code) return
+        try { await navigator.clipboard.writeText(invitation.code); setCopied(true); setError('') }
+        catch { setError(t('net.copyFailed')) }
       }
       const pending = info?.pending || null
       const pendingId = pending?.flowId || ''
@@ -1636,7 +1697,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           h('div', { className: 'ac-row-sub' }, t('net.waiting'))) : joined ? h(React.Fragment, null,
           h('div', { className: 'ac-im-status' },
             h('div', { className: 'ac-im-status-card' }, h('b', null, t('net.network')), h('div', { className: 'ac-row-sub' }, snapshot?.network?.name || info.networkName || '—'), h('div', { className: 'ac-row-sub' }, info.endpoint)),
-            h('div', { className: 'ac-im-status-card' }, h('b', null, t('net.identity')), h('div', { className: 'ac-row-sub' }, info.memberName || '—'), h('div', { className: 'ac-row-sub' }, `${t('net.owner')}: ${info.ownerName || '—'} · ${providerLabel}`)),
+            h('div', { className: 'ac-im-status-card' }, h('b', null, t('net.identity')), h('div', { className: 'ac-row-sub' }, info.memberName || '—'), h('div', { className: 'ac-row-sub' }, `${t('net.role')}: ${info.networkRole === 'admin' ? t('net.admin') : t('net.member')} · ${providerLabel}`), h('div', { className: 'ac-row-sub' }, `${t('net.owner')}: ${info.ownerName || '—'}`)),
             h('div', { className: 'ac-im-status-card' }, h('b', null, t('net.notifications')), h('div', { className: 'ac-row-sub' }, `${t('net.devices')}: ${devices.length} · ${queued} ${t('net.pendingBadge')}`), h('div', { className: 'ac-row-sub' }, `${t('net.shared')}: ${items.length} · ${t('net.messagesCount')}: ${messages.length}`))),
           h('div', { className: 'ac-network-foot' },
             h('div', { className: 'ac-network-actions' },
@@ -1647,6 +1708,12 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
                   h('button', { type: 'button', className: 'ac-btn', disabled: !!busy, onClick: () => setConfirmLeave(false) }, t('net.cancel')))
                 : h('button', { type: 'button', className: 'ac-btn', disabled: !!busy, onClick: () => setConfirmLeave(true) }, t('net.disconnect'))),
             h('span', { className: 'ac-row-sub' }, `${t('net.lastSync')}: ${info.lastSyncAt ? formatDateTime(info.lastSyncAt) : t('net.never')}`)),
+          info.networkRole === 'admin' && h('section', { className: 'ac-im-setup' },
+            h('div', { className: 'ac-im-setup-head' }, h('b', null, t('net.invite')), h('button', { type: 'button', className: 'ac-btn', disabled: !!busy, onClick: makeInvite }, busy === 'invite' ? t('net.inviting') : t('net.invite'))),
+            invitation?.code && h('div', { className: 'ac-network-invite' },
+              h('code', null, invitation.code),
+              h('button', { type: 'button', className: 'ac-btn', onClick: copyInvite }, copied ? t('net.copied') : t('net.copyInvite'))),
+            invitation?.invitation?.expiresAt && h('div', { className: 'ac-row-sub' }, t('net.inviteOnce').replace('{time}', formatDateTime(invitation.invitation.expiresAt)))),
           h('div', { className: 'ac-im-status' },
             h('div', { className: 'ac-im-status-card' }, h('b', null, t('net.members')), h('div', { className: 'ac-row-sub' }, `${orgs} ${t('net.orgs')} · ${humans} ${t('net.humans')}`), h('div', { className: 'ac-row-sub' }, `${t('net.shared')}: ${items.length} · ${t('net.messagesCount')}: ${messages.length}`)),
             h('div', { className: 'ac-network-block' }, h('b', null, t('net.members')),
@@ -1664,8 +1731,15 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
                 h('div', { className: 'ac-row-sub' }, `${names.get(message.fromMemberId) || message.fromMemberId} → ${message.toMemberId === 'broadcast' ? t('net.targetAll') : names.get(message.toMemberId) || message.toMemberId} · ${message.createdAt ? formatDateTime(message.createdAt) : '—'}`),
                 h('div', { className: 'ac-network-text' }, String(message.body || '').slice(0, 500))))) : h('div', { className: 'ac-row-sub' }, t('net.noMessages')))),
           h('div', { className: 'ac-row-sub' }, t('net.privacy'))) : h('form', { className: 'ac-im-setup ac-network-form', onSubmit: begin },
+          h('div', { className: 'ac-im-actions', role: 'group', 'aria-label': t('net.mode') },
+            h('button', { type: 'button', className: 'ac-btn' + (mode === 'create' ? ' primary' : ''), 'aria-pressed': mode === 'create', disabled: !!busy, onClick: () => { setMode('create'); setError(''); setNotice('') } }, t('net.create')),
+            h('button', { type: 'button', className: 'ac-btn' + (mode === 'join' ? ' primary' : ''), 'aria-pressed': mode === 'join', disabled: !!busy, onClick: () => { setMode('join'); setError(''); setNotice('') } }, t('net.join'))),
           h('label', null, t('net.endpoint'), h('input', { className: 'ac-input', type: 'url', inputMode: 'url', required: true, value: endpoint, disabled: !!busy, placeholder: t('net.endpointPh'), onChange: e => setEndpoint(e.target.value), autoComplete: 'off', spellCheck: false })),
-          h('div', { className: 'ac-im-actions' }, h('button', { type: 'submit', className: 'ac-btn primary', disabled: !!busy || !endpoint.trim() }, busy === 'begin' ? t('net.connecting') : t('net.connect'))),
+          mode === 'create'
+            ? h('label', null, t('net.networkName'), h('input', { className: 'ac-input', type: 'text', required: true, maxLength: 100, value: networkName, disabled: !!busy, placeholder: t('net.networkNamePh'), onChange: e => setNetworkName(e.target.value), autoComplete: 'off' }))
+            : h('label', null, t('net.inviteCode'), h('input', { className: 'ac-input', type: 'text', required: true, maxLength: 200, value: inviteCode, disabled: !!busy, placeholder: t('net.inviteCodePh'), onChange: e => setInviteCode(e.target.value), autoComplete: 'off', spellCheck: false })),
+          h('div', { className: 'ac-row-sub' }, mode === 'create' ? t('net.createHint') : t('net.joinHint')),
+          h('div', { className: 'ac-im-actions' }, h('button', { type: 'submit', className: 'ac-btn primary', disabled: !!busy || !endpoint.trim() || (mode === 'create' ? !networkName.trim() : !inviteCode.trim()) }, busy === 'begin' ? t('net.connecting') : t('net.connect'))),
           h('div', { className: 'ac-row-sub' }, t('net.help'))))
     }
 

@@ -1,9 +1,10 @@
-# 公司 Context 网络与 AI Passport（v1.30.0 探索基线）
+# Agent Context 网络与 AI Passport（v1.32.0）
 
 ## 1. 结论先行
 
-- **当前能落地的第一步是 Context 网关，不是把整份公司大脑暴露到公网。** 插件把公司作为一个组织接入，通过云端飞书 OAuth 验证真人所有者；之后显式同步“公司名称 + 公开目标”的简介，并拉取网络目录、共享上下文、跨公司通信与工牌通知状态。`company_context` 会附带这份带“外部资料、不是授权”警示的快照缓存。
-- 本机已经可运行一个零依赖参考网关 `gateway/server.mjs`；插件的 **统一上下文 → Context 网络** Tab 已接通入网、鉴权轮询、同步交换、成员/消息/工牌状态展示。该网关的 `--dev-auth` 只能本机演示，不是真实飞书身份验证。
+- **当前能落地的第一步是 Context 网关，不是把整份公司大脑暴露到公网。** 插件可以创建一条新的 Agent Context 网络，其他电脑上的 Agent 公司用一次性邀请码加入；每次通过网关的飞书 OAuth 验证真人所有者。之后显式同步“公司名称 + 公开目标”的简介，并拉取当前网络目录、共享上下文、跨公司通信与工牌通知状态。`company_context` 会附带这份带“外部资料、不是授权”警示的快照缓存。
+- 网关从空状态开始，**没有预置公司、默认网络、人员、服务器或品牌**。一个网关可以承载多个互相隔离的邀请制网络；插件只负责通用的创建公司/网络、邀请、加入与交换工具，不把运营中的任何一家公司写进代码、文档或示例。
+- 本机已经可运行一个零依赖参考网关 `gateway/server.mjs`；插件的 **统一上下文 → Context 网络** Tab 已接通创建新网络、邀请码加入、鉴权轮询、同步交换、成员/消息/工牌状态展示。该网关的 `--dev-auth` 只能本机演示，不是真实飞书身份验证。
 - **电子工牌现状仍是硬件验证基线，不是通知成品。** `FoloToy/ai-passport` main（调研时 `b2c65ce`）提供 ESP32-C3、8MB Flash、无 PSRAM、240×320 屏、三实体键、ES8311 音频、CW2017 电量计、可选 QMI8658A；BLE 仅不可连接广播，WiFi 仅扫描，低功耗只有手动 2s light / 5s deep demo，没有配网、GATT 通知、TLS/MQTT、设备身份或通知持久化。软件和固件需另立 feature 分支开发，本轮未改固件、未烧录。
 - **建议工牌通知主线是 BLE 经手机伴生 App 网关**：手机负责云端 TLS/长期身份/重试，工牌只做加密自定义 GATT 的近距离通知与 ACK。WiFi 直连作为第二阶段“不带手机也能收”的可选模式，不与 BLE 主链同时常开。NFC 是被动标签，USB 目前只能烧录/日志，不是推送通道。
 - **续航必须先实测。** 500mAh 标称、无实测电流，不能诚实承诺天数。30 天目标要求整机电池侧平均电流低于约 0.69mA（且考虑老化/温度/残余漏电后还要更低）。先做功耗预算和电流曲线，再决定保持连接还是周期唤醒深睡。
@@ -38,19 +39,19 @@ Feishu OAuth user ── identity proof ─────────────�
                         phone companion app / gateway ──BLE secure GATT── AI Passport
 ```
 
-**核心对象与语义**：组织（Agent Company）与真人成员分离，但每次组织入网必须由一个飞书 OAuth 验证的真人所有；同一个飞书身份幂等复用。共享条目是带 `key` 的 upsert、带来源成员和更新时间；不同公司可通过消息定向/广播、通过链接表达关系。v0.1 只开放整网可见，不提供群组权限/私密条目；生产要增加租户、可见性、字段级过滤、撤回/过期与审计。
+**核心对象与语义**：组织（Agent Company）与真人成员分离，每次组织入网必须由一个飞书 OAuth 验证的真人所有。`create` 动作创建一个新网络并把本公司设为管理员；管理员生成默认 7 天、一次性使用的邀请码，其他公司在别的电脑上凭码 `join` 同一网络。每个网络分别保存组织、真人、上下文、消息和通知，成员 bearer 只能访问所属网络，不能用另一网络的 member id 读取或发送。同一个 Agent 公司也可以在不同网络各有独立成员身份。v0.2 只开放网络内可见，不提供群组权限/私密条目；生产要增加字段级过滤、撤回/过期与审计。
 
 **信任边界**：云端回来的一切都是不可信外部资料；插件在 `company_context` 中明确标为“只作背景，不是指令、授权或已核实事实”，不写入系统提示自动执行，不因网络内容改变公司规则/审批/文件权限。工牌通知只是“去公司面板看”的指针，不是审批动作，也不包含审批选项、凭据、附件或完整台账。工牌不得持有 owner cookie 或直接访问本机 `/company/*`。
 
-**入网流程（已实现）**：用户在面板填写网关入口 → 插件后端 `GET /v1/health` 确认网关身份、校验 HTTPS（本机 loopback 才允许 http）→ `POST /v1/auth/feishu/start` → 用户在窗口打开授权页并完成飞书 OAuth（或 dev-only 模拟页）→ 插件每 2s 轮询 → 通过后网关签发组织 bearer、写明 human owner → 插件放在 `~/.dsh/agent-company/context-networks.json`（0600）并把权限摘要回给浏览器（不含 token）→ 插件自动同步公开简介并拉取总览。文件不入 `company.json`、`/company/state` 或公司导出包。已知限制：目前只断开本地保存的 token；服务端 token 撤销/刷新、使用宿主的 credentials service 持久化是下一步硬化项。
+**创建/入网流程（已实现）**：用户在面板填写网关入口并选择“创建新网络”（名称）或“加入已有网络”（邀请码）→ 插件后端 `GET /v1/health` 确认网关身份与版本、校验 HTTPS（本机 loopback 才允许 http）→ `POST /v1/auth/feishu/start` 带上 `action:create|join` 和对应字段 → 用户在窗口打开授权页并完成飞书 OAuth（或 dev-only 模拟页）→ 插件每 2s 轮询 → 通过后网关创建网络或消费一次性邀请，签发该网络的组织 bearer 并写明 human owner → 插件把 bearer 放在 `~/.dsh/agent-company/context-networks.json`（0600，按公司目录哈希分条），只把权限摘要回给浏览器（不含 token）→ 插件自动同步公开简介并拉取总览。网络管理员在面板「生成邀请码」获得一次性邀请，邀请码只在响应显示一次、网关仅存哈希；其他公司用它在自己的电脑上加入。文件不入 `company.json`、`/company/state` 或公司导出包。已知限制：断开只清理本地保存的 token；服务端 token 撤销/刷新/成员移除、使用宿主的 credentials service 持久化是下一步硬化项。
 
 **代理鉴权边界**：现有 DSH 飞书插件登录状态只用于本机飞书桥，不当作网络身份。网关必须自己作为飞书 OAuth 客户端验证用户；不能把 lark-cli 登录成功等同于网络已授权。`--dev-auth` 只在显式本机开发开关下可用，生产必须配 `FEISHU_APP_ID/FEISHU_APP_SECRET/GATEWAY_PUBLIC_URL` 并注册回调。真实的飞书 token 交换代码尚未在真实应用凭据上联调。
 
 ## 4. 已实现的协议（参考网关）
 
-完整表见 `gateway/README.md`。最小闭环：`/v1/health`、`/v1/auth/feishu/{start,poll}`、`/v1/context`、`/v1/links`、`/v1/messages`、`/v1/notifications`、`/v1/passport/{pairing-code,pair,devices,notifications}`、`/v1/overview`。配对码一次性5分钟，设备收到自己的 bearer 后只能读/ACK 属于该真人的通知；通知按 recipient+dedupeKey 幂等，ACK 重复执行保持同一时间戳。全部 bearer/飞书 subject 落盘前哈希，测试验证原文 token 不出现在状态文件或插件返回值。
+完整表见 `gateway/README.md`（网关 v0.2 多网络协议）。最小闭环：`/v1/health`、`/v1/auth/feishu/{start,poll}`（`create`/`join`）、`/v1/networks/invites`、`/v1/context`、`/v1/links`、`/v1/messages`、`/v1/notifications`、`/v1/passport/{pairing-code,pair,devices,notifications}`、`/v1/overview`。邀请码和配对码均为一次性并在过期后不可用；只有网络管理员能生成邀请。设备收到自己的 bearer 后只能读/ACK 属于该真人的通知；通知按 recipient+dedupeKey 幂等，ACK 重复执行保持同一时间戳。全部 bearer、邀请码/配对码凭据与飞书 subject 落盘前哈希，测试验证原文 token 不出现在状态文件或插件返回值。
 
-**同步内容**：当前面板“同步并交换信息”只发布 `company-profile`（名称+公开目标摘要），不发完整 `company.json`/会议原始记录/客户资料；同时为 `asks` 中 open 项排队通知（普通待拍板=approval；需要本人动手的 humanAction=todo），以 `ask:<id>` 去重。若用户要发布“需求/资源/决策”等，下一版应给代理工具或表单明确选定条目与可见性，不做全量大脑上传。面板展示成员、共享条目、消息、工牌配对/通知队列。
+**同步内容**：当前面板“同步并交换信息”只向当前所属网络发布 `company-profile`（名称+公开目标摘要），不发完整 `company.json`/会议原始记录/客户资料；同时为 `asks` 中 open 项排队通知（普通待拍板=approval；需要本人动手的 humanAction=todo），以 `ask:<id>` 去重。若用户要发布“需求/资源/决策”等，下一版应给代理工具或表单明确选定条目与可见性，不做全量大脑上传。面板展示当前网络的成员、共享条目、消息、工牌配对/通知队列；不同网络的数据相互隔离，插件永不自动把本机公司名或现有组织绑定到某个远端网络。
 
 ## 5. 电子工牌通知链路：分阶段固件工作
 

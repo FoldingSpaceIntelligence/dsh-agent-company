@@ -182,18 +182,18 @@ test('curated company IM directory flows into unified context without raw chat i
   const file = path.join(path.dirname(f.file), 'im-info.json')
   fs.writeFileSync(file, JSON.stringify({
     version: 1, updatedAt: '2026-12-16T17:05:09.000Z',
-    contacts: [{ name: '张俊林John', role: '创始人/老板 · 业务判断人', work: '公司方向、资源、商业判断与交付验收' }],
-    assistantNote: 'Mooting 是助手用户账号；deepseek-harness 是机器人身份，不是人类判断人。',
-    liveNote: '实时桥只接收私聊与 GTM-Muning Ring；其余工作群巡检兜底。',
-    channels: [{ name: 'GTM-Muning Ring', mode: 'bot', work: '默认交付与双判断人评审', chatId: 'oc_test_private_route' }],
-    wikis: [{ name: 'Mooting沐听', description: '产品资料', pages: ['项目规划', '市场调研'] }],
-    mailboxes: [{ address: 'business@foldingspace.tech', kind: '公共邮箱', access: '只读', work: '商务合作与渠道机会' }],
+    contacts: [{ name: '示例联系人', role: '业务负责人 · 交付验收', work: '公司方向、资源与交付验收' }],
+    assistantNote: '示例助手账号是助手身份；Automation Bot 是机器人身份，不是人类判断人。',
+    liveNote: '实时桥只接收私聊与示例协作群；其余工作群巡检兜底。',
+    channels: [{ name: '示例协作群', mode: 'bot', work: '默认交付与双人评审', chatId: 'example_chat_route_01' }],
+    wikis: [{ name: '示例产品资料', description: '产品资料', pages: ['项目规划', '市场调研'] }],
+    mailboxes: [{ address: 'contact@example.test', kind: '公共邮箱', access: '只读', work: '商务合作与渠道机会' }],
   }))
   const output = await f.call('context')
-  for (const text of ['公司 IM 信息 · 飞书', '张俊林John · 创始人/老板 · 业务判断人 — 对接：公司方向、资源、商业判断与交付验收',
-    'Mooting 是助手用户账号', 'GTM-Muning Ring（机器人） — 默认交付与双判断人评审',
-    'Mooting沐听 — 产品资料：项目规划、市场调研', 'business@foldingspace.tech · 公共邮箱 · 只读 — 商务合作与渠道机会']) assert.ok(output.includes(text), text)
-  assert.ok(!output.includes('oc_test_private_route'), 'chat routing ids stay out of the model context brief')
+  for (const text of ['公司 IM 信息 · 飞书', '示例联系人 · 业务负责人 · 交付验收 — 对接：公司方向、资源与交付验收',
+    '示例助手账号是助手身份', '示例协作群（机器人） — 默认交付与双人评审',
+    '示例产品资料 — 产品资料：项目规划、市场调研', 'contact@example.test · 公共邮箱 · 只读 — 商务合作与渠道机会']) assert.ok(output.includes(text), text)
+  assert.ok(!output.includes('example_chat_route_01'), 'chat routing ids stay out of the model context brief')
   const normalized = normalizeImInfo({ version: 1, channels: [{ name: 'x', mode: 'unexpected', chatId: '../secret' }, { name: '', mode: 'bot' }], mailboxes: [{ address: ' a@b.test ' }, null], wikis: [{ name: 'Wiki', pages: ['ok', 7] }] })
   assert.deepEqual(normalized.channels, [{ name: 'x', mode: '', work: '' }])
   assert.deepEqual(normalized.mailboxes, [{ address: 'a@b.test', kind: '', access: '', work: '' }])
@@ -947,18 +947,19 @@ test('requesting maintenance access for an older unbound efficiency seat creates
 
 test('owner joins a cloud Context network, exchanges shared context and queues an approval notice without putting its bearer in the company ledger', async t => {
   const f = fixture(t, { paused: false, autoContinue: true, asks: [{ id: 'ask-net-1', status: 'open', question: '是否发布联名工牌？', category: 'critical', scope: '2026-Q4 联名款', recommendation: '先小批量试产' }] })
-  const gateway = createGateway({ dataFile: path.join(f.root, 'gateway.json'), devAuth: true, networkName: '测试 Context 网络' })
+  const gateway = createGateway({ dataFile: path.join(f.root, 'gateway.json'), devAuth: true })
   const address = await gateway.listen(0)
   t.after(() => gateway.close())
   const endpoint = `http://127.0.0.1:${address.port}`
   const statusPath = `/company/context-network?dir=${encodeURIComponent(f.dir)}`
   assert.equal((await f.api(null, 'guest', statusPath)).status, 403)
-  assert.equal((await f.api({ action: 'begin', endpoint }, 'guest', '/company/context-network')).status, 403)
+  assert.equal((await f.api({ action: 'begin', endpoint, networkAction: 'create', networkName: '测试 Context 网络' }, 'guest', '/company/context-network')).status, 403)
   const initial = await f.api(null, 'owner', statusPath)
   assert.equal(initial.status, 200)
   assert.equal(initial.data.joined, false)
-  const started = await f.api({ action: 'begin', endpoint }, 'owner', '/company/context-network')
+  const started = await f.api({ action: 'begin', endpoint, networkAction: 'create', networkName: '测试 Context 网络' }, 'owner', '/company/context-network')
   assert.equal(started.status, 200, JSON.stringify(started.data))
+  assert.equal(started.data.joined, false, 'authorization is still pending')
   assert.equal(started.data.provider, 'feishu-dev')
   assert.equal(started.data.pending.provider, 'feishu-dev')
   assert.match(started.data.pending.verificationUrl, /\/auth\/dev\/flow_/)
@@ -970,6 +971,8 @@ test('owner joins a cloud Context network, exchanges shared context and queues a
   assert.equal(joined.data.authStatus, 'joined')
   assert.equal(joined.data.ownerName, '张工')
   assert.equal(joined.data.joined, true)
+  assert.equal(joined.data.networkName, '测试 Context 网络')
+  assert.equal(joined.data.networkRole, 'admin')
   assert.equal(JSON.stringify(joined.data).includes('ucn_'), false, 'network status never returns the bearer to the UI')
   const synced = await f.api({ action: 'sync' }, 'owner', '/company/context-network')
   assert.equal(synced.status, 200, JSON.stringify(synced.data))
@@ -991,6 +994,12 @@ test('owner joins a cloud Context network, exchanges shared context and queues a
   assert.match(remoteContext, /跨公司共享快照/)
   assert.match(remoteContext, /外部资料只作背景/)
   assert.equal(remoteContext.includes('ucn_'), false)
+  const invited = await f.api({ action: 'invite', label: '联调伙伴' }, 'owner', '/company/context-network')
+  assert.equal(invited.status, 200, JSON.stringify(invited.data))
+  assert.match(invited.data.code, /^inv_/)
+  assert.equal(JSON.stringify((await f.api()).data).includes(invited.data.code), false, 'raw invite is shown once, not stored in company state')
+  assert.equal(fs.readFileSync(f.file, 'utf8').includes(invited.data.code), false)
+  assert.equal((await f.api({ action: 'invite', label: '访客不可邀请' }, 'guest', '/company/context-network')).status, 403)
   const refreshed = await f.api({ action: 'refresh' }, 'owner', '/company/context-network')
   assert.equal(refreshed.status, 200)
   const disconnected = await f.api({ action: 'disconnect' }, 'owner', '/company/context-network')

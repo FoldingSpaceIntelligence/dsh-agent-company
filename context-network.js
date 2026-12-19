@@ -72,6 +72,7 @@ export function createContextNetwork({ credentialsFile, fetchImpl = fetch, timeo
     return {
       joined: Boolean(entry.token), endpoint: entry.endpoint || '', networkId: entry.networkId || null, networkName: entry.networkName || '',
       memberId: entry.memberId || null, memberName: entry.memberName || '', ownerName: entry.ownerName || '',
+      networkRole: entry.networkRole || 'member',
       provider: entry.provider || flow?.provider || entry.health?.provider || null, joinedAt: entry.joinedAt || null, lastSyncAt: entry.lastSyncAt || null,
       lastError: entry.lastError || '', overview: safeOverview(entry.overview), pending: flow,
       ...extra,
@@ -99,29 +100,39 @@ export function createContextNetwork({ credentialsFile, fetchImpl = fetch, timeo
     } finally { clearTimeout(timer) }
   }
 
-  async function begin(dir, { endpoint, companyName } = {}) {
+  async function begin(dir, { endpoint, companyName, action, networkName, inviteCode } = {}) {
     const normalized = normalizeContextEndpoint(endpoint)
     const entry = entryOf(dir)
     if (entry?.token) throw new Error('本公司已加入 Context 网络；如需重新鉴权，请先断开连接')
+    if (action !== 'create' && action !== 'join') throw new Error('请选择创建新网络或加入已有网络')
+    const cleanNetworkName = String(networkName || '').trim()
+    const cleanInviteCode = String(inviteCode || '').trim()
+    if (action === 'create' && (!cleanNetworkName || cleanNetworkName.length > 100)) throw new Error('网络名称限 1–100 字')
+    if (action === 'join' && (!cleanInviteCode || cleanInviteCode.length > 200)) throw new Error('请填写有效的网络邀请码')
     let health
     try { health = await request(normalized, '/v1/health') } catch (error) { throw new Error(`该入口不是 Unified Context 网关或服务不可用：${cleanErrorMessage(error)}`) }
     if (!health.ok || health.service !== 'unified-context-gateway') throw new Error('该入口不是 Unified Context 网关')
+    const [gatewayMajor = 0, gatewayMinor = 0] = String(health.version || '0').split('.').map(Number)
+    if (!(gatewayMajor >= 1 || (gatewayMajor === 0 && gatewayMinor >= 2))) throw new Error('这个 Context 网关版本过旧；请升级到支持创建/邀请网络的版本')
     if (!health.auth?.configured) throw new Error('这个 Context 网络还没有配置飞书鉴权')
     const next = entry || { agentId: `agent_${randomBytes(12).toString('hex')}` }
     next.endpoint = normalized
-    next.health = { version: health.version || '', provider: health.auth.provider || '', networkId: health.network?.id || '', networkName: health.network?.name || '' }
+    next.health = { version: health.version || '', provider: health.auth.provider || '' }
     state.companies[keyFor(dir)] = next
     write()
     let started
     try {
-      started = await request(normalized, '/v1/auth/feishu/start', { method: 'POST', body: { agentId: next.agentId, companyName: String(companyName || '').slice(0, 100) } })
+      const requestBody = { agentId: next.agentId, companyName: String(companyName || '').slice(0, 100), action }
+      if (action === 'create') requestBody.networkName = cleanNetworkName
+      else requestBody.inviteCode = cleanInviteCode
+      started = await request(normalized, '/v1/auth/feishu/start', { method: 'POST', body: requestBody })
       if (!started.flowId || !started.verificationUrl) throw new Error('网关没有返回授权流程')
       const authUrl = new URL(started.verificationUrl)
       const sameOrigin = authUrl.origin === new URL(normalized).origin
       if (authUrl.protocol !== 'https:' && !(authUrl.protocol === 'http:' && sameOrigin && LOOPBACK.has(authUrl.hostname)))
         throw new Error('网关返回了不安全的鉴权链接')
       const expiresIn = Math.max(60, Math.min(1800, Number(started.expiresIn) || 600))
-      pending.set(keyFor(dir), { flowId: started.flowId, verificationUrl: String(started.verificationUrl), userCode: String(started.userCode || ''), provider: started.provider || 'feishu', pollIntervalSec: Math.max(1, Math.min(10, Number(started.pollIntervalSec) || 2)), expiresAt: Date.now() + expiresIn * 1000 })
+      pending.set(keyFor(dir), { flowId: started.flowId, verificationUrl: String(started.verificationUrl), userCode: String(started.userCode || ''), provider: started.provider || 'feishu', action, networkName: started.networkName || cleanNetworkName || '', pollIntervalSec: Math.max(1, Math.min(10, Number(started.pollIntervalSec) || 2)), expiresAt: Date.now() + expiresIn * 1000 })
       next.lastError = ''
       write()
     } catch (error) {
@@ -142,6 +153,7 @@ export function createContextNetwork({ credentialsFile, fetchImpl = fetch, timeo
     Object.assign(entry, {
       endpoint: entry.endpoint, token: result.token, networkId: result.network.id, networkName: result.network.name || '',
       memberId: result.member.id, memberName: result.member.name || '', ownerName: result.owner?.name || '',
+      networkRole: result.member.networkRole || 'member',
       provider: result.authMethod || entry.health?.provider || 'feishu', joinedAt: new Date().toISOString(), lastError: '',
     })
     pending.delete(key)
@@ -157,6 +169,15 @@ export function createContextNetwork({ credentialsFile, fetchImpl = fetch, timeo
       body: [ask.scope, ask.recommendation].filter(Boolean).join(' · ').slice(0, 480),
       refId: ask.id, dedupeKey: `ask:${ask.id}`,
     }
+  }
+
+  async function createInvite(dir, { label = '', expiresInSec = 7 * 24 * 3600 } = {}) {
+    const entry = entryOf(dir)
+    if (!entry?.token) throw new Error('本公司尚未加入 Context 网络')
+    if (entry.networkRole !== 'admin') throw new Error('只有创建该网络的公司可以生成邀请码')
+    const result = await request(entry.endpoint, '/v1/networks/invites', { method: 'POST', token: entry.token, body: { label: String(label || '').slice(0, 80), expiresInSec } })
+    if (typeof result.code !== 'string' || !result.code.startsWith('inv_')) throw new Error('网关没有返回有效邀请码')
+    return { code: result.code, invitation: result.invitation || null }
   }
 
   async function sync(dir, company) {
@@ -233,5 +254,5 @@ export function createContextNetwork({ credentialsFile, fetchImpl = fetch, timeo
     return lines.join('\n')
   }
 
-  return { file, status, begin, poll, sync, refresh, disconnect, brief }
+  return { file, status, begin, poll, sync, refresh, disconnect, brief, createInvite }
 }

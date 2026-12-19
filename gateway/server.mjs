@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Unified Context Network — reference gateway (v0.1).
+ * Unified Context Network — reference gateway (v0.2).
  *
  * Zero third-party dependencies. Run `node gateway/server.mjs --dev-auth` for a local
  * Feishu-shaped development login; production Feishu OAuth needs an app id,
@@ -14,11 +14,12 @@ import path from 'node:path'
 import { randomBytes, randomInt, createHash, timingSafeEqual } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
-export const VERSION = '0.1.0'
+export const VERSION = '0.2.0'
 export const CONTEXT_KINDS = new Set(['profile', 'need', 'offer', 'capability', 'decision', 'update', 'question', 'answer', 'resource'])
 export const LINK_RELATIONS = new Set(['collaborates_with', 'depends_on', 'shares_context_with', 'can_help'])
 export const NOTIFICATION_KINDS = new Set(['approval', 'todo'])
-const SCOPES = ['context:read', 'context:write', 'directory:read', 'links:write', 'messages:read', 'messages:write', 'notifications:write']
+const MEMBER_SCOPES = ['context:read', 'context:write', 'directory:read', 'links:write', 'messages:read', 'messages:write', 'notifications:write']
+const ADMIN_SCOPES = [...MEMBER_SCOPES, 'network:admin']
 const MAX_BODY = 1024 * 1024
 const FLOW_TTL_MS = 10 * 60 * 1000
 const PAIR_TTL_MS = 5 * 60 * 1000
@@ -51,23 +52,29 @@ function scopeCheck(member, scope) {
   if (!member?.scopes?.includes(scope)) throw new HttpError(403, `missing scope ${scope}`)
 }
 
-function emptyState(networkName) {
-  const now = nowIso()
-  return {
-    version: 1,
-    network: { id: `net_${randomBytes(9).toString('hex')}`, name: networkName, createdAt: now },
-    members: [], items: [], links: [], messages: [], notifications: [], devices: [],
-  }
+function emptyState() {
+  // A gateway starts empty. Networks are created by verified companies; there
+  // is no pre-seeded, branded or operator-owned default network.
+  return { version: 2, networks: [] }
 }
 
-function loadState(file, networkName) {
+function loadState(file) {
   try {
     const parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
-    if (parsed?.version !== 1 || !parsed.network?.id) throw new Error('unsupported state format')
-    return parsed
+    if (parsed?.version === 2 && Array.isArray(parsed.networks)) return parsed
+    // Migrate a v0.1 single-network file to the same multi-network shape. No
+    // network is invented for an empty/new deployment.
+    if (parsed?.version === 1 && parsed.network?.id) {
+      const members = (parsed.members || []).map(member => member.kind === 'organization'
+        ? { networkRole: 'admin', ...member } : member)
+      const creator = members.find(member => member.kind === 'organization')?.id || null
+      return { version: 2, networks: [{ ...parsed.network, joinPolicy: 'invite-only', createdByMemberId: creator, invites: [], members,
+        items: parsed.items || [], links: parsed.links || [], messages: parsed.messages || [], notifications: parsed.notifications || [], devices: parsed.devices || [] }] }
+    }
+    throw new Error('unsupported state format')
   } catch (error) {
     if (error?.code !== 'ENOENT') throw new Error(`无法读取网关状态：${error.message}`)
-    return emptyState(networkName)
+    return emptyState()
   }
 }
 
@@ -137,16 +144,20 @@ function publicMember(member, network) {
   return {
     id: member.id, kind: member.kind, name: member.name, about: member.about || '',
     capabilities: member.capabilities || [], scopes: member.scopes || [],
+    networkRole: member.kind === 'organization' ? (member.networkRole || 'member') : undefined,
     ownerHumanId: member.ownerHumanId || null, verified: member.verifiedBy || null,
     joinedAt: member.joinedAt, ...(network?.id ? { networkId: network.id } : {}),
   }
+}
+
+function publicNetwork(network) {
+  return { id: network.id, name: network.name, joinPolicy: network.joinPolicy || 'invite-only', createdAt: network.createdAt }
 }
 
 export function createGateway(options = {}) {
   const devAuth = options.devAuth === true
   const publicBaseUrl = String(options.publicBaseUrl || 'http://127.0.0.1:8787').replace(/\/+$/, '')
   const dataFile = path.resolve(options.dataFile || path.join(os.homedir(), '.dsh', 'agent-company', 'context-gateway', 'state.json'))
-  const networkName = String(options.networkName || 'FoldingSpace Unified Context Network')
   const feishu = {
     appId: String(options.feishu?.appId || ''),
     appSecret: String(options.feishu?.appSecret || ''),
@@ -157,7 +168,7 @@ export function createGateway(options = {}) {
   }
   const feishuConfigured = Boolean(feishu.appId && feishu.appSecret)
   const redirectUri = `${publicBaseUrl}/auth/feishu/callback`
-  const state = loadState(dataFile, networkName)
+  const state = loadState(dataFile)
   const flows = new Map(), pairings = new Map()
   let persist = false
   const requestBase = req => options.publicBaseUrl ? publicBaseUrl : `http://${req.headers.host || '127.0.0.1'}`
@@ -171,26 +182,36 @@ export function createGateway(options = {}) {
     for (const [code, pairing] of pairings) if (pairing.expiresAt < now) pairings.delete(code)
   }
 
-  function memberByToken(req) {
+  function bearer(req) {
     const header = String(req.headers.authorization || '')
-    if (!header.startsWith('Bearer ')) return null
+    if (!header.startsWith('Bearer ')) return ''
     const raw = header.slice(7).trim()
+    return raw || ''
+  }
+  function memberByToken(req) {
+    const raw = bearer(req)
     if (!raw) return null
     const hashed = digest(raw)
-    return state.members.find(member => sameHash(member.tokenHash, hashed)) || null
+    for (const network of state.networks) {
+      const member = network.members.find(item => sameHash(item.tokenHash, hashed))
+      if (member) return { network, member }
+    }
+    return null
   }
   function requireMember(req) {
-    const member = memberByToken(req)
-    if (!member) throw new HttpError(401, 'valid network bearer token required')
-    return member
+    const access = memberByToken(req)
+    if (!access) throw new HttpError(401, 'valid network bearer token required')
+    return access
   }
   function deviceByToken(req) {
-    const header = String(req.headers.authorization || '')
-    if (!header.startsWith('Bearer ')) return null
-    const raw = header.slice(7).trim()
+    const raw = bearer(req)
     if (!raw) return null
     const hashed = digest(raw)
-    return state.devices.find(device => sameHash(device.tokenHash, hashed)) || null
+    for (const network of state.networks) {
+      const device = network.devices.find(item => sameHash(item.tokenHash, hashed))
+      if (device) return { network, device }
+    }
+    return null
   }
   function issueMemberToken(member) {
     const raw = token('ucn')
@@ -198,9 +219,23 @@ export function createGateway(options = {}) {
     member.tokenRotatedAt = nowIso()
     return raw
   }
-  function memberById(id) { return state.members.find(member => member.id === id) || null }
+  function networkById(id) { return state.networks.find(network => network.id === id) || null }
+  function memberById(network, id) { return network.members.find(member => member.id === id) || null }
   function visibleItem(member, item) {
     return item.visibility === 'network' || item.sourceMemberId === member.id
+  }
+  function ensureHuman(network, name, provider, subjectHash) {
+    let human = network.members.find(member => member.kind === 'human' && member.identityHash === subjectHash)
+    if (!human) {
+      human = { id: `hum_${randomBytes(6).toString('hex')}`, kind: 'human', name, identityProvider: provider, identityHash: subjectHash, verifiedBy: provider === 'feishu' ? 'feishu-oauth' : 'development-only', scopes: [], joinedAt: nowIso() }
+      network.members.push(human)
+    } else human.name = name
+    return human
+  }
+  function addOwnerLink(network, human, company) {
+    if (!network.links.some(link => link.fromMemberId === human.id && link.toMemberId === company.id && link.relation === 'owner_of')) {
+      network.links.push({ id: `lnk_${randomBytes(6).toString('hex')}`, fromMemberId: human.id, toMemberId: company.id, relation: 'owner_of', note: '', createdByMemberId: human.id, createdAt: nowIso() })
+    }
   }
 
   async function approveFlow(flow, identity) {
@@ -209,23 +244,32 @@ export function createGateway(options = {}) {
     const name = text(identity.name, 80, 'display name')
     const provider = identity.provider === 'feishu' ? 'feishu' : 'feishu-dev'
     const subjectHash = digest(`${provider}:${identity.subject}`)
-    let human = state.members.find(member => member.kind === 'human' && member.identityHash === subjectHash)
-    if (!human) {
-      human = { id: `hum_${randomBytes(6).toString('hex')}`, kind: 'human', name, identityProvider: provider, identityHash: subjectHash, verifiedBy: provider === 'feishu' ? 'feishu-oauth' : 'development-only', scopes: [], joinedAt: nowIso() }
-      state.members.push(human)
-    } else human.name = name
-    let company = state.members.find(member => member.kind === 'organization' && member.externalAgentId === flow.agentId)
-    if (!company) {
-      company = { id: `org_${randomBytes(6).toString('hex')}`, kind: 'organization', externalAgentId: flow.agentId, name: flow.companyName, about: '', capabilities: [], ownerHumanId: human.id, verifiedBy: provider === 'feishu' ? 'feishu-owner' : 'development-only', scopes: [...SCOPES], joinedAt: nowIso() }
-      state.members.push(company)
+    let network, human, company
+    if (flow.action === 'create') {
+      network = { id: `net_${randomBytes(9).toString('hex')}`, name: flow.networkName, joinPolicy: 'invite-only', createdAt: nowIso(), createdByMemberId: null, invites: [], members: [], items: [], links: [], messages: [], notifications: [], devices: [] }
+      human = ensureHuman(network, name, provider, subjectHash)
+      company = { id: `org_${randomBytes(6).toString('hex')}`, kind: 'organization', externalAgentId: flow.agentId, name: flow.companyName, about: '', capabilities: [], ownerHumanId: human.id, verifiedBy: provider === 'feishu' ? 'feishu-owner' : 'development-only', networkRole: 'admin', scopes: [...ADMIN_SCOPES], joinedAt: nowIso() }
+      network.members.push(company)
+      network.createdByMemberId = company.id
+      state.networks.push(network)
     } else {
-      company.name = flow.companyName; company.ownerHumanId = human.id
+      network = networkById(flow.networkId)
+      if (!network) throw new HttpError(410, '授权对应的网络不存在')
+      const invite = network.invites.find(item => item.id === flow.inviteId)
+      if (!invite || invite.usedAt || !(Date.parse(invite.expiresAt) > Date.now())) throw new HttpError(410, '邀请码已失效或已被使用')
+      human = ensureHuman(network, name, provider, subjectHash)
+      company = network.members.find(member => member.kind === 'organization' && member.externalAgentId === flow.agentId)
+      if (!company) {
+        company = { id: `org_${randomBytes(6).toString('hex')}`, kind: 'organization', externalAgentId: flow.agentId, name: flow.companyName, about: '', capabilities: [], ownerHumanId: human.id, verifiedBy: provider === 'feishu' ? 'feishu-owner' : 'development-only', networkRole: 'member', scopes: [...MEMBER_SCOPES], joinedAt: nowIso() }
+        network.members.push(company)
+      } else {
+        company.name = flow.companyName; company.ownerHumanId = human.id
+      }
+      invite.usedAt = nowIso(); invite.usedByMemberId = company.id
     }
-    if (!state.links.some(link => link.fromMemberId === human.id && link.toMemberId === company.id && link.relation === 'owner_of')) {
-      state.links.push({ id: `lnk_${randomBytes(6).toString('hex')}`, fromMemberId: human.id, toMemberId: company.id, relation: 'owner_of', note: '', createdByMemberId: human.id, createdAt: nowIso() })
-    }
+    addOwnerLink(network, human, company)
     const raw = issueMemberToken(company)
-    flow.status = 'approved'; flow.approvedAt = nowIso(); flow.memberId = company.id; flow.humanId = human.id; flow.issuedToken = raw
+    flow.status = 'approved'; flow.approvedAt = nowIso(); flow.networkId = network.id; flow.memberId = company.id; flow.humanId = human.id; flow.issuedToken = raw
     touch(); flush()
     return flow
   }
@@ -265,26 +309,44 @@ export function createGateway(options = {}) {
     prune()
 
     if (method === 'GET' && pathname === '/v1/health') {
-      return json(res, 200, { ok: true, service: 'unified-context-gateway', version: VERSION, network: { id: state.network.id, name: state.network.name }, auth: { provider: devAuth ? 'feishu-dev' : 'feishu', configured: devAuth || feishuConfigured, mode: devAuth ? 'development-only' : 'feishu-oauth' }, counts: { members: state.members.length, organizations: state.members.filter(m => m.kind === 'organization').length, humans: state.members.filter(m => m.kind === 'human').length, items: state.items.length, devices: state.devices.length } })
+      const members = state.networks.flatMap(network => network.members)
+      return json(res, 200, { ok: true, service: 'unified-context-gateway', version: VERSION, auth: { provider: devAuth ? 'feishu-dev' : 'feishu', configured: devAuth || feishuConfigured, mode: devAuth ? 'development-only' : 'feishu-oauth' }, counts: { networks: state.networks.length, members: members.length, organizations: members.filter(m => m.kind === 'organization').length, humans: members.filter(m => m.kind === 'human').length, items: state.networks.reduce((sum, network) => sum + network.items.length, 0), devices: state.networks.reduce((sum, network) => sum + network.devices.length, 0) } })
     }
     if (method === 'POST' && pathname === '/v1/auth/feishu/start') {
       if (!devAuth && !feishuConfigured) throw new HttpError(503, '飞书鉴权尚未配置：服务端需要 FEISHU_APP_ID、FEISHU_APP_SECRET 与已批准的回调地址')
       const body = await readJson(req, 32 * 1024)
       const agentId = assertId(body.agentId, 'agentId')
       const companyName = text(body.companyName, 100, 'companyName')
+      const action = String(body.action || '')
+      if (action !== 'create' && action !== 'join') throw new HttpError(400, 'action must be create or join')
+      let networkName = '', networkId = null, inviteId = null
+      if (action === 'create') {
+        networkName = text(body.networkName, 100, 'networkName')
+      } else {
+        const inviteCode = text(body.inviteCode, 200, 'inviteCode')
+        const inviteDigest = digest(inviteCode)
+        let found = null
+        for (const network of state.networks) {
+          const invite = (network.invites || []).find(item => !item.usedAt && Date.parse(item.expiresAt) > Date.now() && sameHash(item.codeHash, inviteDigest))
+          if (invite) { found = { network, invite }; break }
+        }
+        if (!found) throw new HttpError(410, '邀请码无效、已使用或已过期')
+        networkId = found.network.id; inviteId = found.invite.id
+      }
       if (flows.size > 500) throw new HttpError(429, 'too many pending authorization flows')
-      const flow = { id: `flow_${randomBytes(18).toString('hex')}`, userCode: randomInt(0, 0xffffffff).toString(16).toUpperCase().padStart(8, '0'), status: 'pending', agentId, companyName, createdAt: Date.now(), expiresAt: Date.now() + FLOW_TTL_MS }
+      const flow = { id: `flow_${randomBytes(18).toString('hex')}`, userCode: randomInt(0, 0xffffffff).toString(16).toUpperCase().padStart(8, '0'), status: 'pending', action, networkName, networkId, inviteId, agentId, companyName, createdAt: Date.now(), expiresAt: Date.now() + FLOW_TTL_MS }
       flows.set(flow.id, flow)
       const verificationUrl = devAuth ? `${requestBase(req)}/auth/dev/${flow.id}` : feishuAuthorizationUrl(flow)
-      return json(res, 200, { ok: true, flowId: flow.id, userCode: flow.userCode, verificationUrl, expiresIn: FLOW_TTL_MS / 1000, pollIntervalSec: 2, provider: devAuth ? 'feishu-dev' : 'feishu' })
+      return json(res, 200, { ok: true, flowId: flow.id, action, networkName: flow.networkName || null, userCode: flow.userCode, verificationUrl, expiresIn: FLOW_TTL_MS / 1000, pollIntervalSec: 2, provider: devAuth ? 'feishu-dev' : 'feishu' })
     }
     if (method === 'GET' && pathname === '/v1/auth/feishu/poll') {
       const flow = flows.get(url.searchParams.get('flowId') || '')
       if (!flow) return json(res, 200, { ok: true, status: 'expired' })
       if (flow.status === 'approved') {
-        const member = memberById(flow.memberId)
-        const owner = member?.ownerHumanId ? memberById(member.ownerHumanId) : null
-        return json(res, 200, { ok: true, status: 'approved', token: flow.issuedToken, member: publicMember(member, state.network), owner: owner ? publicMember(owner, state.network) : null, network: state.network, authMethod: member?.verifiedBy || null })
+        const network = networkById(flow.networkId)
+        const member = network ? memberById(network, flow.memberId) : null
+        const owner = network && member?.ownerHumanId ? memberById(network, member.ownerHumanId) : null
+        return json(res, 200, { ok: true, status: 'approved', token: flow.issuedToken, member: member ? publicMember(member, network) : null, owner: owner ? publicMember(owner, network) : null, network: network ? publicNetwork(network) : null, authMethod: member?.verifiedBy || null })
       }
       return json(res, 200, { ok: true, status: flow.expiresAt < Date.now() ? 'expired' : 'pending', expiresIn: Math.max(0, Math.ceil((flow.expiresAt - Date.now()) / 1000)) })
     }
@@ -321,18 +383,20 @@ export function createGateway(options = {}) {
     }
 
     const passportDeviceRoute = pathname === '/v1/passport/pair' || pathname === '/v1/passport/notifications' || /^\/v1\/passport\/notifications\/ntf_[a-f0-9]+\/ack$/.test(pathname)
-    const member = passportDeviceRoute ? memberByToken(req) : requireMember(req)
+    const access = passportDeviceRoute ? null : requireMember(req)
+    const network = access?.network || null
+    const member = access?.member || null
     if (method === 'GET' && pathname === '/v1/me') {
-      return json(res, 200, { ok: true, network: state.network, me: publicMember(member, state.network), owner: member.ownerHumanId ? publicMember(memberById(member.ownerHumanId), state.network) : null })
+      return json(res, 200, { ok: true, network: publicNetwork(network), me: publicMember(member, network), owner: member.ownerHumanId ? publicMember(memberById(network, member.ownerHumanId), network) : null })
     }
     if (method === 'GET' && pathname === '/v1/directory') {
       scopeCheck(member, 'directory:read')
-      return json(res, 200, { ok: true, network: state.network, members: state.members.map(item => publicMember(item, state.network)) })
+      return json(res, 200, { ok: true, network: publicNetwork(network), members: network.members.map(item => publicMember(item, network)) })
     }
     if (pathname === '/v1/context' && method === 'GET') {
       scopeCheck(member, 'context:read')
       const since = url.searchParams.get('since') || ''
-      const items = state.items.filter(item => visibleItem(member, item) && (!since || item.updatedAt > since)).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)).slice(0, 500)
+      const items = network.items.filter(item => visibleItem(member, item) && (!since || item.updatedAt > since)).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)).slice(0, 500)
       return json(res, 200, { ok: true, items, cursor: items.at(-1)?.updatedAt || since || null })
     }
     if (pathname === '/v1/context' && method === 'POST') {
@@ -353,8 +417,8 @@ export function createGateway(options = {}) {
         const visibility = raw.visibility === undefined ? 'network' : raw.visibility
         if (visibility !== 'network') throw new HttpError(400, 'only network visibility is supported in v0.1')
         const now = nowIso()
-        let item = state.items.find(entry => entry.sourceMemberId === member.id && entry.key === key)
-        if (!item) { item = { id: `ctx_${randomBytes(7).toString('hex')}`, key, sourceMemberId: member.id, createdAt: now }; state.items.push(item) }
+        let item = network.items.find(entry => entry.sourceMemberId === member.id && entry.key === key)
+        if (!item) { item = { id: `ctx_${randomBytes(7).toString('hex')}`, key, sourceMemberId: member.id, createdAt: now }; network.items.push(item) }
         Object.assign(item, { kind, title, content, tags: cleanTags, visibility, updatedAt: now })
         stored.push(item)
       }
@@ -363,36 +427,50 @@ export function createGateway(options = {}) {
     }
     if (pathname === '/v1/links' && method === 'GET') {
       scopeCheck(member, 'directory:read')
-      return json(res, 200, { ok: true, links: state.links })
+      return json(res, 200, { ok: true, links: network.links })
     }
     if (pathname === '/v1/links' && method === 'POST') {
       scopeCheck(member, 'links:write')
       const body = await readJson(req)
       const toMemberId = assertId(body.toMemberId, 'toMemberId')
-      const target = memberById(toMemberId)
+      const target = memberById(network, toMemberId)
       if (!target) throw new HttpError(404, 'target member not found')
       if (target.id === member.id) throw new HttpError(400, 'cannot link a member to itself')
       const relation = String(body.relation || '')
       if (!LINK_RELATIONS.has(relation)) throw new HttpError(400, 'unsupported relation')
       const note = text(body.note, 300, 'note', false)
-      let link = state.links.find(item => item.fromMemberId === member.id && item.toMemberId === target.id && item.relation === relation)
-      if (!link) { link = { id: `lnk_${randomBytes(6).toString('hex')}`, fromMemberId: member.id, toMemberId: target.id, relation, note, createdByMemberId: member.id, createdAt: nowIso() }; state.links.push(link); touch(); flush() }
+      let link = network.links.find(item => item.fromMemberId === member.id && item.toMemberId === target.id && item.relation === relation)
+      if (!link) { link = { id: `lnk_${randomBytes(6).toString('hex')}`, fromMemberId: member.id, toMemberId: target.id, relation, note, createdByMemberId: member.id, createdAt: nowIso() }; network.links.push(link); touch(); flush() }
       return json(res, 200, { ok: true, link })
     }
     if (pathname === '/v1/messages' && method === 'GET') {
       scopeCheck(member, 'messages:read')
-      const messages = state.messages.filter(item => item.fromMemberId === member.id || item.toMemberId === member.id || item.toMemberId === 'broadcast').slice(-300)
+      const messages = network.messages.filter(item => item.fromMemberId === member.id || item.toMemberId === member.id || item.toMemberId === 'broadcast').slice(-300)
       return json(res, 200, { ok: true, messages })
     }
     if (pathname === '/v1/messages' && method === 'POST') {
       scopeCheck(member, 'messages:write')
       const body = await readJson(req, 32 * 1024)
       const toMemberId = body.toMemberId === 'broadcast' ? 'broadcast' : assertId(body.toMemberId, 'toMemberId')
-      if (toMemberId !== 'broadcast' && !memberById(toMemberId)) throw new HttpError(404, 'recipient member not found')
+      if (toMemberId !== 'broadcast' && !memberById(network, toMemberId)) throw new HttpError(404, 'recipient member not found')
       if (toMemberId === member.id) throw new HttpError(400, 'cannot message yourself')
       const message = { id: `msg_${randomBytes(8).toString('hex')}`, fromMemberId: member.id, toMemberId, subject: text(body.subject, 160, 'subject', false), body: text(body.body, 4000, 'body'), createdAt: nowIso(), readAt: null }
-      state.messages.push(message); touch(); flush()
+      network.messages.push(message); touch(); flush()
       return json(res, 200, { ok: true, message })
+    }
+    if (pathname === '/v1/networks/invites' && method === 'POST') {
+      scopeCheck(member, 'network:admin')
+      const body = await readJson(req, 4096)
+      const label = text(body.label, 80, 'label', false)
+      const requested = Number(body.expiresInSec)
+      const expiresInSec = Math.max(300, Math.min(30 * 24 * 3600, Number.isFinite(requested) ? requested : 7 * 24 * 3600))
+      const raw = token('inv')
+      const invitation = { id: `inv_${randomBytes(8).toString('hex')}`, codeHash: digest(raw), label, createdByMemberId: member.id, createdAt: nowIso(), expiresAt: new Date(Date.now() + expiresInSec * 1000).toISOString(), usedAt: null, usedByMemberId: null }
+      network.invites = network.invites || []
+      network.invites.push(invitation)
+      if (network.invites.length > 500) network.invites.splice(0, network.invites.length - 500)
+      touch(); flush()
+      return json(res, 200, { ok: true, code: raw, invitation: { id: invitation.id, label, expiresAt: invitation.expiresAt, once: true } })
     }
     if (pathname === '/v1/notifications' && method === 'POST') {
       scopeCheck(member, 'notifications:write')
@@ -400,32 +478,32 @@ export function createGateway(options = {}) {
       const kind = String(body.kind || '')
       if (!NOTIFICATION_KINDS.has(kind)) throw new HttpError(400, 'notification kind must be approval or todo')
       let recipient = null
-      if (body.toMemberId) { recipient = memberById(assertId(body.toMemberId, 'toMemberId')); if (recipient?.kind !== 'human') throw new HttpError(400, 'badge recipient must be a human member') }
+      if (body.toMemberId) { recipient = memberById(network, assertId(body.toMemberId, 'toMemberId')); if (recipient?.kind !== 'human') throw new HttpError(400, 'badge recipient must be a human member') }
       else if (member.kind === 'human') recipient = member
-      else recipient = memberById(member.ownerHumanId)
+      else recipient = memberById(network, member.ownerHumanId)
       if (!recipient) throw new HttpError(409, 'no verified human recipient for this organization')
       const title = text(body.title, 120, 'title'), noticeBody = text(body.body, 500, 'body', false)
       const refId = text(body.refId, 120, 'refId', false), dedupeKey = text(body.dedupeKey, 160, 'dedupeKey', false)
       if (dedupeKey) {
-        const existing = state.notifications.find(item => item.recipientMemberId === recipient.id && item.dedupeKey === dedupeKey)
+        const existing = network.notifications.find(item => item.recipientMemberId === recipient.id && item.dedupeKey === dedupeKey)
         if (existing) return json(res, 200, { ok: true, notification: existing, deduplicated: true })
       }
       const notification = { id: `ntf_${randomBytes(8).toString('hex')}`, recipientMemberId: recipient.id, sourceMemberId: member.id, kind, title, body: noticeBody, refId: refId || null, dedupeKey: dedupeKey || null, status: 'queued', createdAt: nowIso(), deliveredAt: null, ackedAt: null }
-      state.notifications.push(notification)
-      if (state.notifications.length > 5000) state.notifications.splice(0, state.notifications.length - 5000)
+      network.notifications.push(notification)
+      if (network.notifications.length > 5000) network.notifications.splice(0, network.notifications.length - 5000)
       touch(); flush()
       return json(res, 200, { ok: true, notification })
     }
     if (pathname === '/v1/passport/pairing-code' && method === 'POST') {
-      const ownerHuman = member.kind === 'human' ? member : memberById(member.ownerHumanId)
+      const ownerHuman = member.kind === 'human' ? member : memberById(network, member.ownerHumanId)
       if (!ownerHuman) throw new HttpError(409, 'no verified human owner')
       const body = await readJson(req, 1024)
       const label = text(body.label, 60, 'label', false) || 'AI Passport'
       if (pairings.size > 500) throw new HttpError(429, 'too many pairing requests')
       const code = String(randomInt(0, 1000000)).padStart(6, '0')
       const expiresAt = Date.now() + PAIR_TTL_MS
-      pairings.set(code, { ownerHumanId: ownerHuman.id, label, expiresAt })
-      return json(res, 200, { ok: true, code, expiresIn: PAIR_TTL_MS / 1000, expiresAt: new Date(expiresAt).toISOString(), owner: publicMember(ownerHuman, state.network) })
+      pairings.set(code, { networkId: network.id, ownerHumanId: ownerHuman.id, label, expiresAt })
+      return json(res, 200, { ok: true, code, expiresIn: PAIR_TTL_MS / 1000, expiresAt: new Date(expiresAt).toISOString(), owner: publicMember(ownerHuman, network) })
     }
     if (pathname === '/v1/passport/pair' && method === 'POST') {
       const body = await readJson(req, 2048)
@@ -434,40 +512,42 @@ export function createGateway(options = {}) {
       const pairing = pairings.get(code)
       if (!pairing || pairing.expiresAt < Date.now()) throw new HttpError(410, 'pairing code expired or invalid')
       pairings.delete(code)
-      const raw = token('psp'); const existing = state.devices.find(device => device.deviceId === deviceId)
+      const pairingNetwork = networkById(pairing.networkId)
+      if (!pairingNetwork) throw new HttpError(410, 'pairing network no longer exists')
+      const raw = token('psp'); const existing = pairingNetwork.devices.find(device => device.deviceId === deviceId)
       if (existing) Object.assign(existing, { tokenHash: digest(raw), ownerHumanId: pairing.ownerHumanId, label: pairing.label, updatedAt: nowIso() })
-      else state.devices.push({ id: `dev_${randomBytes(6).toString('hex')}`, deviceId, label: pairing.label, ownerHumanId: pairing.ownerHumanId, tokenHash: digest(raw), createdAt: nowIso() })
+      else pairingNetwork.devices.push({ id: `dev_${randomBytes(6).toString('hex')}`, deviceId, label: pairing.label, ownerHumanId: pairing.ownerHumanId, tokenHash: digest(raw), createdAt: nowIso() })
       touch(); flush()
       return json(res, 200, { ok: true, deviceId, deviceToken: raw })
     }
     if (pathname === '/v1/passport/devices' && method === 'GET') {
-      const ownerHuman = member.kind === 'human' ? member : memberById(member.ownerHumanId)
-      const devices = state.devices.filter(device => device.ownerHumanId === ownerHuman?.id).map(({ tokenHash, ...safe }) => ({ ...safe, paired: true }))
+      const ownerHuman = member.kind === 'human' ? member : memberById(network, member.ownerHumanId)
+      const devices = network.devices.filter(device => device.ownerHumanId === ownerHuman?.id).map(({ tokenHash, ...safe }) => ({ ...safe, paired: true }))
       return json(res, 200, { ok: true, devices })
     }
     if (pathname === '/v1/passport/notifications' && method === 'GET') {
-      const device = deviceByToken(req)
-      if (!device) throw new HttpError(401, 'valid passport device token required')
-      const notifications = state.notifications.filter(item => item.recipientMemberId === device.ownerHumanId).slice(-200)
-      return json(res, 200, { ok: true, deviceId: device.deviceId, notifications })
+      const deviceAccess = deviceByToken(req)
+      if (!deviceAccess) throw new HttpError(401, 'valid passport device token required')
+      const notifications = deviceAccess.network.notifications.filter(item => item.recipientMemberId === deviceAccess.device.ownerHumanId).slice(-200)
+      return json(res, 200, { ok: true, deviceId: deviceAccess.device.deviceId, notifications })
     }
     match = pathname.match(/^\/v1\/passport\/notifications\/(ntf_[a-f0-9]+)\/ack$/)
     if (match && method === 'POST') {
-      const device = deviceByToken(req)
-      if (!device) throw new HttpError(401, 'valid passport device token required')
-      const item = state.notifications.find(entry => entry.id === match[1] && entry.recipientMemberId === device.ownerHumanId)
+      const deviceAccess = deviceByToken(req)
+      if (!deviceAccess) throw new HttpError(401, 'valid passport device token required')
+      const item = deviceAccess.network.notifications.find(entry => entry.id === match[1] && entry.recipientMemberId === deviceAccess.device.ownerHumanId)
       if (!item) throw new HttpError(404, 'notification not found')
       if (!item.ackedAt) { item.status = 'delivered'; item.deliveredAt = item.deliveredAt || nowIso(); item.ackedAt = nowIso(); touch(); flush() }
       return json(res, 200, { ok: true, notification: item })
     }
     if (pathname === '/v1/overview' && method === 'GET') {
       scopeCheck(member, 'context:read')
-      const owner = member.kind === 'human' ? member : memberById(member.ownerHumanId)
-      const visibleItems = state.items.filter(item => visibleItem(member, item)).slice(-200)
-      const messages = state.messages.filter(item => item.fromMemberId === member.id || item.toMemberId === member.id || item.toMemberId === 'broadcast').slice(-50)
-      const notifications = state.notifications.filter(item => item.recipientMemberId === owner?.id).slice(-50).map(({ dedupeKey, ...safe }) => safe)
-      const devices = state.devices.filter(item => item.ownerHumanId === owner?.id).map(({ tokenHash, ...safe }) => ({ ...safe, paired: true }))
-      return json(res, 200, { ok: true, network: state.network, me: publicMember(member, state.network), owner: owner ? publicMember(owner, state.network) : null, members: state.members.map(item => publicMember(item, state.network)), items: visibleItems, links: state.links, messages, notifications, devices })
+      const owner = member.kind === 'human' ? member : memberById(network, member.ownerHumanId)
+      const visibleItems = network.items.filter(item => visibleItem(member, item)).slice(-200)
+      const messages = network.messages.filter(item => item.fromMemberId === member.id || item.toMemberId === member.id || item.toMemberId === 'broadcast').slice(-50)
+      const notifications = network.notifications.filter(item => item.recipientMemberId === owner?.id).slice(-50).map(({ dedupeKey, ...safe }) => safe)
+      const devices = network.devices.filter(item => item.ownerHumanId === owner?.id).map(({ tokenHash, ...safe }) => ({ ...safe, paired: true }))
+      return json(res, 200, { ok: true, network: publicNetwork(network), me: publicMember(member, network), owner: owner ? publicMember(owner, network) : null, members: network.members.map(item => publicMember(item, network)), items: visibleItems, links: network.links, messages, notifications, devices })
     }
     throw new HttpError(404, 'not found')
   }
@@ -504,7 +584,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const publicBaseUrl = process.env.GATEWAY_PUBLIC_URL || `http://127.0.0.1:${args.port}`
   const gateway = createGateway({ ...args, publicBaseUrl, feishu, dataFile: args.dataFile || process.env.GATEWAY_DATA_FILE })
   const address = await gateway.listen(args.port, args.host)
-  console.log(`Unified Context gateway ${VERSION} listening at http://${address.address}:${address.port} · ${gateway.state.network.name} · auth=${args.devAuth ? 'DEVELOPMENT-ONLY (not Feishu)' : (feishu.appId && feishu.appSecret ? 'feishu-oauth' : 'not configured')}`)
+  console.log(`Unified Context gateway ${VERSION} listening at http://${address.address}:${address.port} · networks=${gateway.state.networks.length} · auth=${args.devAuth ? 'DEVELOPMENT-ONLY (not Feishu)' : (feishu.appId && feishu.appSecret ? 'feishu-oauth' : 'not configured')}`)
   if (args.host !== '127.0.0.1' && args.host !== '::1' && args.devAuth) console.warn('WARNING: dev auth must never be exposed outside localhost. Configure Feishu OAuth for a shared deployment.')
   process.on('SIGTERM', () => gateway.close().then(() => process.exit(0)))
   process.on('SIGINT', () => gateway.close().then(() => process.exit(0)))

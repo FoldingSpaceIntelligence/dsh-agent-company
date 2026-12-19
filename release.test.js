@@ -38,6 +38,13 @@ test('the public source does not carry machine paths or private workspace refere
     assert.doesNotMatch(content, /muningring\.com|110\.41\.190\.15|dokploy\.muningring|FEISHU_APP_SECRET=(?!replace_me|replace_me_in_secret_store|\.\.\.)[A-Za-z0-9_-]{8,}|cli_[A-Za-z0-9]{12,}/i, name)
     assert.doesNotMatch(content, /-----BEGIN [A-Z ]*PRIVATE KEY-----/, name)
   }
+  // Company-specific runtime data belongs in each company's own directory,
+  // never in the public plugin. These names are sentinels from prior leaked
+  // fixtures/docs; tests and examples must stay synthetic.
+  const privateCompanyPattern = /MuningRing|Muning Ring|\bMuning\b|mootingmozart|\bMooting\b|张俊林|赵鑫|business@foldingspace\.tech|GTM-Muning|oc_test_private_route|mootingmac|110\.41\.190\.15|dokploy\.muning|macbook-air|FoldingSpace Unified Context Network/i
+  for (const name of ['README.md', ...publicFiles, 'gateway/test/gateway.test.mjs', 'operations.test.js', 'docs/RELEASING.md']) {
+    assert.doesNotMatch(read(name), privateCompanyPattern, name)
+  }
 })
 
 test('README documents installation and the manual update path', () => {
