@@ -29,6 +29,21 @@ window.__ModuleLoader__.load({
         FEISHU_PATHS.map((d, i) => h('path', { key: i, d, fill: 'currentColor' })))
     }
 
+    // Same node-network mark as @foldingspaceintelligence/dsh-context-hub icon.svg.
+    const CONTEXT_HUB_ICON = [
+      ['circle', { cx: '12', cy: '5', r: '2.2' }],
+      ['circle', { cx: '5', cy: '18', r: '2.2' }],
+      ['circle', { cx: '19', cy: '18', r: '2.2' }],
+      ['path', { d: 'M10.7 6.8 6.2 16M13.3 6.8 17.8 16M7.2 18h9.6' }],
+    ]
+    function ContextHubIcon({ size = 16 }) {
+      return h('svg', {
+        className: 'ac-context-hub-logo', width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': 'true', focusable: 'false',
+      }, CONTEXT_HUB_ICON.map(([tag, props], index) => h(tag, { key: index, ...props })))
+    }
+
     const zh = {
       panel: '智能公司',
       'panel.pending': '待审批',
@@ -345,7 +360,7 @@ window.__ModuleLoader__.load({
       'map.doc': '文档为背景资料，状态以实时台账为准。', 'map.hint': '拖动平移 · 双指捏合或 Ctrl/⌘ + 滚轮缩放 · 点节点看详情', 'map.queued': '已入队', 'map.replied': '已记录本次答复',
       'map.unlinked': '未关联', 'map.noProgress': '尚未单独回传，详见委托说明', 'map.refers': '本节关联', 'map.closePage': '收起章节', 'map.unavailable': '文档不可用', 'map.duty': '岗位职责',
       'map.reload': '当前显示现有台账。请在方便时重启 Harness，以加载新版目标规则和统一上下文章节。',
-      'net.tab': 'Context 网络',
+      'net.tab': 'Context Hub',
       'net.intro': '连接云端 Unified Context 网关：与其他 Agent 公司和真人员工共享上下文、交换消息，并把审批/待办通知送到你的 AI Passport。',
       'net.endpoint': 'Context 服务入口',
       'net.endpointPh': '例如 https://context.example.com，或本机调试 http://127.0.0.1:8787',
@@ -409,10 +424,10 @@ window.__ModuleLoader__.load({
       'net.kind.human': '真人员工',
       'net.synced': '已交换信息：公司简介已发布，网络上下文已刷新。',
       'net.syncedPartial': '已交换信息，但部分工牌通知未送达网关。',
-      'net.connected': '已加入 Context 网络，正在发布公司简介并拉取共享信息…',
-      'net.joinedNotice': '飞书身份已验证，已加入 Context 网络。',
-      'net.disconnected': '已断开本地 Context 网络连接。',
-      'net.actionFailed': 'Context 网络操作失败',
+      'net.connected': '已加入 Context Hub，正在发布公司简介并拉取共享信息…',
+      'net.joinedNotice': '飞书身份已验证，已加入 Context Hub。',
+      'net.disconnected': '已断开本地 Context Hub 连接。',
+      'net.actionFailed': 'Context Hub 操作失败',
       'net.itemsCount': '共享条目',
       'net.messagesCount': '通信',
       'net.updated': '更新于',
@@ -452,7 +467,7 @@ window.__ModuleLoader__.load({
       'map.doc': 'Background only. The live ledger takes precedence.', 'map.hint': 'Drag to pan · Pinch or Ctrl/⌘ + wheel to zoom · Select for details', 'map.queued': 'Queued', 'map.replied': 'One-time reply recorded',
       'map.unlinked': 'Not linked', 'map.noProgress': 'No separate update yet. See the commission details.', 'map.refers': 'Linked here', 'map.closePage': 'Close section', 'map.unavailable': 'Document unavailable', 'map.duty': 'Responsibilities',
       'map.reload': 'Showing the existing ledger. Restart Harness when convenient to load goal settings and unified context sections.',
-      'net.tab': 'Context network',
+      'net.tab': 'Context Hub',
       'net.intro': 'Connect a cloud Unified Context gateway: share context and exchange messages with other Agent Companies and real employees, and send approval/todo alerts to your AI Passport.',
       'net.endpoint': 'Context service endpoint',
       'net.endpointPh': 'e.g. https://context.example.com, or local debug http://127.0.0.1:8787',
@@ -516,10 +531,10 @@ window.__ModuleLoader__.load({
       'net.kind.human': 'Human employee',
       'net.synced': 'Exchanged: company profile published and network context refreshed.',
       'net.syncedPartial': 'Exchanged, but some passport notifications were not delivered to the gateway.',
-      'net.connected': 'Joined the Context network. Publishing the company profile and pulling shared context…',
-      'net.joinedNotice': 'Feishu identity verified and the Context network joined.',
-      'net.disconnected': 'Disconnected this local Context network link.',
-      'net.actionFailed': 'Context network action failed',
+      'net.connected': 'Joined the Context Hub. Publishing the company profile and pulling shared context…',
+      'net.joinedNotice': 'Feishu identity verified and the Context Hub joined.',
+      'net.disconnected': 'Disconnected this local Context Hub link.',
+      'net.actionFailed': 'Context Hub action failed',
       'net.itemsCount': 'Shared items',
       'net.messagesCount': 'Messages',
       'net.updated': 'Updated',
@@ -1093,7 +1108,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.33.0'
+    const clientVersion='1.33.1'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1682,7 +1697,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const messageList = messages.slice(-8).reverse()
       return h('div', { className: 'ac-im-panel ac-network-panel' },
         h('div', { className: 'ac-im-brand' },
-          h('span', { className: 'ac-im-mark', 'aria-hidden': 'true' }, '⇄'),
+          h('span', { className: 'ac-im-mark', 'aria-hidden': 'true' }, h(ContextHubIcon, { size: 28 })),
           h('div', null, h('b', { className: 'ac-im-brand-name' }, t('net.tab')), h('p', { className: 'ac-row-sub' }, t('net.intro')))),
         !info && !error && h('div', { className: 'ac-row-sub', role: 'status' }, t('net.loading')),
         error && h('div', { role: 'alert', className: 'ac-error', style: { margin: 0 } }, error),
@@ -1877,7 +1892,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const context = !doc ? h('div',{className:'ac-row-sub'},t('map.reload')) : h('section', {className:'ac-card ac-library', ref:contextRef,'aria-label':t('map.context')},
         h('header',{className:'ac-context-head'}, h('h2',null,t('map.context')),
           h('div',{className:'ac-context-tabs',role:'tablist','aria-label':t('map.context')},
-            tab('feishu','im.title','',h(FeishuLogo,{size:16})), tab('network','net.tab','', '⇄'), tab('sections','lib.sections',sections.length), doc.resources && tab('resources','lib.title',doc.resources.rows.length))),
+            tab('feishu','im.title','',h(FeishuLogo,{size:16})), tab('network','net.tab','',h(ContextHubIcon,{size:16})), tab('sections','lib.sections',sections.length), doc.resources && tab('resources','lib.title',doc.resources.rows.length))),
         h('div',{id:'ac-context-sections',role:'tabpanel','aria-labelledby':'ac-context-tab-sections',hidden:pane !== 'sections'},
           h('div',{className:'ac-row-sub'},doc.error || (doc.at ? `${formatDateTime(doc.at)} · ${t('map.doc')}` : t('map.missing'))),chips(sections),
           viewed && h('div', { className: 'ac-map-detail', ref: sectionRef, key: viewed.line },

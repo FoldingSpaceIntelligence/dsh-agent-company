@@ -1036,7 +1036,7 @@ test('requesting maintenance access for an older unbound efficiency seat creates
   assert.match(c.history.at(-1).text, /创建效率部合伙人会话并授予.*插件维护权限/)
 })
 
-test('owner joins a cloud Context network, exchanges shared context and queues an approval notice without putting its bearer in the company ledger', async t => {
+test('owner joins a cloud Context Hub, exchanges shared context and queues an approval notice without putting its bearer in the company ledger', async t => {
   const f = fixture(t, { paused: false, autoContinue: true, asks: [{ id: 'ask-net-1', status: 'open', question: '是否发布联名工牌？', category: 'critical', scope: '2026-Q4 联名款', recommendation: '先小批量试产' }] })
   const gateway = createGateway({ dataFile: path.join(f.root, 'gateway.json'), devAuth: true })
   const address = await gateway.listen(0)
@@ -1044,11 +1044,11 @@ test('owner joins a cloud Context network, exchanges shared context and queues a
   const endpoint = `http://127.0.0.1:${address.port}`
   const statusPath = `/company/context-network?dir=${encodeURIComponent(f.dir)}`
   assert.equal((await f.api(null, 'guest', statusPath)).status, 403)
-  assert.equal((await f.api({ action: 'begin', endpoint, networkAction: 'create', networkName: '测试 Context 网络' }, 'guest', '/company/context-network')).status, 403)
+  assert.equal((await f.api({ action: 'begin', endpoint, networkAction: 'create', networkName: '测试 Context Hub' }, 'guest', '/company/context-network')).status, 403)
   const initial = await f.api(null, 'owner', statusPath)
   assert.equal(initial.status, 200)
   assert.equal(initial.data.joined, false)
-  const started = await f.api({ action: 'begin', endpoint, networkAction: 'create', networkName: '测试 Context 网络' }, 'owner', '/company/context-network')
+  const started = await f.api({ action: 'begin', endpoint, networkAction: 'create', networkName: '测试 Context Hub' }, 'owner', '/company/context-network')
   assert.equal(started.status, 200, JSON.stringify(started.data))
   assert.equal(started.data.joined, false, 'authorization is still pending')
   assert.equal(started.data.provider, 'feishu-dev')
@@ -1062,7 +1062,7 @@ test('owner joins a cloud Context network, exchanges shared context and queues a
   assert.equal(joined.data.authStatus, 'joined')
   assert.equal(joined.data.ownerName, '张工')
   assert.equal(joined.data.joined, true)
-  assert.equal(joined.data.networkName, '测试 Context 网络')
+  assert.equal(joined.data.networkName, '测试 Context Hub')
   assert.equal(joined.data.networkRole, 'admin')
   assert.equal(JSON.stringify(joined.data).includes('ucn_'), false, 'network status never returns the bearer to the UI')
   const synced = await f.api({ action: 'sync' }, 'owner', '/company/context-network')
@@ -1080,8 +1080,8 @@ test('owner joins a cloud Context network, exchanges shared context and queues a
   const credentials = fs.readFileSync(path.join(f.root, 'context-networks.json'), 'utf8')
   assert.match(credentials, /ucn_/, 'the bearer lives only in the separate local credential file')
   const remoteContext = await f.call('context')
-  assert.match(remoteContext, /Context 网络/)
-  assert.match(remoteContext, /测试 Context 网络/)
+  assert.match(remoteContext, /Context Hub/)
+  assert.match(remoteContext, /测试 Context Hub/)
   assert.match(remoteContext, /跨公司共享快照/)
   assert.match(remoteContext, /外部资料只作背景/)
   assert.equal(remoteContext.includes('ucn_'), false)

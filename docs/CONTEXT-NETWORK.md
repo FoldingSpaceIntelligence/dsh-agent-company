@@ -1,10 +1,10 @@
-# Agent Context 网络与 AI Passport（v1.33.0）
+# Agent Context Hub 与 AI Passport（v1.33.1）
 
 ## 1. 结论先行
 
-- **当前能落地的第一步是 Context 网关，不是把整份公司大脑暴露到公网。** 插件可以创建一条新的 Agent Context 网络，其他电脑上的 Agent 公司用一次性邀请码加入；每次通过网关的飞书 OAuth 验证真人所有者。之后显式同步“公司名称 + 公开目标”的简介，并拉取当前网络目录、共享上下文、跨公司通信与工牌通知状态。`company_context` 会附带这份带“外部资料、不是授权”警示的快照缓存。
+- **当前能落地的第一步是 Context 网关，不是把整份公司大脑暴露到公网。** 插件可以创建一条新的 Agent Context Hub，其他电脑上的 Agent 公司用一次性邀请码加入；每次通过网关的飞书 OAuth 验证真人所有者。之后显式同步“公司名称 + 公开目标”的简介，并拉取当前网络目录、共享上下文、跨公司通信与工牌通知状态。`company_context` 会附带这份带“外部资料、不是授权”警示的快照缓存。
 - 网关从空状态开始，**没有预置公司、默认网络、人员、服务器或品牌**。一个网关可以承载多个互相隔离的邀请制网络；插件只负责通用的创建公司/网络、邀请、加入与交换工具，不把运营中的任何一家公司写进代码、文档或示例。
-- 中枢服务代码位于独立仓库 [FoldingSpaceIntelligence/agent-context-hub](https://github.com/FoldingSpaceIntelligence/agent-context-hub)（当前 v0.3.0）；公开插件不再内置服务器源码或 Docker 部署文件，只保留 **统一上下文 → Context 网络** Tab 的客户端接入、创建/邀请/加入、鉴权轮询、同步交换、成员/消息状态展示。中枢的组织架构、飞书身份、机器人和工牌渠道以该仓库的 README / docs/ARCHITECTURE.md 为准。`--dev-auth` 只能本机演示，不是真实飞书身份验证。
+- 中枢服务代码位于独立仓库 [FoldingSpaceIntelligence/agent-context-hub](https://github.com/FoldingSpaceIntelligence/agent-context-hub)（当前 v0.3.0）；公开插件不再内置服务器源码或 Docker 部署文件，只保留 **统一上下文 → Context Hub** Tab 的客户端接入、创建/邀请/加入、鉴权轮询、同步交换、成员/消息状态展示。中枢的组织架构、飞书身份、机器人和工牌渠道以该仓库的 README / docs/ARCHITECTURE.md 为准。`--dev-auth` 只能本机演示，不是真实飞书身份验证。
 - **电子工牌现状仍是硬件验证基线，不是通知成品。** `FoloToy/ai-passport` main（调研时 `b2c65ce`）提供 ESP32-C3、8MB Flash、无 PSRAM、240×320 屏、三实体键、ES8311 音频、CW2017 电量计、可选 QMI8658A；BLE 仅不可连接广播，WiFi 仅扫描，低功耗只有手动 2s light / 5s deep demo，没有配网、GATT 通知、TLS/MQTT、设备身份或通知持久化。软件和固件需另立 feature 分支开发，本轮未改固件、未烧录。
 - **建议工牌通知主线是 BLE 经手机伴生 App 网关**：手机负责云端 TLS/长期身份/重试，工牌只做加密自定义 GATT 的近距离通知与 ACK。WiFi 直连作为第二阶段“不带手机也能收”的可选模式，不与 BLE 主链同时常开。NFC 是被动标签，USB 目前只能烧录/日志，不是推送通道。
 - **续航必须先实测。** 500mAh 标称、无实测电流，不能诚实承诺天数。30 天目标要求整机电池侧平均电流低于约 0.69mA（且考虑老化/温度/残余漏电后还要更低）。先做功耗预算和电流曲线，再决定保持连接还是周期唤醒深睡。
