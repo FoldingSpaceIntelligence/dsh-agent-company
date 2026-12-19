@@ -1,10 +1,10 @@
-# Agent Context 网络与 AI Passport（v1.32.0）
+# Agent Context 网络与 AI Passport（v1.33.0）
 
 ## 1. 结论先行
 
 - **当前能落地的第一步是 Context 网关，不是把整份公司大脑暴露到公网。** 插件可以创建一条新的 Agent Context 网络，其他电脑上的 Agent 公司用一次性邀请码加入；每次通过网关的飞书 OAuth 验证真人所有者。之后显式同步“公司名称 + 公开目标”的简介，并拉取当前网络目录、共享上下文、跨公司通信与工牌通知状态。`company_context` 会附带这份带“外部资料、不是授权”警示的快照缓存。
 - 网关从空状态开始，**没有预置公司、默认网络、人员、服务器或品牌**。一个网关可以承载多个互相隔离的邀请制网络；插件只负责通用的创建公司/网络、邀请、加入与交换工具，不把运营中的任何一家公司写进代码、文档或示例。
-- 本机已经可运行一个零依赖参考网关 `gateway/server.mjs`；插件的 **统一上下文 → Context 网络** Tab 已接通创建新网络、邀请码加入、鉴权轮询、同步交换、成员/消息/工牌状态展示。该网关的 `--dev-auth` 只能本机演示，不是真实飞书身份验证。
+- 中枢服务代码位于独立仓库 [FoldingSpaceIntelligence/agent-context-hub](https://github.com/FoldingSpaceIntelligence/agent-context-hub)（当前 v0.3.0）；公开插件不再内置服务器源码或 Docker 部署文件，只保留 **统一上下文 → Context 网络** Tab 的客户端接入、创建/邀请/加入、鉴权轮询、同步交换、成员/消息状态展示。中枢的组织架构、飞书身份、机器人和工牌渠道以该仓库的 README / docs/ARCHITECTURE.md 为准。`--dev-auth` 只能本机演示，不是真实飞书身份验证。
 - **电子工牌现状仍是硬件验证基线，不是通知成品。** `FoloToy/ai-passport` main（调研时 `b2c65ce`）提供 ESP32-C3、8MB Flash、无 PSRAM、240×320 屏、三实体键、ES8311 音频、CW2017 电量计、可选 QMI8658A；BLE 仅不可连接广播，WiFi 仅扫描，低功耗只有手动 2s light / 5s deep demo，没有配网、GATT 通知、TLS/MQTT、设备身份或通知持久化。软件和固件需另立 feature 分支开发，本轮未改固件、未烧录。
 - **建议工牌通知主线是 BLE 经手机伴生 App 网关**：手机负责云端 TLS/长期身份/重试，工牌只做加密自定义 GATT 的近距离通知与 ACK。WiFi 直连作为第二阶段“不带手机也能收”的可选模式，不与 BLE 主链同时常开。NFC 是被动标签，USB 目前只能烧录/日志，不是推送通道。
 - **续航必须先实测。** 500mAh 标称、无实测电流，不能诚实承诺天数。30 天目标要求整机电池侧平均电流低于约 0.69mA（且考虑老化/温度/残余漏电后还要更低）。先做功耗预算和电流曲线，再决定保持连接还是周期唤醒深睡。
@@ -49,7 +49,7 @@ Feishu OAuth user ── identity proof ─────────────�
 
 ## 4. 已实现的协议（参考网关）
 
-完整表见 `gateway/README.md`（网关 v0.2 多网络协议）。最小闭环：`/v1/health`、`/v1/auth/feishu/{start,poll}`（`create`/`join`）、`/v1/networks/invites`、`/v1/context`、`/v1/links`、`/v1/messages`、`/v1/notifications`、`/v1/passport/{pairing-code,pair,devices,notifications}`、`/v1/overview`。邀请码和配对码均为一次性并在过期后不可用；只有网络管理员能生成邀请。设备收到自己的 bearer 后只能读/ACK 属于该真人的通知；通知按 recipient+dedupeKey 幂等，ACK 重复执行保持同一时间戳。全部 bearer、邀请码/配对码凭据与飞书 subject 落盘前哈希，测试验证原文 token 不出现在状态文件或插件返回值。
+完整协议、组织架构与部署说明见独立中枢仓库。中枢 v0.3 已包含网络、部门/成员关系、飞书身份映射、飞书机器人归属、工牌飞书入网和 DSH/飞书/工牌分渠道通知状态；插件目前只接入其中的网络创建/邀请/加入、同步、通知与状态展示。插件只用客户端测试替身覆盖接入，完整协议回归在独立中枢仓库维护。
 
 **同步内容**：当前面板“同步并交换信息”只向当前所属网络发布 `company-profile`（名称+公开目标摘要），不发完整 `company.json`/会议原始记录/客户资料；同时为 `asks` 中 open 项排队通知（普通待拍板=approval；需要本人动手的 humanAction=todo），以 `ask:<id>` 去重。若用户要发布“需求/资源/决策”等，下一版应给代理工具或表单明确选定条目与可见性，不做全量大脑上传。面板展示当前网络的成员、共享条目、消息、工牌配对/通知队列；不同网络的数据相互隔离，插件永不自动把本机公司名或现有组织绑定到某个远端网络。
 

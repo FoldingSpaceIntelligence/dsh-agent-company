@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { createGateway } from './gateway/server.mjs'
+import { createGateway } from './test-support/context-gateway-stub.mjs'
 import { createContextNetwork, normalizeContextEndpoint } from './context-network.js'
 
 async function fixture(t) {

@@ -7,7 +7,7 @@ import { apply } from './index.js'
 import { reviewTime, resourceHeader, reviewHeader, operatingReview, contextSections, normalizeImInfo, imInfoBrief } from './operations.js'
 import { restoreCompany } from './portable.js'
 import { seed } from './team.js'
-import { createGateway } from './gateway/server.mjs'
+import { createGateway } from './test-support/context-gateway-stub.mjs'
 const manifest = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
 
 function fixture(t, extra = {}, bootstrap = false) {
