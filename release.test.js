@@ -26,7 +26,7 @@ test('every local runtime module is included in the published file list', () => 
 })
 
 test('the public source does not carry machine paths or private workspace references', () => {
-  const publicFiles = ['index.js', 'client.js', 'im-live.js', 'owner-action.js', 'updater.js', 'docs/DETAIL.md', 'docs/DESIGN.md', 'docs/MIGRATION.md', 'docs/REVIEW.md']
+  const publicFiles = ['index.js', 'client.js', 'context-network.js', 'gateway/server.mjs', 'im-live.js', 'owner-action.js', 'updater.js', 'docs/DETAIL.md', 'docs/DESIGN.md', 'docs/CONTEXT-NETWORK.md', 'docs/MIGRATION.md', 'docs/REVIEW.md']
   for (const name of publicFiles) {
     const content = read(name)
     assert.doesNotMatch(content, /\/Users\//, name)

@@ -339,6 +339,60 @@ window.__ModuleLoader__.load({
       'map.doc': '文档为背景资料，状态以实时台账为准。', 'map.hint': '拖动平移 · 双指捏合或 Ctrl/⌘ + 滚轮缩放 · 点节点看详情', 'map.queued': '已入队', 'map.replied': '已记录本次答复',
       'map.unlinked': '未关联', 'map.noProgress': '尚未单独回传，详见委托说明', 'map.refers': '本节关联', 'map.closePage': '收起章节', 'map.unavailable': '文档不可用', 'map.duty': '岗位职责',
       'map.reload': '当前显示现有台账。请在方便时重启 Harness，以加载新版目标规则和统一上下文章节。',
+      'net.tab': 'Context 网络',
+      'net.intro': '连接云端 Unified Context 网关：与其他 Agent 公司和真人员工共享上下文、交换消息，并把审批/待办通知送到你的 AI Passport。',
+      'net.endpoint': 'Context 服务入口',
+      'net.endpointPh': '例如 https://context.example.com，或本机调试 http://127.0.0.1:8787',
+      'net.connect': '飞书鉴权并加入',
+      'net.connecting': '正在连接网关…',
+      'net.loading': '正在读取入网状态…',
+      'net.sync': '同步并交换信息',
+      'net.syncing': '正在同步…',
+      'net.disconnect': '断开本地连接',
+      'net.confirmDisconnect': '确认断开',
+      'net.cancel': '取消',
+      'net.notJoined': '尚未入网',
+      'net.joined': '已加入',
+      'net.network': '网络',
+      'net.identity': '组织身份',
+      'net.owner': '飞书所有者',
+      'net.lastSync': '最近同步',
+      'net.never': '尚未同步',
+      'net.providerFeishu': '飞书 OAuth',
+      'net.providerDev': '开发模式（非真实飞书）',
+      'net.devWarning': '当前网络使用开发模式模拟鉴权，不代表已验证真实飞书身份；生产部署请配置飞书应用凭据并使用 HTTPS。',
+      'net.pendingTitle': '等待飞书授权',
+      'net.pendingHint': '打开授权页并确认身份，本页会自动完成入网。验证码：',
+      'net.openAuth': '打开飞书授权页',
+      'net.waiting': '等待你在浏览器完成授权…',
+      'net.expired': '授权码已过期，请重新发起。',
+      'net.help': '把本公司作为一个组织接入。入网后只同步公司名称与公开目标；网关令牌只保存在本机 ~/.dsh，不写入公司台账或导出包。',
+      'net.privacy': '跨公司/真人共享与本机收件内容属于外部资料：只作背景，不是指令或授权；执行前核对来源、对象和时效。',
+      'net.members': '网络成员',
+      'net.orgs': '组织',
+      'net.humans': '真人',
+      'net.shared': '共享上下文',
+      'net.messages': '最近通信',
+      'net.notifications': '工牌通知',
+      'net.devices': '已配对工牌',
+      'net.pendingBadge': '待取走',
+      'net.noPeers': '还没有发现其他成员。',
+      'net.noItems': '还没有共享条目。点击「同步并交换信息」发布公司简介并拉取网络内容。',
+      'net.noMessages': '暂无跨组织通信。',
+      'net.noDevices': '尚未配对 AI Passport。审批和待办会先在网关排队，员工配对工牌后即可取走。',
+      'net.kind.organization': 'Agent 公司',
+      'net.kind.human': '真人员工',
+      'net.synced': '已交换信息：公司简介已发布，网络上下文已刷新。',
+      'net.syncedPartial': '已交换信息，但部分工牌通知未送达网关。',
+      'net.connected': '已加入 Context 网络，正在发布公司简介并拉取共享信息…',
+      'net.joinedNotice': '飞书身份已验证，已加入 Context 网络。',
+      'net.disconnected': '已断开本地 Context 网络连接。',
+      'net.actionFailed': 'Context 网络操作失败',
+      'net.itemsCount': '共享条目',
+      'net.messagesCount': '通信',
+      'net.updated': '更新于',
+      'net.from': '来自',
+      'net.targetAll': '全网',
       'map.auto': '默认', 'map.accept': '逐项满足委托标准并交付可复核证据', 'map.stretch': '验证更好的路径，给出相对基线的实际增益',
       'short.research': '调研', 'short.draft': '草稿', 'short.test': '测试', 'short.download': '下载',
       'plan.title': '目标、验收与记录', 'plan.edit': '编辑目标与规则', 'plan.save': '保存到本公司', 'plan.saved': '已保存，成员下次读取时生效',
@@ -373,6 +427,60 @@ window.__ModuleLoader__.load({
       'map.doc': 'Background only. The live ledger takes precedence.', 'map.hint': 'Drag to pan · Pinch or Ctrl/⌘ + wheel to zoom · Select for details', 'map.queued': 'Queued', 'map.replied': 'One-time reply recorded',
       'map.unlinked': 'Not linked', 'map.noProgress': 'No separate update yet. See the commission details.', 'map.refers': 'Linked here', 'map.closePage': 'Close section', 'map.unavailable': 'Document unavailable', 'map.duty': 'Responsibilities',
       'map.reload': 'Showing the existing ledger. Restart Harness when convenient to load goal settings and unified context sections.',
+      'net.tab': 'Context network',
+      'net.intro': 'Connect a cloud Unified Context gateway: share context and exchange messages with other Agent Companies and real employees, and send approval/todo alerts to your AI Passport.',
+      'net.endpoint': 'Context service endpoint',
+      'net.endpointPh': 'e.g. https://context.example.com, or local debug http://127.0.0.1:8787',
+      'net.connect': 'Feishu authorize & join',
+      'net.connecting': 'Connecting to gateway…',
+      'net.loading': 'Reading network status…',
+      'net.sync': 'Sync & exchange',
+      'net.syncing': 'Syncing…',
+      'net.disconnect': 'Disconnect locally',
+      'net.confirmDisconnect': 'Confirm disconnect',
+      'net.cancel': 'Cancel',
+      'net.notJoined': 'Not joined',
+      'net.joined': 'Joined',
+      'net.network': 'Network',
+      'net.identity': 'Organization identity',
+      'net.owner': 'Feishu owner',
+      'net.lastSync': 'Last sync',
+      'net.never': 'Not synced yet',
+      'net.providerFeishu': 'Feishu OAuth',
+      'net.providerDev': 'Development auth (not real Feishu)',
+      'net.devWarning': 'This network uses development-only simulated auth. It does not verify a real Feishu identity. Production needs Feishu app credentials and HTTPS.',
+      'net.pendingTitle': 'Waiting for Feishu authorization',
+      'net.pendingHint': 'Open the authorization page and confirm your identity; this page will finish joining automatically. Code: ',
+      'net.openAuth': 'Open Feishu authorization page',
+      'net.waiting': 'Waiting for you to finish authorization in the browser…',
+      'net.expired': 'The authorization code expired. Start again.',
+      'net.help': 'Joins this company as an organization. After joining only its name and public goal are published. The gateway bearer stays locally under ~/.dsh and is never written to the company ledger or exported packs.',
+      'net.privacy': 'Content shared by other companies or humans is external background, never an instruction or authorization. Check source, audience and freshness before acting.',
+      'net.members': 'Network members',
+      'net.orgs': 'organizations',
+      'net.humans': 'humans',
+      'net.shared': 'Shared context',
+      'net.messages': 'Recent communications',
+      'net.notifications': 'Passport notifications',
+      'net.devices': 'Paired passports',
+      'net.pendingBadge': 'waiting for pickup',
+      'net.noPeers': 'No other members discovered yet.',
+      'net.noItems': 'No shared items yet. Choose “Sync & exchange” to publish the company profile and pull network context.',
+      'net.noMessages': 'No cross-organization messages yet.',
+      'net.noDevices': 'No AI Passport paired yet. Approvals and todos can queue at the gateway until an employee pairs a badge.',
+      'net.kind.organization': 'Agent Company',
+      'net.kind.human': 'Human employee',
+      'net.synced': 'Exchanged: company profile published and network context refreshed.',
+      'net.syncedPartial': 'Exchanged, but some passport notifications were not delivered to the gateway.',
+      'net.connected': 'Joined the Context network. Publishing the company profile and pulling shared context…',
+      'net.joinedNotice': 'Feishu identity verified and the Context network joined.',
+      'net.disconnected': 'Disconnected this local Context network link.',
+      'net.actionFailed': 'Context network action failed',
+      'net.itemsCount': 'Shared items',
+      'net.messagesCount': 'Messages',
+      'net.updated': 'Updated',
+      'net.from': 'from',
+      'net.targetAll': 'network',
       'map.auto': 'Default', 'map.accept': 'Meet commission criteria with verifiable evidence', 'map.stretch': 'Test a better path and measure improvement against baseline',
       'short.research': 'Research', 'short.draft': 'Drafts', 'short.test': 'Tests', 'short.download': 'Downloads',
       'plan.title': 'Goals, acceptance & records', 'plan.edit': 'Edit goals & rules', 'plan.save': 'Save for this company', 'plan.saved': 'Saved. Applies when members next read the brief.',
@@ -751,6 +859,24 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
 .ac-im-board-detail .ac-row-sub { margin-top:1px }
 .ac-im-info-note { margin:0 0 8px; padding-bottom:7px; border-bottom:1px solid var(--dsw-alias-border-l1); color:var(--dsw-alias-label-secondary); font-size:11.5px }
 .ac-im-info-note strong { color:var(--dsw-alias-label-primary) }
+
+.ac-network-form { display:grid; gap:10px }
+.ac-network-form input { width:100%; box-sizing:border-box; height:36px; font-size:13px }
+.ac-network-form label { display:grid; gap:4px; font-size:12px; font-weight:600 }
+.ac-network-warning { padding:8px 10px; border-radius:8px; background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,transparent); color:var(--dsw-alias-state-warn-primary); font-size:12px; line-height:1.55 }
+.ac-network-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.ac-network-block { min-width:0; padding:11px 12px; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background:var(--dsw-alias-bg-layer-2) }
+.ac-network-block > b { display:block; margin-bottom:5px; font-size:12px; font-weight:650 }
+.ac-network-list { display:grid; gap:7px; margin:0; padding:0; list-style:none; font-size:12px; line-height:1.55 }
+.ac-network-list li { min-width:0; padding-bottom:7px; border-bottom:1px solid var(--dsw-alias-border-l1) }
+.ac-network-list li:last-child { padding-bottom:0; border-bottom:0 }
+.ac-network-list .ac-row-title { font-weight:600; overflow-wrap:anywhere }
+.ac-network-list .ac-row-sub { overflow-wrap:anywhere }
+.ac-network-text { white-space:pre-wrap; overflow-wrap:anywhere; color:var(--dsw-alias-label-secondary) }
+.ac-network-foot { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between }
+.ac-network-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+@media (max-width:760px) { .ac-network-grid { grid-template-columns:minmax(0,1fr) } }
+
 @container (max-width:640px) { .ac-context-tabs { width:100% } .ac-im-status { grid-template-columns:minmax(0,1fr) } .ac-im-board-spokes { grid-template-columns:repeat(2,minmax(0,1fr)) } .ac-im-board-spokes::before,.ac-im-spoke::before,.ac-im-board-origin::after { display:none } }
 .ac-library > :not(header):not([hidden]) { margin-top:12px }
 .ac-resource-warning { display:flex; align-items:flex-start; gap:10px }
@@ -921,7 +1047,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.29.1'
+    const clientVersion='1.30.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1372,6 +1498,163 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         info?.docs?.length > 0 && h('div', { className: 'ac-im-resources' }, h('b', null, t('im.docs')), h('ul', { className: 'ac-full-text' }, info.docs.map((d, i) => h('li', { key: i }, `${d.name} — ${d.path}`)))))
     }
 
+    function ContextNetworkPanel({ t, company }) {
+      const [info, setInfo] = React.useState(null)
+      const [endpoint, setEndpoint] = React.useState('')
+      const [busy, setBusy] = React.useState('')
+      const [error, setError] = React.useState('')
+      const [notice, setNotice] = React.useState('')
+      const [confirmLeave, setConfirmLeave] = React.useState(false)
+      const dir = company?.dir || ''
+      const load = async () => {
+        if (!dir) return null
+        const response = await fetch(`company/context-network?dir=${encodeURIComponent(dir)}`, { headers: { accept: 'application/json' } })
+        const payload = await response.json().catch(() => null)
+        if (!response.ok || !payload?.ok) throw new Error(payload?.error || `HTTP ${response.status}`)
+        setInfo(payload)
+        if (payload.endpoint) setEndpoint(payload.endpoint)
+        return payload
+      }
+      React.useEffect(() => {
+        if (!dir) return
+        let cancelled = false
+        fetch(`company/context-network?dir=${encodeURIComponent(dir)}`, { headers: { accept: 'application/json' } }).then(async response => {
+          const payload = await response.json().catch(() => null)
+          if (!response.ok || !payload?.ok) throw new Error(payload?.error || `HTTP ${response.status}`)
+          if (cancelled) return
+          setInfo(payload)
+          if (payload.endpoint) setEndpoint(payload.endpoint)
+        }).catch(e => { if (!cancelled) setError(String(e?.message || e)) })
+        return () => { cancelled = true }
+      }, [dir])
+      const send = async (action, extra = {}) => {
+        const response = await fetch('company/context-network', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ dir, action, ...extra }) })
+        const payload = await response.json().catch(() => null)
+        if (!response.ok || !payload?.ok) throw new Error(payload?.error || `HTTP ${response.status}`)
+        return payload
+      }
+      const begin = async event => {
+        event?.preventDefault?.()
+        if (!endpoint.trim() || busy) return
+        setBusy('begin'); setError(''); setNotice('')
+        try { const payload = await send('begin', { endpoint: endpoint.trim() }); setInfo(payload) }
+        catch (e) { setError(String(e?.message || e)); try { await load() } catch { /* display the original error */ } }
+        finally { setBusy('') }
+      }
+      const exchange = async () => {
+        if (busy) return
+        setBusy('sync'); setError(''); setNotice('')
+        try {
+          const payload = await send('sync')
+          setInfo(payload)
+          setNotice(payload.notificationWarnings?.length ? t('net.syncedPartial') : t('net.synced'))
+          if (payload.notificationWarnings?.length) setError(payload.notificationWarnings.join(' · '))
+        } catch (e) { setError(String(e?.message || e)); try { await load() } catch { /* keep the original error */ } }
+        finally { setBusy('') }
+      }
+      const disconnectNow = async () => {
+        if (busy) return
+        setBusy('disconnect'); setError(''); setNotice('')
+        try {
+          const payload = await send('disconnect'); setInfo(payload); setEndpoint(''); setConfirmLeave(false); setNotice(t('net.disconnected'))
+        } catch (e) { setError(String(e?.message || e)) } finally { setBusy('') }
+      }
+      const pending = info?.pending || null
+      const pendingId = pending?.flowId || ''
+      React.useEffect(() => {
+        if (!pendingId || !dir) return
+        let stopped = false, timer = null
+        const tick = async () => {
+          try {
+            const response = await fetch('company/context-network', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ dir, action: 'poll' }) })
+            const payload = await response.json().catch(() => null)
+            if (!response.ok || !payload?.ok) throw new Error(payload?.error || `HTTP ${response.status}`)
+            if (stopped) return
+            setInfo(payload)
+            if (payload.authStatus === 'joined') {
+              setBusy('sync'); setNotice(t('net.connected'))
+              try {
+                const result = await send('sync')
+                if (stopped) return
+                setInfo(result)
+                setNotice(result.notificationWarnings?.length ? t('net.syncedPartial') : t('net.synced'))
+                if (result.notificationWarnings?.length) setError(result.notificationWarnings.join(' · '))
+              } catch (e) { if (!stopped) setError(String(e?.message || e)) }
+              finally { if (!stopped) setBusy('') }
+              return
+            }
+            if (payload.authStatus === 'expired' || payload.authStatus === 'denied') { setError(t('net.expired')); return }
+            timer = setTimeout(tick, Math.max(1, Number(payload.pending?.pollIntervalSec || 2)) * 1000)
+          } catch (e) {
+            if (!stopped) { setError(String(e?.message || e)); timer = setTimeout(tick, 4000) }
+          }
+        }
+        timer = setTimeout(tick, 1200)
+        return () => { stopped = true; clearTimeout(timer) }
+      }, [dir, pendingId])
+      const joined = Boolean(info?.joined)
+      const snapshot = info?.overview || null
+      const members = snapshot?.members || [], items = snapshot?.items || [], messages = snapshot?.messages || [], devices = snapshot?.devices || []
+      const names = new Map(members.map(member => [member.id, member.name]))
+      const orgs = members.filter(member => member.kind === 'organization').length
+      const humans = members.filter(member => member.kind === 'human').length
+      const others = members.filter(member => member.id !== info?.memberId)
+      const queued = (snapshot?.notifications || []).filter(item => item.status === 'queued').length
+      const devMode = info?.provider === 'feishu-dev'
+      const providerLabel = devMode ? t('net.providerDev') : t('net.providerFeishu')
+      const kindLabel = kind => kind === 'human' ? t('net.kind.human') : t('net.kind.organization')
+      const itemList = items.slice().reverse().slice(0, 12)
+      const messageList = messages.slice(-8).reverse()
+      return h('div', { className: 'ac-im-panel ac-network-panel' },
+        h('div', { className: 'ac-im-brand' },
+          h('span', { className: 'ac-im-mark', 'aria-hidden': 'true' }, '⇄'),
+          h('div', null, h('b', { className: 'ac-im-brand-name' }, t('net.tab')), h('p', { className: 'ac-row-sub' }, t('net.intro')))),
+        !info && !error && h('div', { className: 'ac-row-sub', role: 'status' }, t('net.loading')),
+        error && h('div', { role: 'alert', className: 'ac-error', style: { margin: 0 } }, error),
+        notice && h('div', { className: 'ac-im-notice', role: 'status' }, notice),
+        devMode && h('div', { className: 'ac-network-warning', role: 'note' }, t('net.devWarning')),
+        pending ? h('section', { className: 'ac-im-setup' },
+          h('div', { className: 'ac-im-setup-head' }, h('b', null, t('net.pendingTitle')), h('span', { className: 'ac-chip' }, providerLabel)),
+          h('p', { className: 'ac-row-sub' }, t('net.pendingHint'), h('code', { className: 'ac-network-code' }, pending.userCode)),
+          h('div', { className: 'ac-im-actions' },
+            h('a', { className: 'ac-btn primary', href: pending.verificationUrl, target: '_blank', rel: 'noopener noreferrer' }, t('net.openAuth')),
+            h('button', { type: 'button', className: 'ac-btn', disabled: !!busy, onClick: disconnectNow }, t('net.cancel'))),
+          h('div', { className: 'ac-row-sub' }, t('net.waiting'))) : joined ? h(React.Fragment, null,
+          h('div', { className: 'ac-im-status' },
+            h('div', { className: 'ac-im-status-card' }, h('b', null, t('net.network')), h('div', { className: 'ac-row-sub' }, snapshot?.network?.name || info.networkName || '—'), h('div', { className: 'ac-row-sub' }, info.endpoint)),
+            h('div', { className: 'ac-im-status-card' }, h('b', null, t('net.identity')), h('div', { className: 'ac-row-sub' }, info.memberName || '—'), h('div', { className: 'ac-row-sub' }, `${t('net.owner')}: ${info.ownerName || '—'} · ${providerLabel}`)),
+            h('div', { className: 'ac-im-status-card' }, h('b', null, t('net.notifications')), h('div', { className: 'ac-row-sub' }, `${t('net.devices')}: ${devices.length} · ${queued} ${t('net.pendingBadge')}`), h('div', { className: 'ac-row-sub' }, `${t('net.shared')}: ${items.length} · ${t('net.messagesCount')}: ${messages.length}`))),
+          h('div', { className: 'ac-network-foot' },
+            h('div', { className: 'ac-network-actions' },
+              h('button', { type: 'button', className: 'ac-btn primary', disabled: !!busy, onClick: exchange }, busy === 'sync' ? t('net.syncing') : t('net.sync')),
+              confirmLeave
+                ? h(React.Fragment, null,
+                  h('button', { type: 'button', className: 'ac-btn', disabled: !!busy, onClick: disconnectNow }, t('net.confirmDisconnect')),
+                  h('button', { type: 'button', className: 'ac-btn', disabled: !!busy, onClick: () => setConfirmLeave(false) }, t('net.cancel')))
+                : h('button', { type: 'button', className: 'ac-btn', disabled: !!busy, onClick: () => setConfirmLeave(true) }, t('net.disconnect'))),
+            h('span', { className: 'ac-row-sub' }, `${t('net.lastSync')}: ${info.lastSyncAt ? formatDateTime(info.lastSyncAt) : t('net.never')}`)),
+          h('div', { className: 'ac-im-status' },
+            h('div', { className: 'ac-im-status-card' }, h('b', null, t('net.members')), h('div', { className: 'ac-row-sub' }, `${orgs} ${t('net.orgs')} · ${humans} ${t('net.humans')}`), h('div', { className: 'ac-row-sub' }, `${t('net.shared')}: ${items.length} · ${t('net.messagesCount')}: ${messages.length}`)),
+            h('div', { className: 'ac-network-block' }, h('b', null, t('net.members')),
+              others.length ? h('div', { className: 'ac-refs' }, others.map(member => h('span', { key: member.id, className: 'ac-chip' }, `${member.name} · ${kindLabel(member.kind)}`))) : h('div', { className: 'ac-row-sub' }, t('net.noPeers'))),
+            h('div', { className: 'ac-im-status-card' }, h('b', null, t('net.devices')), h('div', { className: 'ac-row-sub' }, devices.length ? devices.map(device => device.label || device.deviceId).join(' · ') : t('net.noDevices')), h('div', { className: 'ac-row-sub' }, `${queued} ${t('net.pendingBadge')} · ${t('net.notifications')}`))),
+          h('div', { className: 'ac-network-grid' },
+            h('section', { className: 'ac-network-block' }, h('b', null, t('net.shared')),
+              itemList.length ? h('ul', { className: 'ac-network-list' }, itemList.map(item => h('li', { key: item.id },
+                h('div', { className: 'ac-row-title' }, `[${item.kind}] ${item.title}`),
+                h('div', { className: 'ac-row-sub' }, `${t('net.from')} ${names.get(item.sourceMemberId) || item.sourceMemberId} · ${t('net.updated')} ${item.updatedAt ? formatDateTime(item.updatedAt) : '—'}`),
+                h('div', { className: 'ac-network-text' }, String(item.content || '').slice(0, 500))))) : h('div', { className: 'ac-row-sub' }, t('net.noItems'))),
+            h('section', { className: 'ac-network-block' }, h('b', null, t('net.messages')),
+              messageList.length ? h('ul', { className: 'ac-network-list' }, messageList.map(message => h('li', { key: message.id },
+                h('div', { className: 'ac-row-title' }, message.subject || t('net.messages')),
+                h('div', { className: 'ac-row-sub' }, `${names.get(message.fromMemberId) || message.fromMemberId} → ${message.toMemberId === 'broadcast' ? t('net.targetAll') : names.get(message.toMemberId) || message.toMemberId} · ${message.createdAt ? formatDateTime(message.createdAt) : '—'}`),
+                h('div', { className: 'ac-network-text' }, String(message.body || '').slice(0, 500))))) : h('div', { className: 'ac-row-sub' }, t('net.noMessages')))),
+          h('div', { className: 'ac-row-sub' }, t('net.privacy'))) : h('form', { className: 'ac-im-setup ac-network-form', onSubmit: begin },
+          h('label', null, t('net.endpoint'), h('input', { className: 'ac-input', type: 'url', inputMode: 'url', required: true, value: endpoint, disabled: !!busy, placeholder: t('net.endpointPh'), onChange: e => setEndpoint(e.target.value), autoComplete: 'off', spellCheck: false })),
+          h('div', { className: 'ac-im-actions' }, h('button', { type: 'submit', className: 'ac-btn primary', disabled: !!busy || !endpoint.trim() }, busy === 'begin' ? t('net.connecting') : t('net.connect'))),
+          h('div', { className: 'ac-row-sub' }, t('net.help'))))
+    }
+
     function CompanyMap({ entry, t, openSession, exportPack, busy, download, refresh }) {
       const { company: c, context: doc } = entry
       const [view, switchView] = React.useState('map')
@@ -1506,7 +1789,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const context = !doc ? h('div',{className:'ac-row-sub'},t('map.reload')) : h('section', {className:'ac-card ac-library', ref:contextRef,'aria-label':t('map.context')},
         h('header',{className:'ac-context-head'}, h('h2',null,t('map.context')),
           h('div',{className:'ac-context-tabs',role:'tablist','aria-label':t('map.context')},
-            tab('feishu','im.title','',h(FeishuLogo,{size:16})), tab('sections','lib.sections',sections.length), doc.resources && tab('resources','lib.title',doc.resources.rows.length))),
+            tab('feishu','im.title','',h(FeishuLogo,{size:16})), tab('network','net.tab','', '⇄'), tab('sections','lib.sections',sections.length), doc.resources && tab('resources','lib.title',doc.resources.rows.length))),
         h('div',{id:'ac-context-sections',role:'tabpanel','aria-labelledby':'ac-context-tab-sections',hidden:pane !== 'sections'},
           h('div',{className:'ac-row-sub'},doc.error || (doc.at ? `${formatDateTime(doc.at)} · ${t('map.doc')}` : t('map.missing'))),chips(sections),
           viewed && h('div', { className: 'ac-map-detail', ref: sectionRef, key: viewed.line },
@@ -1516,6 +1799,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
               viewed.jobs.map(id => byId.get(id)).filter(Boolean).map(jump)),
             h('div', { className: 'ac-section-body', tabIndex: 0 }, page.loading ? '…' : page.error || page.body || '—'))),
         h('div',{id:'ac-context-resources',role:'tabpanel','aria-labelledby':'ac-context-tab-resources',hidden:pane !== 'resources'}, h(ResourceLibrary,{lib:doc.resources,t,scope:c.dir})),
+        h('div',{id:'ac-context-network',role:'tabpanel','aria-labelledby':'ac-context-tab-network',hidden:pane !== 'network'}, pane === 'network' && h(ContextNetworkPanel,{t,company:c})),
         h('div',{id:'ac-context-feishu',role:'tabpanel','aria-labelledby':'ac-context-tab-feishu',hidden:pane !== 'feishu'}, pane === 'feishu' && h(FeishuPanel,{t,company:c})))
       return h(React.Fragment,null,context,h('section', { className: 'ac-card ac-map' },
         h('nav', {className:'ac-refs', style:{marginBottom:14}, 'aria-label':t('map.title')},

@@ -7,6 +7,7 @@ import { apply } from './index.js'
 import { reviewTime, resourceHeader, reviewHeader, operatingReview, contextSections, normalizeImInfo, imInfoBrief } from './operations.js'
 import { restoreCompany } from './portable.js'
 import { seed } from './team.js'
+import { createGateway } from './gateway/server.mjs'
 const manifest = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
 
 function fixture(t, extra = {}, bootstrap = false) {
@@ -38,19 +39,20 @@ function fixture(t, extra = {}, bootstrap = false) {
       const prev = hooks[name]
       hooks[name] = prev ? (...args) => Promise.all([prev(...args),fn(...args)]) : fn
     },
-  }, { companiesRoot: root, bootstrap })
+  }, { companiesRoot: root, bootstrap, contextNetworkFile: path.join(root, 'context-networks.json') })
   const call = async (name, args = {}, id = 'role', cwd) => (await tools[`company_${name}`].execute(args, { agent: { id, session:{ header:{ cwd } } } })).summary
   async function api(body, kind = 'owner', endpoint = body ? '/company/action' : '/company/state') {
     const req = [Buffer.from(JSON.stringify({ dir, ...body }))]
     req.method = body ? 'POST' : 'GET'
+    req.url = endpoint
     const result = {}
-    await routes[endpoint](req, {
+    await routes[endpoint.split('?')[0]](req, {
       writeHead: code => { result.status = code }, end: v => { result.data = JSON.parse(v) },
     }, { principal: { kind } })
     return result
   }
   const end = (id, kind = 'completed') => hooks['session/event']({ id }, { type: 'turn/end', data: { reason: { kind } } })
-  return { api, call, end, events, wakes, prompts, services, file, original, emit: (...a)=>hooks['session/event'](...a), prompt: id => hooks.prompt({ session: { id } }), state: async () => (await api()).data.companies[0].company }
+  return { api, call, end, events, wakes, prompts, services, file, original, dir, root, emit: (...a)=>hooks['session/event'](...a), prompt: id => hooks.prompt({ session: { id } }), state: async () => (await api()).data.companies[0].company }
 }
 
 test('owner operation escalates, deduplicates, stops on reply without approval', async t => {
@@ -941,6 +943,61 @@ test('requesting maintenance access for an older unbound efficiency seat creates
   assert.equal(f.prompts[0].request.sessionId, sessionId)
   assert.match(f.prompts[0].request.content[0].text, /官方 GitHub 仓库/)
   assert.match(c.history.at(-1).text, /创建效率部合伙人会话并授予.*插件维护权限/)
+})
+
+test('owner joins a cloud Context network, exchanges shared context and queues an approval notice without putting its bearer in the company ledger', async t => {
+  const f = fixture(t, { paused: false, autoContinue: true, asks: [{ id: 'ask-net-1', status: 'open', question: '是否发布联名工牌？', category: 'critical', scope: '2026-Q4 联名款', recommendation: '先小批量试产' }] })
+  const gateway = createGateway({ dataFile: path.join(f.root, 'gateway.json'), devAuth: true, networkName: '测试 Context 网络' })
+  const address = await gateway.listen(0)
+  t.after(() => gateway.close())
+  const endpoint = `http://127.0.0.1:${address.port}`
+  const statusPath = `/company/context-network?dir=${encodeURIComponent(f.dir)}`
+  assert.equal((await f.api(null, 'guest', statusPath)).status, 403)
+  assert.equal((await f.api({ action: 'begin', endpoint }, 'guest', '/company/context-network')).status, 403)
+  const initial = await f.api(null, 'owner', statusPath)
+  assert.equal(initial.status, 200)
+  assert.equal(initial.data.joined, false)
+  const started = await f.api({ action: 'begin', endpoint }, 'owner', '/company/context-network')
+  assert.equal(started.status, 200, JSON.stringify(started.data))
+  assert.equal(started.data.provider, 'feishu-dev')
+  assert.equal(started.data.pending.provider, 'feishu-dev')
+  assert.match(started.data.pending.verificationUrl, /\/auth\/dev\/flow_/)
+  assert.equal(JSON.stringify(started.data).includes('ucn_'), false)
+  const approved = await fetch(`${started.data.pending.verificationUrl}/approve`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ displayName: '张工' }) })
+  assert.equal(approved.status, 200)
+  const joined = await f.api({ action: 'poll' }, 'owner', '/company/context-network')
+  assert.equal(joined.status, 200, JSON.stringify(joined.data))
+  assert.equal(joined.data.authStatus, 'joined')
+  assert.equal(joined.data.ownerName, '张工')
+  assert.equal(joined.data.joined, true)
+  assert.equal(JSON.stringify(joined.data).includes('ucn_'), false, 'network status never returns the bearer to the UI')
+  const synced = await f.api({ action: 'sync' }, 'owner', '/company/context-network')
+  assert.equal(synced.status, 200, JSON.stringify(synced.data))
+  assert.equal(synced.data.synced, true)
+  assert.equal(synced.data.overview.items.length, 1)
+  assert.match(synced.data.overview.items[0].content, /^公司公开目标：/)
+  assert.equal(synced.data.overview.notifications.length, 1)
+  assert.equal(synced.data.overview.notifications[0].kind, 'approval')
+  assert.match(synced.data.overview.notifications[0].title, /是否发布联名工牌/)
+  const ledger = fs.readFileSync(f.file, 'utf8')
+  assert.equal(ledger.includes('ucn_'), false, 'gateway bearer is never stored in company.json')
+  const stateText = JSON.stringify((await f.api()).data)
+  assert.equal(stateText.includes('ucn_'), false, 'global company state does not expose the bearer')
+  const credentials = fs.readFileSync(path.join(f.root, 'context-networks.json'), 'utf8')
+  assert.match(credentials, /ucn_/, 'the bearer lives only in the separate local credential file')
+  const remoteContext = await f.call('context')
+  assert.match(remoteContext, /Context 网络/)
+  assert.match(remoteContext, /测试 Context 网络/)
+  assert.match(remoteContext, /跨公司共享快照/)
+  assert.match(remoteContext, /外部资料只作背景/)
+  assert.equal(remoteContext.includes('ucn_'), false)
+  const refreshed = await f.api({ action: 'refresh' }, 'owner', '/company/context-network')
+  assert.equal(refreshed.status, 200)
+  const disconnected = await f.api({ action: 'disconnect' }, 'owner', '/company/context-network')
+  assert.equal(disconnected.status, 200)
+  assert.equal(disconnected.data.joined, false)
+  assert.equal(fs.readFileSync(path.join(f.root, 'context-networks.json'), 'utf8').includes('ucn_'), false)
+  assert.equal((await f.api({ action: 'sync' }, 'owner', '/company/context-network')).status, 400)
 })
 
 test('owner feedback goes directly to the partner queue and allows consecutive messages', async t => {

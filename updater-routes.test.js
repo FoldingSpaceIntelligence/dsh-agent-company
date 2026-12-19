@@ -37,7 +37,7 @@ function mountUpdaterRoutes(t, { manager, indexUrl }) {
     get: key => key === 'pluginManager' ? manager : undefined, on: () => {},
   }, {
     companiesRoot: path.join(root, 'companies'), bootstrap: false,
-    updateIndexUrl: indexUrl, updateStatusFile: path.join(root, 'update-status.json'),
+    updateIndexUrl: indexUrl, updateStatusFile: path.join(root, 'update-status.json'), contextNetworkFile: path.join(root, 'context-networks.json'),
   })
   async function invoke(endpoint, { method = 'GET', body, kind = 'owner' } = {}) {
     const request = body === undefined ? [] : [Buffer.from(JSON.stringify(body))]
