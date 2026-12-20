@@ -264,4 +264,32 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   const wideChart = wideGantt.find(node => node.tag === 'svg' && hasClass(node, 'ac-gantt-chart'))
   assert.ok(parseFloat(wideChart.props.style.width) > 1500, 'a multi-week plan gets a wider scrollable time axis')
   assert.ok(wideGantt.filter(node => node.tag === 'text' && hasClass(node, 'ac-chart-tick')).length >= 20, 'daily ticks replace the coarse fixed seven-label scale')
+
+  const openedSessions = []
+  company.asks = [{ id: 'ask-open-session', status: 'open', question: '请核对本次交付', ownerAction: 'login', ownerSessionId: 'session-asker', ownerRoleId: 'pos-a' }]
+  const approvalPage = slots.main({ t, openSession: id => openedSessions.push(id), startPosition() {} })
+  const askNode = find(approvalPage, 'AskItem'); assert.ok(askNode, 'approval card rendered')
+  let askTree = askNode.tag(askNode.props)
+  let openButton = nodes(askTree).find(node => node.tag === 'button' && textOf(node).trim() === '进入会话')
+  assert.ok(openButton, 'approval card has an open-session button')
+  assert.equal(openButton.props.disabled, false)
+  assert.equal(askTree.children[0].props.className, 'ac-ask-head', 'the button lives in the approval card header')
+  assert.ok(nodes(askTree.children[0]).includes(openButton), 'the open-session button is in the header top-right')
+  openButton.props.onClick()
+  assert.deepEqual(openedSessions, ['session-asker'], 'the button opens the asking member session')
+  company.asks[0].ownerSessionId = ''
+  const fallbackPage = slots.main({ t, openSession: id => openedSessions.push(id), startPosition() {} })
+  const fallbackAsk = find(fallbackPage, 'AskItem')
+  askTree = fallbackAsk.tag(fallbackAsk.props)
+  openButton = nodes(askTree).find(node => node.tag === 'button' && textOf(node).trim() === '进入会话')
+  assert.equal(openButton.props.disabled, false, 'old asks can fall back to the currently bound role session')
+  openButton.props.onClick()
+  assert.equal(openedSessions.at(-1), 'role')
+  company.asks[0].ownerRoleId = 'missing-role'
+  const unboundPage = slots.main({ t, openSession: id => openedSessions.push(id), startPosition() {} })
+  const unboundAsk = find(unboundPage, 'AskItem')
+  askTree = unboundAsk.tag(unboundAsk.props)
+  openButton = nodes(askTree).find(node => node.tag === 'button' && textOf(node).trim() === '进入会话')
+  assert.equal(openButton.props.disabled, true, 'no bound session leaves a disabled button with an explanation')
+  assert.match(openButton.props.title, /没有可进入的会话/)
 })

@@ -146,6 +146,8 @@ window.__ModuleLoader__.load({
       'ask.recommend': '建议',
       'ask.notes': '备注',
       'ask.send': '确认本次答复',
+      'ask.openSession': '进入会话',
+      'ask.noSession': '该审批没有可进入的会话',
       'ask.placeholder': '或输入自定义回复…',
       'ask.addImages': '添加图片',
       'ask.imageHelp': '可直接粘贴图片（最多 9 张、单张≤10 MB），随本次答复一起发送给提问岗位。',
@@ -306,6 +308,8 @@ window.__ModuleLoader__.load({
       'ask.recommend': 'Recommendation',
       'ask.notes': 'Notes',
       'ask.send': 'Confirm reply',
+      'ask.openSession': 'Open session',
+      'ask.noSession': 'This approval has no session to open',
       'ask.placeholder': 'Or type a custom reply…',
       'ask.addImages': 'Add images',
       'ask.imageHelp': 'Paste images here (up to 9, 10 MB each). They are sent with this reply to the requesting role.',
@@ -590,6 +594,10 @@ window.__ModuleLoader__.load({
 .ac-plan .ac-log { margin-top:10px }
 .ac-plan .ac-row-sub { margin-top:6px }
 .ac-ask-options .ac-btn { white-space:normal; height:auto; min-height:34px; padding-block:6px; overflow-wrap:anywhere; max-width:100% }
+.ac-ask-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; min-width:0 }
+.ac-ask-head-main { min-width:0; flex:1 }
+.ac-ask-head-main > .ac-row-sub:first-child { margin-top:0; margin-bottom:4px }
+.ac-ask-open { flex:none; white-space:nowrap }
 .ac-page { box-sizing: border-box; height: 100%; overflow-y: auto; padding: 34px 40px 48px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); }
 .ac-inner { max-width: 980px; margin: 0 auto; container-type:inline-size; overflow-wrap:anywhere }
 .ac-head { display: flex; gap: 24px; align-items: flex-start; justify-content: space-between; margin-bottom: 22px; }
@@ -1073,6 +1081,16 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       return (company?.asks || []).filter(ask => ask?.status === 'open')
     }
 
+    function askOwnerSessionId(company, ask) {
+      const direct = typeof ask?.ownerSessionId === 'string' ? ask.ownerSessionId.trim() : ''
+      if (direct) return direct
+      const role = ask?.ownerRoleId
+      if (!role) return ''
+      if (role === 'partner') return company?.partner?.sessionId || ''
+      if (role === 'efficiency') return company?.efficiencyPartner?.sessionId || ''
+      return company?.positions?.find(position => position.id === role)?.sessionId || ''
+    }
+
     function pendingCount(companies) {
       return companies.reduce((sum, entry) => sum + pendingAsks(entry.company).length, 0)
     }
@@ -1137,7 +1155,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.38.1'
+    const clientVersion='1.39.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1307,7 +1325,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           }))))
     }
 
-    function AskItem({ ask, t, busy, paused, onAnswer }) {
+    function AskItem({ ask, t, busy, paused, onAnswer, openSession, sessionId }) {
       const [value, setValue] = React.useState('')
       const [images, setImages] = React.useState([])
       const [imageError, setImageError] = React.useState('')
@@ -1370,9 +1388,19 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         if (busy || (!answer.trim() && !images.length)) return
         onAnswer(ask, answer.trim(), option, event, images.map(({ name, mediaType, data }) => ({ name, mediaType, data })))
       }
+      const canOpenSession = Boolean(sessionId && typeof openSession === 'function')
+      const openSessionButton = h('button', {
+        type: 'button', className: 'ac-btn ac-ask-open', disabled: !canOpenSession,
+        title: canOpenSession ? t('ask.openSession') : t('ask.noSession'),
+        'aria-label': canOpenSession ? `${t('ask.openSession')}：${ask.question}` : t('ask.noSession'),
+        onClick: canOpenSession ? () => { void openSession(sessionId) } : undefined,
+      }, t('ask.openSession'))
       return h('li', { className: 'ac-row ac-ask', id:`ac-review-${ask.id}`, tabIndex:-1 },
-        ask.ownerAction && h('div',{className:'ac-row-sub'},t('ask.manual'),' · ',t(ask.repliedAt ? 'ask.replied' : ask.reminder === 'sent' ? 'ask.sentDM' : ask.reminder === 'unconfirmed' ? 'ask.noDM' : ask.reminder === 'sending' ? 'ask.sendingDM' : paused ? 'ask.paused' : ask.reminderEnabled ? 'ask.wait' : 'ask.off')),
-        h('div', { className: 'ac-row-title' }, ask.question),
+        h('div', { className: 'ac-ask-head' },
+          h('div', { className: 'ac-ask-head-main' },
+            ask.ownerAction && h('div',{className:'ac-row-sub'},t('ask.manual'),' · ',t(ask.repliedAt ? 'ask.replied' : ask.reminder === 'sent' ? 'ask.sentDM' : ask.reminder === 'unconfirmed' ? 'ask.noDM' : ask.reminder === 'sending' ? 'ask.sendingDM' : paused ? 'ask.paused' : ask.reminderEnabled ? 'ask.wait' : 'ask.off')),
+            h('div', { className: 'ac-row-title' }, ask.question)),
+          openSessionButton),
         h('div', { className: 'ac-row-sub' }, [ask.id, ask.commissionId, ask.scope].filter(Boolean).join(' · ')),
         ask.recommendation ? h('div', { className: 'ac-row-sub' }, `${t('ask.recommend')}：${ask.recommendation}`) : null,
         ask.notes ? h('div', { className: 'ac-row-sub' }, `${t('ask.notes')}：${ask.notes}`) : null,
@@ -3107,6 +3135,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             h('ul', { className: 'ac-list' }, openAsks.map(ask => h(AskItem, {
               key: `${selected.dir}-${ask.id}`, ask, t, paused: company.paused || !company.autoContinue,
               busy: askBusy[`${selected.dir}/${ask.id}`], onAnswer: answerAsk,
+              sessionId: askOwnerSessionId(company, ask), openSession: props.openSession,
             }))),
           ),
           h('section', { className: 'ac-hero', key:`overview-${selected.dir}` },

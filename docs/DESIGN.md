@@ -1,6 +1,11 @@
-# v1.38.1 设计：团队、效率部、Agent Context Hub
+# v1.39.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 审批卡进入提问会话（v1.39.0）
+
+- `AskItem` 接 `sessionId` 与 `openSession`；卡片头部 `.ac-ask-head` 使用左右布局，右上角为 `.ac-ask-open` 按钮，点击调用既有 `ctx.uiWorkspace.openSession(sessionId)` 打开 DSH 会话，用户可在原会话里交流。按钮 `aria-label` 带问题文本，禁用时带说明 title。
+- 会话解析：`askOwnerSessionId(company, ask)` 先取非空 `ownerSessionId`；旧审批缺失时按 `ownerRoleId` 映射 `partner → company.partner.sessionId`、`efficiency → efficiencyPartner.sessionId`，其他角色 id 映射当前岗位。没有可进入会话时按钮存在但 disabled；不推断、不新建会话、不改审批投递/答复语义。
 
 ## 飞书统一通信（v1.38.1）
 
