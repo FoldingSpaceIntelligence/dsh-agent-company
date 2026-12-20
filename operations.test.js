@@ -106,13 +106,70 @@ test('stale non-manual decision ask can be withdrawn without becoming an answer'
   assert.equal((await f.state()).asks.find(a => a.id === second.id).status, 'withdrawn')
 })
 
-test('single automatic panel fallback even on a machine without DM routing',async t=>{
+test('automatic panel fallback requires a real verification entry and never resurrects a dismissed ask',async t=>{
   const f=fixture(t,{autoContinue:true})
   const emit = text=>f.emit({id:'role'},{type:'assistant/message',data:{message:{content:[{type:'text',text}]}}})
+  const toolSignal = (url, code='ABCD-EFGH')=>f.emit({id:'role'},{type:'tool/result',data:{message:{content:[{type:'text',text:JSON.stringify({verification_uri:url,user_code:code})}]}}})
+  const userSay = text=>f.emit({id:'role'},{type:'user/message',data:{source:{kind:'user'},message:{content:[{type:'text',text}]}}})
   await emit('不需要你扫码');assert.equal((await f.state()).asks.length,0)
-  await emit('请你用手机扫一下，private-data');await emit('请扫码')
-  const {asks}=await f.state();assert.equal(asks.length,1);assert.equal(asks[0].reminderEnabled,false)
-  assert.doesNotMatch(JSON.stringify(asks),/private-data/)
+  await emit('请直接到 DSH「插件 → 飞书」页面尝试登录')
+  await emit('请到官方插件页尝试登录，或使用官方页面完成连接')
+  assert.equal((await f.state()).asks.length,0,'ordinary login guidance must not create an ask')
+  await emit('请你用手机扫一下，private-data')
+  assert.equal((await f.state()).asks.length,0,'plain text without a verification entry must not auto-fill')
+
+  await toolSignal('https://accounts.feishu.cn/oauth/v1/device/verify?code=FIRST-CODE','ABCD-EFGH')
+  await emit('请用手机扫码完成登录，private-data')
+  let {asks}=await f.state()
+  assert.equal(asks.length,1)
+  assert.equal(asks[0].ownerAction,'scan')
+  assert.equal(asks[0].scope,'会话操作补登')
+  assert.equal(asks[0].reminderEnabled,false)
+  assert.match(asks[0].autoFingerprint,/^[0-9a-f]{24}$/)
+  const stored=JSON.stringify(await f.state())
+  for(const secret of ['private-data','FIRST-CODE','ABCD-EFGH','accounts.feishu.cn','verification_uri']) assert.equal(stored.includes(secret),false,`ledger must not persist ${secret}`)
+  const first=asks[0]
+
+  await emit('请用手机扫码完成登录，private-data')
+  assert.equal((await f.state()).asks.filter(a=>a.status==='open').length,1,'duplicate event never creates a second open ask')
+  await f.call('stop_reminder',{id:first.id,reason:'unneeded'},'role')
+  assert.equal((await f.state()).asks[0].status,'withdrawn')
+
+  await toolSignal('https://accounts.feishu.cn/oauth/v1/device/verify?code=SECOND-CODE','WXYZ-1234')
+  await emit('请用手机扫码完成登录，private-data')
+  asks=(await f.state()).asks
+  assert.equal(asks.length,1,'a dismissed auto ask must not be recreated even with a new link/code')
+  assert.equal(asks[0].status,'withdrawn')
+
+  await userSay('下一条新消息')
+  await emit('请用手机扫码完成登录，private-data')
+  assert.equal((await f.state()).asks.length,1,'tool signal resets on a new user turn')
+})
+
+test('existing open ask or answered auto ask prevents duplicate auto-fill',async t=>{
+  const f=fixture(t,{autoContinue:true})
+  const emit = text=>f.emit({id:'role'},{type:'assistant/message',data:{message:{content:[{type:'text',text}]}}})
+  const signal = ()=>f.emit({id:'role'},{type:'tool/result',data:{message:{content:[{type:'text',text:JSON.stringify({verification_uri:'https://accounts.feishu.cn/oauth/v1/device/verify?code=CODE'})}]}}})
+  const manual=await f.call('ask',{question:'请核对普通问题',humanAction:true,scope:'手动作业'},'role')
+  assert.match(manual,/已登记本人操作/)
+  await signal(); await emit('请用手机扫码完成登录')
+  let asks=(await f.state()).asks
+  assert.equal(asks.filter(a=>a.status==='open' && a.scope==='会话操作补登').length,0,'an existing open ask blocks auto-fill')
+  const manualId=asks.find(a=>a.scope==='手动作业').id
+  await f.call('stop_reminder',{id:manualId,reason:'unneeded'},'boss')
+  await signal(); await emit('请用手机扫码完成登录')
+  asks=(await f.state()).asks
+  const auto=asks.find(a=>a.scope==='会话操作补登')
+  assert.ok(auto,'after the manual ask is closed a genuine verification request may still auto-fill once')
+  assert.equal(asks.filter(a=>a.scope==='会话操作补登' && a.status==='open').length,1)
+  // Mark the auto ask as answered; a repeated similar request must not recreate it.
+  const raw=JSON.parse(fs.readFileSync(f.file,'utf8'))
+  raw.asks.find(a=>a.id===auto.id).status='answered'
+  fs.writeFileSync(f.file,JSON.stringify(raw))
+  await signal(); await emit('请用手机扫码完成登录')
+  const after=(await f.state()).asks.filter(a=>a.scope==='会话操作补登')
+  assert.equal(after.length,1,'answered auto ask suppresses a similar repeat')
+  assert.equal(after[0].status,'answered')
 })
 
 test('business review fails closed on bad data; no inference from agent activity', async t => {

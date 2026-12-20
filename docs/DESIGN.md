@@ -1,6 +1,13 @@
-# v1.39.0 设计：团队、效率部、Agent Context Hub
+# v1.40.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 自动补登误判修复（v1.40.0）
+
+- **触发边界**：自动补登是“会话里已经发起真实验证但没调用 company_ask”的兜底，不是对普通操作建议的提取器。`detectVerifiedAction` 要求直接请求句（扫码/打开验证链接/输入设备码/完成验证）**并**有 `hasVerificationArtifact`：验证类 URL（device/verify/oauth/authorize/authen/qr/scan/login，排除 docs/help 等普通链接）、机器可读 `verification_uri`/`verification_url`/`device_code`/`user_code`/`qr_code` 字段或图片/二维码 part；普通登录指引与纯文本永不触发。`hasVerificationArtifact` 只在内存中检查 parts/工具输出，raw 文本不进 company.json/history/log。
+- **本轮信号**：`session/event` 维护每会话内存信号 `autoAskSignals`；非 assistant/tool 事件若含验证入口则标记 `toolSignal`；真实 `user/message` 重置该会话信号；`turn/end` 后由下一条用户消息重置。助手消息本身含工具/图片/链接入口时也在该轮读取。手动 `company_ask` 仍走 `detectAction(question)`，不改变用户主动提问能力。
+- **去重与防复活**：`autoAskFingerprint(sessionId,kind,body)` 先移除代码块、URL、8 位以上字母数字串和 4 位以上数字，再做小写去标点哈希，生成 24 位 hex；自动 ask 只写 `autoFingerprint`（不含原文）。`priorAutoAsk` 检查同会话同 ownerAction 同 scope：任一 open、已答/已撤下/失效且同指纹，或无指纹的 legacy 自动 ask，均拒绝新建；同会话已有任何 open ask 也拒绝。`company_stop_reminder` 把状态置 withdrawn 后记录仍在，因此下一次相同请求不会复活；要重新提醒请由岗位手动调用 company_ask。新请求若文本实质不同且此前无同指纹结束记录，可在新轮次生成（仍需真实验证入口）；但已有 open ask 不重复。
+- **测试**：`owner-action.test.js` 测 detectVerifiedAction/hasVerificationArtifact/fingerprint/priorAutoAsk；`operations.test.js` 用 session/event 回归普通指引不触发、纯文本不触发、工具 device verify 入口触发、重复事件幂等、手动 open ask 阻塞、stop_reminder 后新 URL/新 user_code 不复活、answered 后不复活、真实用户消息重置信号、company.json 无 URL/验证码/私有正文。未接真实登录服务，真实扫码/设备登录由用户自行完成；不存在通过关闭自动补登绕过。
 
 ## 审批卡进入提问会话（v1.39.0）
 

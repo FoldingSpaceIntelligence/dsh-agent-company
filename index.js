@@ -17,7 +17,7 @@ import { recordAudit, tracks, labBrief, proof } from './efficiency.js'
 import manifest from './package.json' with {type:'json'}
 import { findLarkCli, getFeishuAuthStatus } from './im-live.js'
 import { createOfficialImRuntime } from './im-routing.js'
-import { detectAction, actionLabel, localRoute, dispatchDue, pendingFor } from './owner-action.js'
+import { detectAction, detectVerifiedAction, hasVerificationArtifact, autoAskFingerprint, priorAutoAsk, actionLabel, localRoute, dispatchDue, pendingFor } from './owner-action.js'
 import { scopes, fixedBoundary, policyOf, reviewTime, operatingBrief, decisionKey, linkFlow, flowFields, contextSections, sectionIndex, companyBrain, brainBrief, resourceLibrary, resourceBrief, normalizeImInfo, imInfoBrief } from './operations.js'
 import { checkForUpdate, resolveUpdateOptions, summarizeUpdateResult, writeUpdateStatus, readUpdateStatus, errorMessage } from './updater.js'
 import { createContextNetwork, contextNetworkFile } from './context-network.js'
@@ -2305,21 +2305,33 @@ export function apply(ctx, config) {
   }
 
   // Catch a missed request without copying any assistant text to the ledger.
+  const autoAskSignals = new Map()
+  const rememberAutoSignal = (sessionId, event, parts) => {
+    if (!sessionId) return
+    const toolish = /tool/i.test(String(event?.type || '')) ||
+      (Array.isArray(parts) && parts.some(part => /tool/i.test(String(part?.type || ''))))
+    if (!toolish) return
+    const previous = autoAskSignals.get(sessionId) || { toolSignal: false }
+    // Inspect only in memory; never persist raw tool output, links or codes.
+    if (hasVerificationArtifact(parts ?? event?.data)) previous.toolSignal = true
+    autoAskSignals.set(sessionId, previous)
+    if (autoAskSignals.size > 200) autoAskSignals.delete(autoAskSignals.keys().next().value)
+  }
   ctx.on('session/event', (session,event) => {
     if (!session?.id || session.header?.parentSession || session.header?.origin) return
     const user = event?.type === 'user/message' && event.data?.source?.kind === 'user'
     const assistant = event?.type === 'assistant/message' && !event.data?.interrupted
-    if (!user && !assistant) return
-    const parts = event.data.message?.content ?? event.data.content
+    const parts = event.data?.message?.content ?? event.data?.content
+    if (user) autoAskSignals.delete(session.id)
+    else if (!assistant) { rememberAutoSignal(session.id, event, parts); return }
     if (!Array.isArray(parts)) return
-    if (assistant && parts.some(x => /tool/i.test(x.type))) return
+    if (assistant) rememberAutoSignal(session.id, event, parts)
     const body = parts.filter(x => x.type === 'text').map(x => x.text).join('\n')
     if (user && (/^【公司面板自动通知】|^\[公司|^\[定时/.test(body) || event.data.source.rpcId?.startsWith?.('company-answer-'))) return
-    const kind = assistant && detectAction(body)
-    if (!user && !kind) return
     const entry = companyMemberForSession(session.id), c = entry?.company
     if (!c || c.needsHandoff) return
     const waiting = pendingFor(c,session.id)
+    const openForSession = c.asks.filter(a => a.status === 'open' && a.ownerSessionId === session.id)
     if (user) {
       const matched = waiting.filter(a => body.includes(a.id))
       const replies = matched.length ? matched : waiting.length === 1 && !/ask-[a-z0-9-]+/.test(body) ? waiting : []
@@ -2327,13 +2339,18 @@ export function apply(ctx, config) {
       for (const a of replies) a.repliedAt = nowIso()
       pushHistory(c,'note',`${replies.map(a=>a.id).join('、')} 原会话收到回复，停止催办；需核对反馈，未代答。`)
     } else {
-      if (c.paused || !c.autoContinue || waiting.length) return
+      const signal = autoAskSignals.get(session.id) || {}
+      const kind = detectVerifiedAction(body, { parts, toolSignal: signal.toolSignal === true })
+      if (!kind) return
+      if (c.paused || !c.autoContinue || openForSession.length) return
+      const autoFingerprint = autoAskFingerprint(session.id, kind, body)
+      if (priorAutoAsk(c, session.id, kind, autoFingerprint)) return
       const role = roleIdForSession(c, session.id) || 'partner'
       const jobs = c.commissions.filter(j => j.owner === role && ['active','blocked'].includes(j.status))
       const id = makeId('ask'), at = nowIso()
       const roleName = role === 'partner' ? '业务合伙人' : role === EFFICIENCY_OWNER ? EFFICIENCY_PARTNER_NAME : c.positions.find(p => p.id === role)?.name
       const question = `请查看${roleName}会话中的${actionLabel(kind)}请求，并反馈操作结果。`
-      c.asks.push({id,category:'critical',ownerAction:kind,reminderEnabled:hasRoute(c),ownerSessionId:session.id,ownerRoleId:role,commissionId:jobs.length === 1 ? jobs[0].id : '',scope:'会话操作补登',question,options:'已完成|操作失败|暂缓',status:'open',createdAt:at,updatedAt:at})
+      c.asks.push({id,category:'critical',ownerAction:kind,reminderEnabled:hasRoute(c),ownerSessionId:session.id,ownerRoleId:role,commissionId:jobs.length === 1 ? jobs[0].id : '',scope:'会话操作补登',question,options:'已完成|操作失败|暂缓',status:'open',createdAt:at,updatedAt:at,autoFingerprint})
       pushHistory(c,'note',`${id} 会话漏报自动补登：${actionLabel(kind)}`)
     }
     writeCompanyAt(entry.dir,c)
