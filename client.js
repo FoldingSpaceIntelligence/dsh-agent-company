@@ -148,6 +148,18 @@ window.__ModuleLoader__.load({
       'ask.send': '确认本次答复',
       'ask.openSession': '进入会话',
       'ask.noSession': '该审批没有可进入的会话',
+      'toolApproval.hint': '来自 DSH 会话的待处理工具权限审批。允许只对这一次请求有效；原对话与这里任一处理成功后，两边都会清除。',
+      'toolApproval.kind': '工具权限审批 · DSH',
+      'toolApproval.question': '允许 {tool} 执行这次操作？',
+      'toolApproval.from': '来自',
+      'toolApproval.otherSession': '其他 DSH 会话',
+      'toolApproval.allowOnce': '允许一次',
+      'toolApproval.reject': '拒绝',
+      'toolApproval.allowing': '正在允许…',
+      'toolApproval.rejecting': '正在拒绝…',
+      'toolApproval.onceHint': '仅本次允许；不会记住为以后自动批准。',
+      'toolApproval.receiptAllowed': '已允许一次：{tool}',
+      'toolApproval.receiptRejected': '已拒绝：{tool}',
       'ask.placeholder': '或输入自定义回复…',
       'ask.addImages': '添加图片',
       'ask.imageHelp': '可直接粘贴图片（最多 9 张、单张≤10 MB），随本次答复一起发送给提问岗位。',
@@ -310,6 +322,18 @@ window.__ModuleLoader__.load({
       'ask.send': 'Confirm reply',
       'ask.openSession': 'Open session',
       'ask.noSession': 'This approval has no session to open',
+      'toolApproval.hint': 'Pending tool-permission requests from DSH sessions. Allow applies to this request only. Answering here or in the original conversation dismisses both prompts.',
+      'toolApproval.kind': 'Tool permission approval · DSH',
+      'toolApproval.question': 'Allow {tool} to run this operation?',
+      'toolApproval.from': 'From',
+      'toolApproval.otherSession': 'Other DSH session',
+      'toolApproval.allowOnce': 'Allow once',
+      'toolApproval.reject': 'Reject',
+      'toolApproval.allowing': 'Allowing…',
+      'toolApproval.rejecting': 'Rejecting…',
+      'toolApproval.onceHint': 'Allowed for this request only; it is not remembered for future approvals.',
+      'toolApproval.receiptAllowed': 'Allowed once: {tool}',
+      'toolApproval.receiptRejected': 'Rejected: {tool}',
       'ask.placeholder': 'Or type a custom reply…',
       'ask.addImages': 'Add images',
       'ask.imageHelp': 'Paste images here (up to 9, 10 MB each). They are sent with this reply to the requesting role.',
@@ -598,6 +622,9 @@ window.__ModuleLoader__.load({
 .ac-ask-head-main { min-width:0; flex:1 }
 .ac-ask-head-main > .ac-row-sub:first-child { margin-top:0; margin-bottom:4px }
 .ac-ask-open { flex:none; white-space:nowrap }
+.ac-tool-approvals { margin-top:10px }
+.ac-tool-approval { border-left:3px solid var(--dsw-alias-state-warn-primary); padding-left:12px }
+.ac-tool-reason { white-space:pre-wrap; overflow-wrap:anywhere }
 .ac-page { box-sizing: border-box; height: 100%; overflow-y: auto; padding: 34px 40px 48px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); }
 .ac-inner { max-width: 980px; margin: 0 auto; container-type:inline-size; overflow-wrap:anywhere }
 .ac-head { display: flex; gap: 24px; align-items: flex-start; justify-content: space-between; margin-bottom: 22px; }
@@ -1091,13 +1118,13 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       return company?.positions?.find(position => position.id === role)?.sessionId || ''
     }
 
-    function pendingCount(companies) {
-      return companies.reduce((sum, entry) => sum + pendingAsks(entry.company).length, 0)
+    function pendingCount(companies, toolApprovals = []) {
+      return companies.reduce((sum, entry) => sum + pendingAsks(entry.company).length, 0) + (Array.isArray(toolApprovals) ? toolApprovals.length : 0)
     }
 
     function CompanyPulse({ wide, t }) {
       const [state] = useCompanyState(7000)
-      const count = pendingCount(state.data?.companies || [])
+      const count = pendingCount(state.data?.companies || [], state.data?.toolApprovals)
       if (!count && !state.error) return null
       const label = count ? `${t('panel.pending')} ${count}` : ''
       const title = [label, state.error && t('error.load')].filter(Boolean).join(' · ')
@@ -1155,7 +1182,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.40.0'
+    const clientVersion='1.41.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1443,6 +1470,32 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             }, '×')))),
         imageError && h('div', { role: 'alert', className: 'ac-row-sub', style: { color: 'var(--dsw-alias-state-error-primary)' } }, imageError),
       )
+    }
+
+    function ToolApprovalItem({ approval, t, busy, onDecision, openSession }) {
+      const sessionId = approval.sessionId || ''
+      const canOpenSession = typeof openSession === 'function' && Boolean(sessionId)
+      const from = approval.companyName
+        ? [approval.companyName, approval.memberName].filter(Boolean).join(' · ')
+        : t('toolApproval.otherSession')
+      return h('li', { className: 'ac-row ac-ask ac-tool-approval', id: `ac-tool-approval-${approval.id}` },
+        h('div', { className: 'ac-ask-head' },
+          h('div', { className: 'ac-ask-head-main' },
+            h('div', { className: 'ac-row-sub' }, t('toolApproval.kind')),
+            h('div', { className: 'ac-row-title' }, t('toolApproval.question').replace('{tool}', approval.toolName)),
+            h('div', { className: 'ac-row-sub' }, `${t('toolApproval.from')}：${from}`)),
+          h('button', { type: 'button', className: 'ac-btn ac-ask-open', disabled: !canOpenSession,
+            title: canOpenSession ? t('ask.openSession') : t('ask.noSession'),
+            onClick: canOpenSession ? () => { void openSession(sessionId) } : undefined }, t('ask.openSession'))),
+        approval.reason && h('div', { className: 'ac-row-sub ac-tool-reason' }, approval.reason),
+        h('div', { className: 'ac-im-actions', style: { marginTop: '10px' } },
+          h('button', { type: 'button', className: 'ac-btn primary', disabled: !!busy,
+            onClick: () => { void onDecision(approval, 'allowed-once') } },
+            busy === 'allowed-once' ? t('toolApproval.allowing') : t('toolApproval.allowOnce')),
+          h('button', { type: 'button', className: 'ac-btn', disabled: !!busy,
+            onClick: () => { void onDecision(approval, 'rejected') } },
+            busy === 'rejected' ? t('toolApproval.rejecting') : t('toolApproval.reject'))),
+        h('div', { className: 'ac-row-sub' }, t('toolApproval.onceHint')))
     }
 
     // All edges and buttons share one coordinate system. A null camera tracks
@@ -2837,7 +2890,9 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const [importBusy, setImportBusy] = React.useState(false)
       const [importError, setImportError] = React.useState('')
       const [askBusy, setAskBusy] = React.useState({})
+      const [toolApprovalBusy, setToolApprovalBusy] = React.useState({})
       const submitted = React.useRef(new Set())
+      const toolApprovalSubmitted = React.useRef(new Set())
       const lastPress = React.useRef(null)
       const [receipts, setReceipts] = React.useState([])
       const dismiss = key => setReceipts(list => list.filter(item => item.key !== key))
@@ -2925,6 +2980,33 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           setAskBusy(old => ({ ...old, [key]: false }))
           receipt(`${ask.id} · ${error.message}`, true)
           reload()
+        }
+      }
+
+      const answerToolApproval = async (approval, decision) => {
+        if (toolApprovalSubmitted.current.has(approval.id)) return
+        toolApprovalSubmitted.current.add(approval.id)
+        setToolApprovalBusy(old => ({ ...old, [approval.id]: decision }))
+        setActionError('')
+        const receiptKey = `tool/${approval.id}`
+        const receipt = (text, error) => setReceipts(list => [...list, { key: receiptKey, dir: selected.dir, text, error, createdAt: Date.now() }])
+        try {
+          const response = await fetch('company/action', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ dir: selected.dir, action: 'answer_tool_approval', approvalId: approval.id, decision }),
+          })
+          const payload = await response.json().catch(() => null)
+          if (!response.ok || !payload || payload.ok !== true) throw new Error((payload && payload.error) || `HTTP ${response.status}`)
+          receipt(t(decision === 'allowed-once' ? 'toolApproval.receiptAllowed' : 'toolApproval.receiptRejected').replace('{tool}', approval.toolName), false)
+          companyEvents.dispatchEvent(new Event('answered'))
+          reload()
+        } catch (error) {
+          toolApprovalSubmitted.current.delete(approval.id)
+          receipt(`${approval.toolName} · ${String(error?.message || error)}`, true)
+          reload()
+        } finally {
+          setToolApprovalBusy(old => { const next = { ...old }; delete next[approval.id]; return next })
         }
       }
 
@@ -3092,6 +3174,8 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const company = selected.company
       const wakes = selected.wakes || []
       const openAsks = pendingAsks(company)
+      const toolApprovals = Array.isArray(data?.toolApprovals) ? data.toolApprovals : []
+      const waitingCount = openAsks.length + toolApprovals.length
       const running = !company.paused
       const next = wakes.find(w => w.sessionId && [company.partner?.sessionId, company.efficiencyPartner?.sessionId].includes(w.sessionId))
       const nextMs = next ? new Date(next.scheduledAt).getTime() - now : NaN
@@ -3108,7 +3192,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const switcher = companies.length > 1 && h('div', { className: 'ac-switcher' },
         h('span', { className: 'ac-switcher-label' }, t('switcher.label')),
         companies.map(entry => {
-          const count = pendingAsks(entry.company).length
+          const count = pendingAsks(entry.company).length + toolApprovals.filter(approval => approval.companyDir === entry.dir).length
           return h('button', {
             key: entry.dir,
             type: 'button',
@@ -3129,14 +3213,20 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           accessRequest && h(EfficiencyAccessDialog, { t, company: accessRequest.name, busy: busy === 'efficiency_access', error: accessError, onConfirm: grantEfficiencyAccess, onCancel: () => { if (busy !== 'efficiency_access') { setAccessRequest(null); setAccessError('') } } }),
           switcher,
           receiptBlock,
-          openAsks.length > 0 && h('section', { id: 'ac-queue', className: 'ac-card', style: { marginBottom: '16px' } },
-            h('h2', null, company.name, ' · ', t('section.asks'), h('span', { className: 'ac-count' }, String(openAsks.length))),
+          waitingCount > 0 && h('section', { id: 'ac-queue', className: 'ac-card', style: { marginBottom: '16px' } },
+            h('h2', null, company.name, ' · ', t('section.asks'), h('span', { className: 'ac-count' }, String(waitingCount))),
             h('div', { className: 'ac-row-sub' }, t('plan.once')),
-            h('ul', { className: 'ac-list' }, openAsks.map(ask => h(AskItem, {
-              key: `${selected.dir}-${ask.id}`, ask, t, paused: company.paused || !company.autoContinue,
-              busy: askBusy[`${selected.dir}/${ask.id}`], onAnswer: answerAsk,
-              sessionId: askOwnerSessionId(company, ask), openSession: props.openSession,
-            }))),
+            toolApprovals.length > 0 && h('div', { className: 'ac-tool-approvals' },
+              h('div', { className: 'ac-row-sub' }, t('toolApproval.hint')),
+              h('ul', { className: 'ac-list' }, toolApprovals.map(approval => h(ToolApprovalItem, {
+                key: approval.id, approval, t, busy: toolApprovalBusy[approval.id],
+                onDecision: answerToolApproval, openSession: props.openSession,
+              })))),
+            openAsks.length > 0 && h('ul', { className: 'ac-list' }, openAsks.map(ask => h(AskItem, {
+                key: `${selected.dir}-${ask.id}`, ask, t, paused: company.paused || !company.autoContinue,
+                busy: askBusy[`${selected.dir}/${ask.id}`], onAnswer: answerAsk,
+                sessionId: askOwnerSessionId(company, ask), openSession: props.openSession,
+              }))),
           ),
           h('section', { className: 'ac-hero', key:`overview-${selected.dir}` },
             h('div', { className: 'ac-hero-top' },

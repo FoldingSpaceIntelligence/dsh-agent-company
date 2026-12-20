@@ -292,4 +292,28 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   openButton = nodes(askTree).find(node => node.tag === 'button' && textOf(node).trim() === '进入会话')
   assert.equal(openButton.props.disabled, true, 'no bound session leaves a disabled button with an explanation')
   assert.match(openButton.props.title, /没有可进入的会话/)
+
+  company.asks = []
+  state.data.toolApprovals = [{
+    id: 'tool-visible-1', sessionId: 'session-generic', toolName: 'plugin_manager',
+    reason: '允许本次操作使用 danger-full-access 权限：plugin_manager {...}', askedAt: iso(now),
+  }]
+  const toolDecisions = []
+  const toolPage = slots.main({ t, openSession: id => openedSessions.push(id), startPosition() {} })
+  const toolNode = find(toolPage, 'ToolApprovalItem'); assert.ok(toolNode, 'native tool approval renders in the approvals area')
+  const toolTree = toolNode.tag({ ...toolNode.props, onDecision: (approval, decision) => toolDecisions.push([approval.id, decision]) })
+  const toolText = textOf(toolTree)
+  for (const phrase of ['工具权限审批 · DSH', 'plugin_manager', '其他 DSH 会话', '允许一次', '拒绝', '仅本次允许']) assert.ok(toolText.includes(phrase), phrase)
+  assert.ok(toolText.includes('danger-full-access'), 'the approval reason supplied by DSH is visible')
+  const toolButtons = nodes(toolTree).filter(node => node.tag === 'button')
+  const allowButton = toolButtons.find(node => textOf(node).trim() === '允许一次')
+  const rejectButton = toolButtons.find(node => textOf(node).trim() === '拒绝')
+  const openToolButton = toolButtons.find(node => textOf(node).trim() === '进入会话')
+  assert.ok(allowButton && rejectButton && openToolButton)
+  allowButton.props.onClick(); rejectButton.props.onClick(); openToolButton.props.onClick()
+  assert.deepEqual(toolDecisions, [['tool-visible-1', 'allowed-once'], ['tool-visible-1', 'rejected']])
+  assert.equal(openedSessions.at(-1), 'session-generic')
+  const pulse = slots['sidebar.panellist.trailing']({ wide: true, t })
+  assert.equal(pulse.children[0], '待审批 1', 'the sidebar pending badge includes native tool approvals')
+  state.data.toolApprovals = []
 })

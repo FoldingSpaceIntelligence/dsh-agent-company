@@ -1898,6 +1898,43 @@ test('company_im_notify enforces company scope, allowlist, admission and confirm
   assert.equal(external.code, 'chat_external')
 })
 
+test('native DSH tool approvals appear in company state and the panel settles the exact pending request once', async t => {
+  const f = fixture(t)
+  const resolved = []
+  const gateway = { pendingRemoteEvents: new Map(), settled: [] }
+  gateway.settleRemoteEvent = (pending, outcome) => {
+    gateway.pendingRemoteEvents.delete(pending.id)
+    gateway.settled.push(outcome)
+    pending.source?.resolve?.(outcome.value)
+  }
+  const pending = {
+    id: 'gw-approval-1',
+    frame: { event: 'approval/request', agentId: 'session-generic', request: { toolName: 'plugin_manager', reason: '允许本次操作使用 danger-full-access 权限：plugin_manager {...}' } },
+    source: { resolve: value => resolved.push(value) },
+  }
+  gateway.pendingRemoteEvents.set(pending.id, pending)
+  f.services.typertGateway = gateway
+  const state = await f.api(null)
+  assert.equal(state.status, 200)
+  assert.equal(state.data.toolApprovals.length, 1)
+  assert.deepEqual(state.data.toolApprovals[0], {
+    id: 'tool-gw-approval-1', sessionId: 'session-generic', toolName: 'plugin_manager',
+    reason: '允许本次操作使用 danger-full-access 权限：plugin_manager {...}',
+    askedAt: state.data.toolApprovals[0].askedAt,
+  })
+  assert.equal((await f.api({ action: 'answer_tool_approval', approvalId: 'tool-gw-approval-1', decision: 'always' })).status, 400)
+  assert.equal((await f.api({ action: 'answer_tool_approval', approvalId: 'tool-gw-approval-1', decision: 'allowed-once' }, 'guest')).status, 403)
+  assert.equal(gateway.pendingRemoteEvents.size, 1, 'invalid and unauthorized answers change nothing')
+  const allowed = await f.api({ action: 'answer_tool_approval', approvalId: 'tool-gw-approval-1', decision: 'allowed-once' })
+  assert.equal(allowed.status, 200)
+  assert.equal(allowed.data.outcome, 'allowed-once')
+  assert.deepEqual(resolved, ['allowed-once'])
+  assert.deepEqual(gateway.settled, [{ kind: 'result', value: 'allowed-once' }])
+  assert.equal(gateway.pendingRemoteEvents.size, 0)
+  assert.equal((await f.api(null)).data.toolApprovals.length, 0)
+  assert.equal((await f.api({ action: 'answer_tool_approval', approvalId: 'tool-gw-approval-1', decision: 'allowed-once' })).status, 409)
+})
+
 const REPLY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
 const REPLY_IMAGE = { name: '回执截图.png', mediaType: 'image/png', data: REPLY_PNG }
 

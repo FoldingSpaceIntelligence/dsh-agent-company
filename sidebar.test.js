@@ -22,7 +22,7 @@ test('company import uses an inline panel instead of unsupported browser prompt'
     'onAnswer(ask, answer.trim(), option, event, images.map', 'images.length ? { images } : {}',
     '!value.trim() && !images.length',
   ]) assert.ok(source.includes(signal), signal)
-  assert.ok(source.indexOf('          receiptBlock,') > source.indexOf('          switcher,') && source.indexOf('          receiptBlock,') < source.indexOf("          openAsks.length > 0 && h('section'"), 'approval receipts render at the top next to approvals')
+  assert.ok(source.indexOf('          receiptBlock,') > source.indexOf('          switcher,') && source.indexOf('          receiptBlock,') < source.indexOf("          waitingCount > 0 && h('section'"), 'approval receipts render at the top next to approvals')
 })
 test('sidebar and company page: 24h approvals, paused teams, answers, withdrawals and stale states',async()=>{
   let module, state, zh

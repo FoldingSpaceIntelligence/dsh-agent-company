@@ -1,7 +1,13 @@
-# v1.40.0 设计：团队、效率部、Agent Context Hub
+# v1.41.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
 
+## DSH 工具权限审批镜像与双通道应答（v1.41.0）
+
+- `approval-bridge.js` 是 Host 侧的 `approval/request` prepend 应答者。所有请求（不限公司成员）进入内存 Map，`toolApprovals` 经 `/company/state` 公开给 owner 面板；`locateSession` 只给公司绑定成员附加 companyDir/companyName/memberName，其余标记为其他 DSH 会话。`reason` 取官方 displayReason 或 reason，截断控制字符，不复制原始工具参数/凭据。列表不写台账、公司包或日志。
+- 保留官方浏览器应答者：桥接先调用 `next()`（远程网关会继续展示原对话审批），并将该 Promise 与面板决策竞速。官方结果 `allowed-once|rejected|cancelled` 先到时移除面板卡片；`unavailable` 表示无远端应答者时不立即丢弃，继续等公司面板；abort 取消并清理。
+- 面板 `answer_tool_approval` 仅 owner，接受 `allowed-once` 或 `rejected`，不提供 always/记住。面板先答时桥接调用当前 `typertGateway` 的 `settleRemoteEvent(pending,{kind:'result',value:outcome})` 清理远程 pending，并向客户端推送该 pending 的 cancel，避免原对话残留旧提示。gateway 可能没有公开写下“结算”的方法（只有查 pending/注册），所以通过能力检测访问；若未来 DSH 改内部结构则面板应答仍完成当前工具请求，但旧对话提示可能残留，应回退只用对话审批。
+- 插件加载前已存在的远程 pending approval 可以从网关内部 `pendingRemoteEvents` 的公开运行时形状补捞到同一列表；这类记录以 gateway pending 为源，面板作答直接结算远程源，不重复开启 waterfall。插件卸载时清掉桥接的 gateway 镜像，旧 handler 的 closure 仍可由官方远程应答自然结算。测试只操作内存 mock gateway，无真实敏感工具权限自动授予。
 ## 自动补登误判修复（v1.40.0）
 
 - **触发边界**：自动补登是“会话里已经发起真实验证但没调用 company_ask”的兜底，不是对普通操作建议的提取器。`detectVerifiedAction` 要求直接请求句（扫码/打开验证链接/输入设备码/完成验证）**并**有 `hasVerificationArtifact`：验证类 URL（device/verify/oauth/authorize/authen/qr/scan/login，排除 docs/help 等普通链接）、机器可读 `verification_uri`/`verification_url`/`device_code`/`user_code`/`qr_code` 字段或图片/二维码 part；普通登录指引与纯文本永不触发。`hasVerificationArtifact` 只在内存中检查 parts/工具输出，raw 文本不进 company.json/history/log。

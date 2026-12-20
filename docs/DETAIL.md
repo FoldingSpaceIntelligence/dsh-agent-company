@@ -1,4 +1,4 @@
-# Agent 公司 v1.40.0
+# Agent 公司 v1.41.0
 
 把一个 DSH 公司变成一个可暂停、可交接、持续运行的并行团队：业务合伙人、效率部合伙人与三个常驻岗位各有独立会话，共用公司目录和台账。侧栏「智能公司」可查看、审批和暂停；详细组织与效率口径见 [DESIGN.md](DESIGN.md)。
 
@@ -24,7 +24,7 @@
 - **Agent 公司实际能力**：基模 × 工具 × 数据资产 × 反馈保真度 × 已验证迭代次数（证实或证伪且有非占位证据的去重条数）。四项自评为 0–5，缺评待评，真实零保留，结果不是百分制。能力指数与基建成熟度不混为一个指标。
 - 详细量表、验证边界和优先级规则见 [DESIGN.md](DESIGN.md)；经营表格式见 [REVIEW.md](REVIEW.md)。成员用 `company_efficiency_update` 更新四项自评或登记脱敏实测；`company_iteration` 记录实验。
 - 效率部只保留运营效率、AI 基建完善度和实际能力评分；经营命脉/业务复盘属于其他经营流程，不在效率部内展示或据此排序。
-- 侧栏标题旁显示 `v1.40.0`，后台清单同报版本，不一致时提示重载。侧栏「智能公司」全天显示：展开「待审批 N」，折叠红点；回复后待回传的事项不算待审批。
+- 侧栏标题旁显示 `v1.41.0`，后台清单同报版本，不一致时提示重载。侧栏「智能公司」全天显示：展开「待审批 N」，折叠红点；回复后待回传的事项不算待审批。
 
 ## 手动检查与更新（v1.5.0）
 
@@ -33,6 +33,7 @@
 - 其他安装方式（例如 `link:`、npm 或本地 tarball）不能使用内置自动更新时，面板会说明原因，可改用 DSH 插件页或重新从索引安装。更新索引地址可用配置 `updateIndexUrl` 覆盖，超时用 `updateTimeoutMs`（毫秒，默认 12000）；更新结果写入 `~/.dsh/agent-company/update-status.json`（只含版本、时间和脱敏错误信息）。
 - v1.5.1 是完整更新链路的实测版本：在 DSH 0.3.0-rc.1 上从 v1.5.0 的固定提交安装点击「检查更新」→「更新到 v1.5.1」并成功重载。v1.5.0 是首个公开发行版，两版代码路径相同。
 - v1.5.2：仓库与发布索引正式迁到 **FoldingSpace Intelligence** 组织（`https://github.com/FoldingSpaceIntelligence/dsh-agent-company`），默认更新源也改为组织仓库。此前从旧个人仓库安装的 v1.5.1 包名与 Git 来源均不同，不能直接站内升级到本版，需按 README 从组织仓库的索引重新安装一次；此后继续用面板按钮更新。
+- v1.41.0：**DSH 原生工具权限审批纳入统一「需要你拍板」**。新增 `approval-bridge.js`：以 `prepend:true` 监听 Host `approval/request` waterfall，将所有会话的工具审批镜像到 `/company/state` 的 `toolApprovals`（内存态、不落账、不持久化），属于公司成员的补充公司/成员名，其他 DSH 会话也显示。保留官方对话审批应答者并与其竞速：面板新增 owner-only `answer_tool_approval`（仅 `allowed-once` / `rejected`），先答者生效；面板先答时通过当前网关的 `settleRemoteEvent` 内部结算并清除浏览器待处理提示，对话先答时自动移除面板卡片。插件加载前已存在的 pending 审批可从网关 pending 事件补捞。卡片包含工具名、原因、允许一次/拒绝/进入会话；侧栏「待审批 N」计数纳入这些请求。`approval-bridge.js` 已列入公开文件与发布清单。新增桥接单测（双向竞速、unavailable 保持可答、abort、旧 pending 补捞、越权/重复/非法决定）与状态/应答 API 测试。
 - v1.40.0：修复会话漏报自动补登把普通登录指引误判为真实扫码/设备验证并反复生成 ask 的问题。1) 收紧检测：`owner-action.js` 新增 `hasVerificationArtifact`、`detectVerifiedAction`、`autoAskFingerprint`、`priorAutoAsk`；自动补登仅在助手给出直接验证指令（请扫码/打开验证链接/输入设备码/完成设备验证）且本轮存在可核实入口（工具/结果中的验证 URL、`device_code`/`user_code`/`verification_uri` 字段、二维码/图片 part，或同轮工具信号）时触发。普通“请直接到 DSH「插件 → 飞书」页面尝试登录/使用官方页面完成连接/重新登录/插件页重连”及无入口的纯文本一律不触发；手动 `company_ask` 仍使用原 `detectAction`，机制不变。2) 去重/防复活：同会话工具信号仅在内存中保留并于下一个真实用户消息/turn 重置；自动 ask 记录只保存通用问题与 24 位 `autoFingerprint`（会话+动作+去除 URL/长码后的请求文本哈希），不存链接、验证码或正文。同会话同动作同指纹的 open/answered/withdrawn/expired 自动 ask 阻止再次创建；旧版无指纹的自动 ask 也按同会话+动作抑制；同会话已有任何 open ask 时不创建。3) 全量测试新增普通指引/纯文本不触发、工具验证链接/设备码/二维码图片触发、重复事件不重复、manual open ask 阻塞、撤下后新链接/新码不复活、已答后不复活、新用户消息重置工具信号、台账不含 URL/验证码/私有正文。发布后请用「检查更新 → 更新到 v1.40.0」升级。
 - v1.39.0：审批卡右上角新增「进入会话」按钮。卡片头部改为左右布局（左侧保留本人操作提示与问题，右侧固定按钮）；点击用 `openSession(sessionId)` 进入提问成员的 DSH 会话交流。会话 ID 优先取 `ask.ownerSessionId`，旧记录缺失时按 `ownerRoleId` 回退到当前绑定的合伙人/效率部/岗位会话；都没有时按钮禁用并显示原因。不改变审批选项、回复内容、图片附件、入账或权限判断。
 - v1.38.1：修复公司面板点击「登录 / 重新授权飞书」后“第一次没反应、第二次 official another account operation is in progress”的反馈缺口。接入官方 `connectorAccounts.watch`，在账号卡内显示等待授权状态、官方授权页面链接、可取消按钮及失败原因；官方操作进行中禁用登录按钮并自动轮询更新账号就绪/失败。后端在已观察到操作或官方返回已有操作进行中时均幂等返回 200 `pending/alreadyRunning`，不重复启动 sign-in；新增 owner-only `feishu_account_login_cancel`（仅在官方标记可取消时可用）。只白名单透传官方状态与 https 授权链接，不含令牌或其他字段。

@@ -1,6 +1,6 @@
 {
   "name": "@foldingspaceintelligence/dsh-agent-company",
-  "version": "1.40.0",
+  "version": "1.41.0",
   "type": "module",
   "license": "MIT",
   "description": "Run a persistent AI company inside DeepSeek Harness: business and efficiency partners with role sessions share a ledger and schedules, exposed through a dashboard with manual update checks.",
@@ -35,6 +35,7 @@
     "updater.js",
     "im-live.js",
     "im-routing.js",
+    "approval-bridge.js",
     "team.js",
     "efficiency.js",
     "operations.js",

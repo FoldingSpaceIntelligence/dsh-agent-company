@@ -17,6 +17,7 @@ import { recordAudit, tracks, labBrief, proof } from './efficiency.js'
 import manifest from './package.json' with {type:'json'}
 import { findLarkCli, getFeishuAuthStatus } from './im-live.js'
 import { createOfficialImRuntime } from './im-routing.js'
+import { createSessionApprovalBridge } from './approval-bridge.js'
 import { detectAction, detectVerifiedAction, hasVerificationArtifact, autoAskFingerprint, priorAutoAsk, actionLabel, localRoute, dispatchDue, pendingFor } from './owner-action.js'
 import { scopes, fixedBoundary, policyOf, reviewTime, operatingBrief, decisionKey, linkFlow, flowFields, contextSections, sectionIndex, companyBrain, brainBrief, resourceLibrary, resourceBrief, normalizeImInfo, imInfoBrief } from './operations.js'
 import { checkForUpdate, resolveUpdateOptions, summarizeUpdateResult, writeUpdateStatus, readUpdateStatus, errorMessage } from './updater.js'
@@ -269,6 +270,7 @@ export function apply(ctx, config) {
   let feishuConnectorEntry = null
   let feishuConnectorWatchAbort = null
   let feishuConnectorWatchTask = null
+  let approvalBridge = null
   let updateInFlight = false
   const FEISHU_ACCOUNT_PACKAGE = '@deepseek-ai/dsh-feishu'
 
@@ -2451,7 +2453,7 @@ export function apply(ctx, config) {
     }
     // The last update's outcome survives the HMR reload that replaces this plugin.
     // Without it the detail page has no way to say "the update you started has finished".
-    return { ok: true, pluginVersion:manifest.version, now: Date.now(), companiesRoot, companies, scopes, fixedBoundary, reviewTime: reviewTime(), update: readUpdateStatus(updateOptions.statusFile) }
+    return { ok: true, pluginVersion:manifest.version, now: Date.now(), companiesRoot, companies, toolApprovals: approvalBridge?.list() || [], scopes, fixedBoundary, reviewTime: reviewTime(), update: readUpdateStatus(updateOptions.statusFile) }
   }
 
   ctx.effect(() => ctx.webServer.register({
@@ -2664,7 +2666,11 @@ export function apply(ctx, config) {
         const company = readCompanyAt(dir)
         if (!company) return sendJson(response, 404, { ok: false, error: 'company not found' })
         if (settingUp.has(dir)) return sendJson(response,409,{ok:false,error:'正在初始化，请稍后刷新核对'})
-        if (action === 'prepare_team') {
+        if (action === 'answer_tool_approval') {
+          const result = approvalBridge?.answer(text(body.approvalId), text(body.decision))
+          if (!result?.ok) return sendJson(response, result?.status || 409, { ok: false, error: result?.error || '该工具审批已结束或不可用。' })
+          return sendJson(response, 200, { ok: true, ...result })
+        } else if (action === 'prepare_team') {
           return sendJson(response,200,await setupTeam({existingDir:dir}))
         } else if (action === 'efficiency_access') {
           if (body.confirmed !== true) throw new Error('效率部合伙人维护权限需由老板在面板确认申请')
@@ -3140,6 +3146,24 @@ export function apply(ctx, config) {
       try { feishuProvision.controller.abort() } catch { /* already aborted */ }
     }
   }, 'agent-company: official Feishu IM routing and provisioning')
+
+  approvalBridge = createSessionApprovalBridge(ctx, {
+    logger: ctx.logger,
+    locateSession: sessionId => {
+      const entry = companyMemberForSession(sessionId)
+      if (!entry) return null
+      const company = entry.company
+      const role = roleIdForSession(company, sessionId)
+      const memberName = role === 'partner'
+        ? (company.partner?.name || '业务合伙人')
+        : role === EFFICIENCY_OWNER
+          ? (company.efficiencyPartner?.name || EFFICIENCY_PARTNER_NAME)
+          : (company.positions.find(position => position.id === role)?.name || role || '')
+      return { companyDir: entry.dir, companyName: company.name || '', memberName }
+    },
+  })
+  ctx.on('approval/request', approvalBridge.handle, { prepend: true })
+  ctx.effect(() => () => approvalBridge?.dispose(), 'agent-company: session approval bridge')
 
   ctx.logger?.info?.(`agent-company ready, companies root ${companiesRoot}`)
 }
