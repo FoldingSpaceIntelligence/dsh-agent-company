@@ -19,7 +19,7 @@
    ```
 
    DSH 会通过 Git 读取仓库根目录的 `index.json`。（备用直接 JSON 地址：`https://cdn.jsdelivr.net/gh/FoldingSpaceIntelligence/dsh-agent-company@main/index.json`；镜像有分支缓存，可能滞后；浏览器访问 raw.githubusercontent.com 在部分网络不可用。）
-3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.35.0`。
+3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.36.0`。
 4. **以后更新**：打开「智能公司」→ 点 **检查更新** → 看到 `发现新版本 vX.Y.Z` 后点 **更新到 vX.Y.Z**。DSH 插件管理器会从 GitHub 拉取固定提交并替换代码，随后 HMR 自动重载插件与面板（页面可能回到会话页，再点一次「智能公司」即可）。不需要下载或传任何压缩包，也不需要到社区目录找插件。
 5. 已是最新时显示 `已是最新 vX.Y.Z`。
 
@@ -49,11 +49,13 @@
 - 岗位原会话不可继续时（例如会话历史引用了已删除的附件），在岗位行除「打开岗位会话」外新增带确认的「重绑新会话」。确认后在新会话中自动发送带 `positionId` 与 `force=true` 的绑定指令，把岗位切换到新会话；旧会话保留但不再自动续跑。
 - 未绑定的岗位仍使用「新建岗位会话」；合伙人、效率部合伙人的会话入口不变。该操作只改变岗位的会话绑定，不改变岗位、权限、模型、台账或委托。
 
-## 公司飞书绑定（v1.35.0）
+## 公司飞书绑定与消息层（v1.36.0）
 
 - 在「统一上下文 → 飞书通信」的公司绑定区，可为当前公司**绑定飞书账号**（共享的官方默认账号引用）和**绑定机器人**（每公司独立的官方 IM 机器人）。账号登录/重新授权仍在 DSH「插件 → 飞书」，机器人创建/密钥仍在「插件 → 机器人」；本插件只保存公司的引用与 `botId`，不保存令牌或密钥。
 - 绑定文件只在本机 `~/.dsh/agent-company/feishu-bindings.json`（0600），不写入 `company.json`、公司导出包、文档或日志。多个公司可共享一个账号引用；一个机器人只能绑定一家公司，冲突会被拒绝；解绑不会退出账号或删除机器人。
-- 本版只交付绑定与状态层；官方 IM 分派会话入站和 `company_im_notify` 出站摘要属于后续版本。旧版全局实时桥保留兼容。
+- **入站（v1.36.0）**：绑定公司的独立官方机器人后，owner 可在 DSH「插件 → 机器人」把该机器人的分派工作目录设为公司目录、填写 agent preset / provider / model 并设置允许聊天（`access.chats`），或由 owner 调用 `POST /company/action` 的 `feishu_inbound_enable`（参数 `agentPreset`、`provider`、`model`、`chats`；例如 `{"action":"feishu_inbound_enable","dir":"/abs/company","chats":["oc_xxx"],"agentPreset":"default","provider":"<当前路由>","model":"<当前模型>"}`）完成；`feishu_inbound_disable` 移除官方分派并保留聊天配置。分派由官方 dsh-im 托管会话处理，**不会唤醒现有 `company.partner.sessionId`**。agent-company 的外层守卫只允许本公司绑定机器人、`source=im-connector:<botId>`、本公司允许聊天/发送者、分派目录等于公司目录且公司处于运行态的入站消息；未绑定/不匹配的入站被忽略并写脱敏审计（`~/.dsh/agent-company/feishu-routing-audit.jsonl`，0600，仅哈希 id，不含正文）。旧 `feishu-live.json` 处于启用时新入站被阻断，不自动迁移、不修改旧记录，也不会双跑；需 owner 先关闭旧桥。
+- **出站 `company_im_notify`（v1.36.0）**：公司会话/公司目录内会话可调用 `company_im_notify({summaryId, chatId, content})`；仅当本公司已绑定官方机器人、chatId 在本公司官方机器人 `access.chats` 中（空列表会被拒绝，不当作全部允许）、该聊天已由官方 IM 接纳、公司运行中、内容通过脱敏/长度校验时，调用官方 `ctx.im.send(chatKey, content, {operationId})`。operationId = 公司目录哈希 + summaryId + content 的 SHA-256，相同内容重试复用官方幂等回执；返回 `confirmed`/`failed`/`uncertain`（官方 `partial`/未知映射为 uncertain），失败或不确定绝不写成已发送。工具不会绕过官方 store、不读取/保存任何 token/secret，也不写公司台账。已被接纳的聊天需 owner 先将机器人加入允许的内部群并产生一次被接纳消息；`im-info` 标为 `observe_only` 的群拒绝发送。
+- 本版仍未做真实飞书群 E2E；真实登录、更新到 v1.36.0、绑定机器人、配置分派、发测试群消息需用户完成并另行授权。旧版全局实时桥保留兼容，仅作为旧路径，不与新入站路径同时消费；出站工具与旧桥互不重复触发。
 
 ## 这个仓库怎么支撑双机同步
 

@@ -53,6 +53,8 @@ function fixture(t, extra = {}, bootstrap = false) {
   }, {
     companiesRoot: root, bootstrap, contextNetworkFile: path.join(root, 'context-networks.json'),
     feishuBindingsFile: path.join(root, 'feishu-bindings.json'),
+    feishuLegacyConfigFile: path.join(root, 'feishu-live.json'),
+    feishuRoutingAuditFile: path.join(root, 'feishu-routing-audit.jsonl'),
     feishuAuthStatus: async () => services.feishuAuthStatus,
   })
   const call = async (name, args = {}, id = 'role', cwd) => (await tools[`company_${name}`].execute(args, { agent: { id, session:{ header:{ cwd } } } })).summary
@@ -67,7 +69,7 @@ function fixture(t, extra = {}, bootstrap = false) {
     return result
   }
   const end = (id, kind = 'completed') => hooks['session/event']({ id }, { type: 'turn/end', data: { reason: { kind } } })
-  return { api, call, end, events, wakes, prompts, services, tools, file, original, dir, root, emit: (...a)=>hooks['session/event'](...a), prompt: id => hooks.prompt({ session: { id } }), state: async () => (await api()).data.companies[0].company }
+  return { api, call, end, events, wakes, prompts, services, tools, hooks, file, original, dir, root, emit: (...a)=>hooks['session/event'](...a), prompt: id => hooks.prompt({ session: { id } }), state: async () => (await api()).data.companies[0].company }
 }
 
 test('owner operation escalates, deduplicates, stops on reply without approval', async t => {
@@ -1413,6 +1415,239 @@ test('Feishu bindings degrade clearly when the official IM bundle is unavailable
   const refused = await f.api({ action: 'feishu_bot_bind', botId: 'bot-aaaa1111' })
   assert.equal(refused.status, 409)
   assert.match(refused.data.error, /dsh-im-bundle/)
+})
+
+function twoCompanyFeishuFixture(t, authReady = true) {
+  const f = fixture(t)
+  f.services.feishuAuthStatus = authReady
+    ? { available: true, authorized: true, verified: true, userReady: true, userName: '测试用户', scopeCount: 11, missingScopes: [] }
+    : { available: false, authorized: false, verified: false, userReady: false, missingScopes: [] }
+  const secondDir = path.join(f.root, 'second-company')
+  fs.mkdirSync(path.join(secondDir, '.company'), { recursive: true })
+  fs.writeFileSync(path.join(secondDir, '.company/company.json'), JSON.stringify({ name: '第二家公司', partner: { sessionId: 'boss-second' }, positions: [] }))
+  const bots = new Map([
+    ['bot-aaaa1111', { id: 'bot-aaaa1111', platform: 'lark', label: 'A Bot', appId: 'cli_aabbccddeeff0011', satoriId: 'lark:cli_aabbccddeeff0011', enabled: true, access: { chats: [], users: [], writable: false } }],
+    ['bot-bbbb2222', { id: 'bot-bbbb2222', platform: 'lark', label: 'B Bot', appId: 'cli_1122334455667788', satoriId: 'lark:cli_1122334455667788', enabled: true, access: { chats: [], users: [], writable: false } }],
+    ['bot-cccc3333', { id: 'bot-cccc3333', platform: 'lark', label: 'C Bot', appId: 'cli_99aabbccddeeff00', satoriId: 'lark:cli_99aabbccddeeff00', enabled: true, access: { chats: [], users: [], writable: false } }],
+  ])
+  f.services.imConnector = {
+    list: async () => [...bots.values()],
+    get: async id => bots.get(id),
+    update: async (id, patch) => {
+      const bot = bots.get(id)
+      const next = { ...bot, ...(patch.label !== undefined ? { label: patch.label } : {}), ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
+        ...(patch.access !== undefined ? { access: { chats: [...(patch.access.chats || [])], users: [...(patch.access.users || [])], writable: patch.access.writable === true, ...(patch.access.dispatch ? { dispatch: { ...patch.access.dispatch } } : {}) } } : {}) }
+      bots.set(id, next)
+      return next
+    },
+    state: async () => ({ kind: 'running' }),
+  }
+  return { f, secondDir, bots }
+}
+
+test('official IM inbound guard only admits each company bound bot and allowed chat; legacy bridge blocks dual run', async t => {
+  const { f, secondDir, bots } = twoCompanyFeishuFixture(t)
+  assert.equal((await f.api({ action: 'feishu_account_bind' })).status, 200)
+  assert.equal((await f.api({ action: 'feishu_account_bind' }, 'owner', '/company/action', secondDir)).status, 200)
+  assert.equal((await f.api({ action: 'feishu_bot_bind', botId: 'bot-aaaa1111' })).status, 200)
+  assert.equal((await f.api({ action: 'feishu_bot_bind', botId: 'bot-bbbb2222' }, 'owner', '/company/action', secondDir)).status, 200)
+
+  const missingFields = await f.api({ action: 'feishu_inbound_enable', chats: ['oc_b'] }, 'owner', '/company/action', secondDir)
+  assert.equal(missingFields.status, 400)
+  assert.match(missingFields.data.error, /agentPreset/)
+  assert.equal((await f.api({ action: 'feishu_inbound_enable', agentPreset: 'default', provider: 'test', model: 'test-model', chats: [] })).status, 400, 'empty chats would mean admit-all and is refused')
+  assert.equal((await f.api({ action: 'feishu_inbound_enable', agentPreset: 'default', provider: 'test', model: 'test-model', chats: ['bad chat'] })).status, 400)
+
+  const enabledA = await f.api({ action: 'feishu_inbound_enable', agentPreset: 'default', provider: 'test', model: 'test-model', chats: ['oc_a'] })
+  assert.equal(enabledA.status, 200)
+  assert.equal(enabledA.data.inbound.configured, true)
+  assert.equal(enabledA.data.inbound.allowedChatCount, 1)
+  assert.equal(enabledA.data.inbound.cwdMatches, true)
+  assert.equal(bots.get('bot-aaaa1111').access.writable, true)
+  assert.equal(bots.get('bot-aaaa1111').access.dispatch.cwd, f.dir)
+  assert.match(bots.get('bot-aaaa1111').access.dispatch.prompt, /sample/)
+  const enabledB = await f.api({ action: 'feishu_inbound_enable', agentPreset: 'default', provider: 'test', model: 'test-model', chats: ['oc_b'] }, 'owner', '/company/action', secondDir)
+  assert.equal(enabledB.status, 200)
+  assert.equal(enabledB.data.inbound.cwdMatches, true)
+  assert.equal(bots.get('bot-bbbb2222').access.dispatch.cwd, secondDir)
+
+  const next = async () => ({ kind: 'handled', by: 'official-dispatcher' })
+  const eventFor = (botId, satoriId, chatId, extra = {}) => ({
+    source: { id: `im-connector:${botId}`, bot: satoriId },
+    bot: { id: satoriId },
+    message: {
+      key: `om_secret_${chatId}`, text: '秘密原文不应写审计',
+      chat: { bot: satoriId, ref: { id: chatId, type: 'group' }, source: `im-connector:${botId}` },
+      sender: { id: 'ou_sender_private', self: false },
+      ...extra,
+    },
+  })
+  const guard = async event => {
+    let nextCalls = 0
+    const out = await f.hooks['im/message'](event, async () => { nextCalls += 1; return next() })
+    return { out, nextCalls }
+  }
+  const A = ['bot-aaaa1111', 'lark:cli_aabbccddeeff0011']
+  const B = ['bot-bbbb2222', 'lark:cli_1122334455667788']
+  const C = ['bot-cccc3333', 'lark:cli_99aabbccddeeff00']
+
+  assert.deepEqual((await guard(eventFor(...A, 'oc_a'))).nextCalls, 1, 'bound bot A in allowed chat A reaches the official dispatcher')
+  assert.equal((await guard(eventFor(...A, 'oc_b'))).out.kind, 'ignored', 'bot A cannot route chat B')
+  assert.equal((await guard(eventFor(...B, 'oc_b'))).nextCalls, 1, 'bot B in chat B reaches the official dispatcher')
+  assert.equal((await guard(eventFor(...B, 'oc_a'))).out.kind, 'ignored', 'bot B cannot route chat A')
+
+  bots.get('bot-aaaa1111').access.dispatch.cwd = secondDir
+  assert.equal((await guard(eventFor(...A, 'oc_a'))).out.reason, 'dispatch-cwd-mismatch')
+  bots.get('bot-aaaa1111').access.dispatch.cwd = f.dir
+  assert.equal((await guard({ ...eventFor(...A, 'oc_a'), source: { id: 'im-connector:bot-other', bot: A[1] } })).out.reason, 'source-mismatch')
+  assert.equal((await guard(eventFor(...A, 'oc_a', { sender: { id: 'ou_other', self: false } }))).nextCalls, 1, 'empty users admits senders as official access says')
+  bots.get('bot-aaaa1111').access.users = ['ou_owner']
+  assert.equal((await guard(eventFor(...A, 'oc_a', { sender: { id: 'ou_other', self: false } }))).out.reason, 'sender-not-allowed')
+  bots.get('bot-aaaa1111').access.users = []
+
+  bots.get('bot-cccc3333').access.dispatch = { agentPreset: 'default', provider: 'test', model: 'test-model', cwd: f.dir, prompt: 'x' }
+  const unbound = await guard(eventFor(...C, 'oc_c'))
+  assert.equal(unbound.out.kind, 'ignored', 'company-routed dispatcher without a company binding is blocked')
+  assert.equal(unbound.nextCalls, 0)
+
+  const legacyFile = path.join(f.root, 'feishu-live.json')
+  const legacy = { version: 1, enabled: true, lark_cli: '/bin/echo', target_session_id: 'session-legacy', allowed_group_chat_ids: ['oc_a'], allow_p2p: false, prompt_mode: 'queue', max_text_chars: 8000 }
+  fs.writeFileSync(legacyFile, JSON.stringify(legacy))
+  assert.equal((await guard(eventFor(...A, 'oc_a'))).out.reason, 'legacy-bridge-active')
+  const blockedEnable = await f.api({ action: 'feishu_inbound_enable', agentPreset: 'default', provider: 'test', model: 'test-model', chats: ['oc_a'] })
+  assert.equal(blockedEnable.status, 409)
+  assert.match(blockedEnable.data.error, /旧版飞书实时桥/)
+  assert.deepEqual(JSON.parse(fs.readFileSync(legacyFile, 'utf8')), legacy, 'legacy live config is never auto-migrated or modified by the new inbound path')
+  fs.writeFileSync(legacyFile, JSON.stringify({ ...legacy, enabled: false }))
+  assert.equal((await guard(eventFor(...A, 'oc_a'))).nextCalls, 1, 'disabled legacy config no longer blocks the official path')
+  assert.equal(JSON.parse(fs.readFileSync(legacyFile, 'utf8')).enabled, false, 'legacy config is still untouched')
+
+  const paused = await f.api({ action: 'pause' })
+  assert.equal(paused.status, 200)
+  assert.equal((await guard(eventFor(...A, 'oc_a'))).out.reason, 'company-inactive')
+  const audit = fs.readFileSync(path.join(f.root, 'feishu-routing-audit.jsonl'), 'utf8')
+  assert.match(audit, /chat-not-allowed/)
+  assert.match(audit, /legacy-bridge-active/)
+  assert.match(audit, /bot-unbound-company-dispatcher/)
+  assert.equal(audit.includes('oc_a'), false, 'audit hashes chat ids instead of storing them')
+  assert.equal(audit.includes('ou_sender_private') || audit.includes('秘密原文'), false, 'audit contains no sender id or message text')
+  assert.equal(fs.statSync(path.join(f.root, 'feishu-routing-audit.jsonl')).mode & 0o777, 0o600)
+})
+
+test('company_im_notify enforces company scope, allowlist, admission and confirmed/failed/uncertain receipts', async t => {
+  const { f, secondDir, bots } = twoCompanyFeishuFixture(t)
+  await f.api({ action: 'feishu_account_bind' })
+  await f.api({ action: 'feishu_account_bind' }, 'owner', '/company/action', secondDir)
+  await f.api({ action: 'feishu_bot_bind', botId: 'bot-aaaa1111' })
+  await f.api({ action: 'feishu_bot_bind', botId: 'bot-bbbb2222' }, 'owner', '/company/action', secondDir)
+  await f.api({ action: 'feishu_inbound_enable', agentPreset: 'default', provider: 'test', model: 'test-model', chats: ['oc_a'] })
+  await f.api({ action: 'feishu_inbound_enable', agentPreset: 'default', provider: 'test', model: 'test-model', chats: ['oc_b'] }, 'owner', '/company/action', secondDir)
+  const admitted = new Set(['lark:cli_aabbccddeeff0011|oc_a', 'lark:cli_1122334455667788|oc_b'])
+  const sendCalls = []
+  const receipts = new Map()
+  let platformPublishes = 0
+  let mode = 'confirmed'
+  f.services.im = {
+    chat: key => admitted.has(key) ? { key, bot: key.split('|')[0], ref: { id: key.split('|')[1], type: 'group' }, source: '' } : undefined,
+    send: async (chatKey, content, options) => {
+      sendCalls.push({ chatKey, content, operationId: options?.operationId })
+      if (mode === 'throw') throw new Error('network down')
+      if (mode === 'failed') return { status: 'failed', error: 'platform refused' }
+      if (mode === 'uncertain') return { status: 'uncertain', error: 'timeout' }
+      if (mode === 'partial') return { status: 'partial', error: 'partially published' }
+      if (receipts.has(options.operationId)) return receipts.get(options.operationId)
+      platformPublishes += 1
+      const result = { status: 'confirmed', message: { key: `om_sent_${platformPublishes}` } }
+      receipts.set(options.operationId, result)
+      return result
+    },
+  }
+  const notify = async (args, agent = { id: 'boss', session: { header: { cwd: f.dir } } }) => f.tools.company_im_notify.execute(args, { agent })
+  const before = sendCalls.length
+  const baseArgs = { summaryId: 'sum-1', chatId: 'oc_a', content: '  脱敏摘要：验证 121 项测试通过。  ' }
+  const first = await notify(baseArgs)
+  assert.equal(first.status, 'confirmed')
+  assert.match(first.summary, /已发送（confirmed）/)
+  assert.equal(first.messageId, 'om_sent_1')
+  assert.equal(sendCalls.length, before + 1)
+  assert.equal(sendCalls.at(-1).chatKey, 'lark:cli_aabbccddeeff0011|oc_a')
+  assert.equal(sendCalls.at(-1).content, '脱敏摘要：验证 121 项测试通过。')
+  assert.equal(sendCalls.at(-1).operationId, first.operationId)
+  assert.equal(platformPublishes, 1)
+
+  const retry = await notify(baseArgs)
+  assert.equal(retry.status, 'confirmed')
+  assert.equal(retry.operationId, first.operationId)
+  assert.equal(sendCalls.length, before + 2, 'tool calls official send again with the same operationId')
+  assert.equal(platformPublishes, 1, 'official operationId idempotency publishes only once')
+
+  const changed = await notify({ ...baseArgs, content: '另一份脱敏摘要：内容已更新。' })
+  assert.equal(changed.status, 'confirmed')
+  assert.notEqual(changed.operationId, first.operationId, 'changed content gets a new operationId')
+  assert.equal(platformPublishes, 2)
+
+  const beforeNotAllowed = sendCalls.length
+  const notAllowed = await notify({ summaryId: 'sum-2', chatId: 'oc_b', content: '不应发送到其他公司群。' })
+  assert.equal(notAllowed.status, 'failed')
+  assert.equal(notAllowed.code, 'chat_not_allowed')
+  assert.equal(sendCalls.length, beforeNotAllowed)
+  const secret = await notify({ summaryId: 'sum-secret', chatId: 'oc_a', content: '验证码：123456' })
+  assert.equal(secret.status, 'failed')
+  assert.equal(secret.code, 'invalid_content')
+  assert.equal(JSON.stringify(secret).includes('123456'), false, 'rejected content is not echoed')
+  assert.equal(sendCalls.length, beforeNotAllowed)
+
+  bots.get('bot-aaaa1111').access.chats.push('oc_unadmitted')
+  const unadmitted = await notify({ summaryId: 'sum-3', chatId: 'oc_unadmitted', content: '尚未被接纳的群。' })
+  assert.equal(unadmitted.status, 'failed')
+  assert.equal(unadmitted.code, 'chat_not_admitted')
+  assert.equal(sendCalls.length, beforeNotAllowed)
+
+  const crossCompany = await notify({ summaryId: 'sum-4', chatId: 'oc_a', content: 'B 公司不能发 A 公司群。' }, { id: 'dispatcher-second', session: { header: { cwd: secondDir } } })
+  assert.equal(crossCompany.status, 'failed')
+  assert.equal(crossCompany.code, 'chat_not_allowed')
+  const secondBotSend = await notify({ summaryId: 'sum-5', chatId: 'oc_b', content: '第二家公司自己的摘要。' }, { id: 'dispatcher-second', session: { header: { cwd: secondDir } } })
+  assert.equal(secondBotSend.status, 'confirmed')
+  assert.equal(sendCalls.at(-1).chatKey, 'lark:cli_1122334455667788|oc_b')
+
+  const thirdDir = path.join(f.root, 'third-company')
+  fs.mkdirSync(path.join(thirdDir, '.company'), { recursive: true })
+  fs.writeFileSync(path.join(thirdDir, '.company/company.json'), JSON.stringify({ name: '第三家公司', partner: { sessionId: 'boss-third' }, positions: [] }))
+  const noBot = await notify({ summaryId: 'sum-6', chatId: 'oc_a', content: '未绑定机器人不能发。' }, { id: 'dispatcher-third', session: { header: { cwd: thirdDir } } })
+  assert.equal(noBot.status, 'failed')
+  assert.equal(noBot.code, 'bot_not_bound')
+  const outsider = await notify({ summaryId: 'sum-7', chatId: 'oc_a', content: '外部会话不能发。' }, { id: 'outsider', session: { header: { cwd: os.tmpdir() } } })
+  assert.equal(outsider.status, 'failed')
+  assert.equal(outsider.code, 'company_scope')
+
+  const savedIm = f.services.im
+  f.services.im = undefined
+  const noIm = await notify({ summaryId: 'sum-8', chatId: 'oc_a', content: '缺少官方 IM 服务。' })
+  assert.equal(noIm.status, 'failed')
+  assert.equal(noIm.code, 'im_unavailable')
+  f.services.im = savedIm
+
+  for (const [testMode, expected, code] of [['failed', 'failed', undefined], ['uncertain', 'uncertain', undefined], ['partial', 'uncertain', undefined], ['throw', 'uncertain', 'send_exception']]) {
+    mode = testMode
+    const result = await notify({ summaryId: `sum-${testMode}`, chatId: 'oc_a', content: `模式 ${testMode} 的摘要。` })
+    assert.equal(result.status, expected, testMode)
+    if (code) assert.equal(result.code, code)
+    if (expected !== 'confirmed') assert.equal(/已发送（confirmed）/.test(result.summary), false)
+    if (expected === 'uncertain') assert.match(result.summary, /不确定（uncertain）/)
+  }
+  mode = 'confirmed'
+
+  fs.writeFileSync(path.join(f.dir, '.company/im-info.json'), JSON.stringify({ version: 1, channels: [{ name: '只观察群', mode: 'observe_only', chatId: 'oc_watch' }, { name: '外部群', mode: 'bot', chatId: 'oc_ext', external: true }] }))
+  bots.get('bot-aaaa1111').access.chats.push('oc_watch')
+  admitted.add('lark:cli_aabbccddeeff0011|oc_watch')
+  const watch = await notify({ summaryId: 'sum-watch', chatId: 'oc_watch', content: '只观察群不得发送。' })
+  assert.equal(watch.status, 'failed')
+  assert.equal(watch.code, 'chat_observe_only')
+  bots.get('bot-aaaa1111').access.chats.push('oc_ext')
+  admitted.add('lark:cli_aabbccddeeff0011|oc_ext')
+  const external = await notify({ summaryId: 'sum-ext', chatId: 'oc_ext', content: '外部群不得发送。' })
+  assert.equal(external.status, 'failed')
+  assert.equal(external.code, 'chat_external')
 })
 
 const REPLY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='

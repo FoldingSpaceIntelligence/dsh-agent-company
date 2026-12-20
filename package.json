@@ -1,6 +1,6 @@
 {
   "name": "@foldingspaceintelligence/dsh-agent-company",
-  "version": "1.35.0",
+  "version": "1.36.0",
   "type": "module",
   "license": "MIT",
   "description": "Run a persistent AI company inside DeepSeek Harness: business and efficiency partners with role sessions share a ledger and schedules, exposed through a dashboard with manual update checks.",
@@ -41,6 +41,7 @@
     "portable.js",
     "context-network.js",
     "feishu-bindings.js",
+    "im-messages.js",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",

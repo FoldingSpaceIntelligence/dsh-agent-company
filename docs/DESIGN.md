@@ -1,6 +1,13 @@
-# v1.35.0 设计：团队、效率部、Agent Context Hub
+# v1.36.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 飞书 v1 消息层（v1.36.0）
+
+- **入站所有权与三条边界**：官方 IM 的接收、去重、消息存储、托管 dispatcher 会话全部由 `dsh-im` 负责；`dsh-im-connector` 已把每个官方 bot 的 `access` 通过 `ctx.im.sources.provide` 注册为接纳规则，并把 `dispatch` 的 `cwd` 用于托管会话目录。agent-company 不再自建长连接或消费 lark-cli 事件，只在官方 dispatcher 前加一个 `im/message` 外层守卫：消息的 `source.id` 必须是 `im-connector:<已绑定botId>`、bot 必须是该公司的绑定机器人、`access.chats` 非空且包含当前 chat、`access.users` 允许发送者、`dispatch.cwd === 公司目录`、公司运行中且旧 `feishu-live.json` 未启用；否则返回 ignored 并写脱敏审计。未绑定且没有公司 dispatch 的其他 bot 原样交给 `next()`，不干扰其他插件；dispatch.cwd 落在公司根目录却无绑定的 bot 直接阻断。该守卫不把消息投递到 `company.partner.sessionId`，也不声称实现了这种投递；官方 dispatcher 在 `im:dispatcher:<source id>` 托管会话中按 bot 独立运行。
+- **入口与不静默改写**：owner 可在官方 Bots 页编辑分派与允许聊天，或调用 owner-only `feishu_inbound_enable`（可传 `agentPreset/provider/model/chats`、`cwd` 固定为公司目录、`writable=true`、公司边界 prompt）与 `feishu_inbound_disable`（只移除 dispatch）。动作只改官方 `ctx.imConnector` 的 bot.access（不复制/不保存凭据、不改公司台账）；旧桥启用时启用动作返回 409 且不做任何修改，旧 `feishu-live.json` 永远不被自动迁移/改写。
+- **出站**：`company_im_notify` 工具在 `index.js` 内确定调用方所属公司（companyForAgent 的绑定会话或公司目录 fallback），拒绝暂停/交接公司；校验 summaryId/chatId/content（长度、控制字符、凭据/验证码模式），只允许本公司已绑定且运行的官方机器人；以官方机器人 `access.chats`（必须非空）为唯一允许列表，空列表拒绝（因为官方空表示全放行），`observe_only` 群拒绝；要求 `im.chat(chatKey)` 已接纳且 bot 一致，调用 `ctx.im.send(chatKey, content, {operationId})`（不传 session，host-originated；这是官方文档说明的只读准入 gate 路径）。operationId 由公司路径哈希 + summaryId + content SHA 生成；官方回执 `confirmed` → confirmed；`failed` → failed；`partial/uncertain/未知/异常` → uncertain。返回结构含 status/operationId/summary，不被拒绝内容回显；不读/写 token 或 company.json。鉴权/幂等/接纳由官方存储负责，不绕过私有 store API。
+- **测试边界**：自动化测试以 mock `ctx.im`/`ctx.imConnector`/`im/message` 事件验证路由、来源/目录/允许聊天/发送者、旧桥阻断、空 chats、未接纳、observe_only、confirmed/failed/uncertain/partial/throw、同 operationId 只发布一次与失败不写成功；未运行真实飞书群 E2E（无真实登录/绑定/群消息），留待用户更新到 v1.36.0、绑定官方机器人并另行授权后独立验证。
 
 ## 飞书公司绑定（v1.35.0）
 
