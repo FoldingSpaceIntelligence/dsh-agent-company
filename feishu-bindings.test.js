@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {
   emptyBindings, companyKey, loadBindings, saveBindings, bindingFor,
-  bindAccount, unbindAccount, bindBot, unbindBot, sharedAccountCount, maskAppId,
+  bindAccount, unbindAccount, bindBot, unbindBot, setBotRoute, sharedAccountCount, maskAppId,
 } from './feishu-bindings.js'
 
 function tempFile(t) {
@@ -82,4 +82,32 @@ test('malformed files and invalid bot records degrade to empty/safe state', t =>
   assert.equal(bindingFor(minimal, '/tmp/company-a').bot.satoriId, undefined, 'platform app ids are not stored in the bindings file')
   assert.equal(maskAppId('cli_a1b2c3d4'), '••••c3d4')
   assert.equal(maskAppId(''), '')
+})
+
+test('live routing is per company, requires a bot, and resets when that bot changes', () => {
+  const a = '/tmp/company-route-a', b = '/tmp/company-route-b'
+  assert.throws(() => setBotRoute(emptyBindings(), a, true), /先为本公司绑定/)
+  let data = bindBot(emptyBindings(), a, { botId: 'bot-route1', satoriId: 'lark:cli_a', label: 'A bot' }).data
+  data = bindBot(data, b, { botId: 'bot-route2', satoriId: 'lark:cli_b', label: 'B bot' }).data
+  data = setBotRoute(data, a, true, '2026-12-20T06:00:00.000Z').data
+  assert.equal(bindingFor(data, a).route.enabled, true)
+  assert.equal(bindingFor(data, b).route, undefined, 'enabling one company does not enable another')
+  data = bindBot(data, a, { botId: 'bot-route1', satoriId: 'lark:cli_a', label: 'Renamed' }).data
+  assert.equal(bindingFor(data, a).route.enabled, true, 'rebinding the same bot keeps its route')
+  data = bindBot(data, a, { botId: 'bot-route3', satoriId: 'lark:cli_c', label: 'C bot' }).data
+  assert.equal(bindingFor(data, a).route, undefined, 'swapping to another bot never inherits unattended routing')
+  data = setBotRoute(data, a, true).data
+  data = unbindBot(data, a).data
+  assert.equal(bindingFor(data, a), null)
+})
+
+test('routing fields stay local and whitelist-only when saving the binding file', t => {
+  const file = tempFile(t)
+  const dir = '/tmp/company-route-secret'
+  const data = setBotRoute(bindBot(emptyBindings(), dir, { botId: 'bot-route4', satoriId: 'lark:cli_x', label: 'A' }).data, dir, true).data
+  data.companies[companyKey(dir)].route.secret = 'must-not-be-saved'
+  saveBindings(data, file)
+  const loaded = loadBindings(file)
+  assert.deepEqual(Object.keys(loaded.companies[companyKey(dir)].route).sort(), ['enabled', 'updatedAt'])
+  assert.equal(fs.readFileSync(file, 'utf8').includes('must-not-be-saved'), false)
 })

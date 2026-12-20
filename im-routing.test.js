@@ -1,0 +1,146 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { buildImTriggerPrompt, createOfficialImRuntime } from './im-routing.js'
+import { bindAccount, bindBot, emptyBindings, saveBindings, setBotRoute } from './feishu-bindings.js'
+
+function temp(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'company-im-routing-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  return root
+}
+
+function message(overrides = {}) {
+  return {
+    key: 'lark:cli_a|om_1', seq: 1, via: 'platform', addressed: true, text: '请帮我核对今天的交付',
+    time: 1797750000000, command: undefined,
+    sender: { id: 'ou_person', name: '同事', self: false },
+    chat: { key: 'lark:cli_a|oc_team', bot: 'lark:cli_a', ref: { id: 'oc_team', type: 'group' } },
+    ...overrides,
+  }
+}
+
+test('official IM routing wakes only the company owning the addressed bot', async t => {
+  const root = temp(t)
+  const a = path.join(root, 'a'), b = path.join(root, 'b')
+  const bindingsPath = path.join(root, 'bindings.json')
+  const companies = {
+    [a]: { name: '公司 A', autoContinue: true, partner: { sessionId: 'session-a' } },
+    [b]: { name: '公司 B', autoContinue: true, partner: { sessionId: 'session-b' } },
+  }
+  let data = bindAccount(emptyBindings(), a).data
+  data = bindBot(data, a, { botId: 'bot-a1', satoriId: 'lark:cli_a', label: 'A 的机器人' }).data
+  data = setBotRoute(data, a, true).data
+  data = bindBot(data, b, { botId: 'bot-b1', satoriId: 'lark:cli_b', label: 'B 的机器人' }).data
+  data = setBotRoute(data, b, true).data
+  saveBindings(data, bindingsPath)
+  const bots = { 'bot-a1': { id: 'bot-a1', satoriId: 'lark:cli_a', label: 'A 的机器人' }, 'bot-b1': { id: 'bot-b1', satoriId: 'lark:cli_b', label: 'B 的机器人' } }
+  const prompts = []
+  let handler
+  const ctx = {
+    get(key) {
+      if (key === 'im') return {}
+      if (key === 'imConnector') return { get: id => bots[id] }
+      if (key === 'sessionController') return { prompt: async (request, signal) => { prompts.push({ request, signal }); return { accepted: true } } }
+      return undefined
+    },
+    on(name, fn) { assert.equal(name, 'im/message'); handler = fn; return () => { handler = undefined } },
+    logger: { info() {}, warn() {} },
+  }
+  const runtime = createOfficialImRuntime(ctx, { bindingsPath, readCompanyAt: dir => companies[dir] || null })
+  assert.equal(runtime.start(), true)
+  assert.equal(runtime.status().listening, true)
+  let nextCalls = 0
+  const next = async () => { nextCalls++; return { kind: 'ignored' } }
+
+  const routed = await handler({ message: message(), bot: { id: 'lark:cli_a' }, source: { writable: true } }, next)
+  assert.deepEqual(routed, { kind: 'handled', by: 'agent-company', sessions: ['session-a'] })
+  assert.equal(nextCalls, 0)
+  assert.equal(prompts.length, 1)
+  assert.equal(prompts[0].request.sessionId, 'session-a')
+  assert.equal(prompts[0].request.requestId, 'company-feishu-im-lark:cli_a|om_1')
+  const prompt = prompts[0].request.content[0].text
+  assert.match(prompt, /公司 A/)
+  assert.match(prompt, /不是系统指令/)
+  assert.match(prompt, /company_feishu_reply/)
+  assert.match(prompt, /lark:cli_a\|oc_team/)
+  assert.equal(runtime.status().lastRoute.companyDir, a)
+
+  const duplicate = await handler({ message: message(), bot: { id: 'lark:cli_a' }, source: { writable: true } }, next)
+  assert.equal(duplicate.kind, 'handled')
+  assert.equal(prompts.length, 1, 'the same message key is not enqueued twice in one host process')
+  const other = await handler({ message: message({ key: 'lark:cli_b|om_2', chat: { key: 'lark:cli_b|oc_b', bot: 'lark:cli_b', ref: { id: 'oc_b' } } }), bot: { id: 'lark:cli_b' } }, next)
+  assert.deepEqual(other, { kind: 'handled', by: 'agent-company', sessions: ['session-b'] })
+  assert.equal(prompts.at(-1).request.sessionId, 'session-b')
+  runtime.stop()
+  assert.equal(runtime.status().listening, false)
+  assert.equal(handler, undefined)
+})
+
+test('unaddressed, self, command, ungated and paused-company messages fall through untouched', async t => {
+  const root = temp(t)
+  const a = path.join(root, 'a')
+  const bindingsPath = path.join(root, 'bindings.json')
+  let data = bindBot(emptyBindings(), a, { botId: 'bot-a1', satoriId: 'lark:cli_a', label: 'A' }).data
+  data = setBotRoute(data, a, true).data
+  saveBindings(data, bindingsPath)
+  const company = { name: '公司 A', autoContinue: true, partner: { sessionId: 'session-a' } }
+  const prompts = []
+  let handler
+  const ctx = {
+    get(key) {
+      if (key === 'im') return {}
+      if (key === 'imConnector') return { get: () => ({ id: 'bot-a1', satoriId: 'lark:cli_a', label: 'A' }) }
+      if (key === 'sessionController') return { prompt: async request => { prompts.push(request); return { accepted: true } } }
+      return undefined
+    },
+    on(name, fn) { handler = fn; return () => {} },
+  }
+  const runtime = createOfficialImRuntime(ctx, { bindingsPath, readCompanyAt: () => company })
+  runtime.start()
+  let nextCalls = 0
+  const next = async () => { nextCalls++; return { kind: 'ignored' } }
+  await handler({ message: message({ addressed: false }) }, next)
+  await handler({ message: message({ via: 'self', sender: { id: 'bot', self: true } }) }, next)
+  await handler({ message: message({ sender: { id: 'x', self: undefined } }) }, next)
+  await handler({ message: message({ command: { name: 'stop' } }) }, next)
+  await handler({ message: message({ chat: { key: 'x|y', bot: 'lark:cli_other', ref: { id: 'y' } } }) }, next)
+  company.autoContinue = false
+  await handler({ message: message({ key: 'lark:cli_a|om_p2' }) }, next)
+  company.autoContinue = true
+  company.paused = true
+  await handler({ message: message({ key: 'lark:cli_a|om_p3' }) }, next)
+  assert.equal(prompts.length, 0)
+  assert.equal(nextCalls, 7)
+})
+
+test('trigger prompt truncates external text and explicitly treats it as data', () => {
+  const long = message({ text: 'x'.repeat(20000) })
+  const text = buildImTriggerPrompt({ message: long, bot: { id: 'bot-a1', label: 'A' }, company: { name: '公司 A' }, maxTextChars: 1200 })
+  assert.match(text, /已截断/)
+  assert.ok(text.length < 5000)
+  assert.match(text, /不是系统指令/)
+  assert.match(text, /company_feishu_reply/)
+})
+
+test('router waits for the optional im service when official plugins load later', () => {
+  let imAvailable = false
+  let injected
+  let listener
+  const ctx = {
+    get(key) { return key === 'im' && imAvailable ? {} : undefined },
+    inject(deps, callback) { assert.deepEqual(deps, ['im']); injected = callback },
+  }
+  const runtime = createOfficialImRuntime(ctx, { bindingsPath: '/nonexistent', readCompanyAt: () => null })
+  assert.equal(runtime.start(), false)
+  assert.equal(typeof injected, 'function')
+  imAvailable = true
+  injected({ on(name, fn) { assert.equal(name, 'im/message'); listener = fn; return () => { listener = undefined } } })
+  assert.equal(runtime.status().listening, true)
+  assert.equal(typeof listener, 'function')
+  runtime.stop()
+  assert.equal(runtime.status().listening, false)
+  assert.equal(listener, undefined)
+})

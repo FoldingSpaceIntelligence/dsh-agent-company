@@ -1415,6 +1415,164 @@ test('Feishu bindings degrade clearly when the official IM bundle is unavailable
   assert.match(refused.data.error, /dsh-im-bundle/)
 })
 
+test('Feishu account login is started from the company panel through the official account service', async t => {
+  const f = fixture(t)
+  const calls = []
+  f.services.feishuAuthStatus = { available: true, authorized: false, verified: false, userReady: false, missingScopes: [] }
+  f.services.connectorAccounts = { start: async (key, operation) => { calls.push([key, operation]); return 'connector-op-1' } }
+  const result = await f.api({ action: 'feishu_account_login' })
+  assert.equal(result.status, 200)
+  assert.equal(result.data.pending, true)
+  assert.equal(result.data.operation, 'sign-in')
+  assert.equal(result.data.operationId, 'connector-op-1')
+  assert.deepEqual(calls, [['@deepseek-ai/dsh-feishu', 'sign-in']])
+  f.services.feishuAuthStatus = { available: true, authorized: true, verified: true, userReady: true, userName: '测试用户', missingScopes: [] }
+  const ready = await f.api({ action: 'feishu_account_login' })
+  assert.equal(ready.status, 200)
+  assert.equal(ready.data.alreadyReady, true)
+  assert.equal(calls.length, 1, 'a ready account does not start another authorization')
+  f.services.connectorAccounts = null
+  f.services.feishuAuthStatus.userReady = false
+  const missing = await f.api({ action: 'feishu_account_login' })
+  assert.equal(missing.status, 409)
+  assert.match(missing.data.error, /dsh-feishu/)
+  assert.equal((await f.api({ action: 'feishu_account_login' }, 'guest')).status, 403)
+})
+
+test('Feishu bot scan creation uses official IM provisioning, sanitizes notices and auto-binds', async t => {
+  const f = fixture(t)
+  const bot = { id: 'bot-new1111', platform: 'lark', label: 'sample 的飞书', appId: 'cli_newsecretapp', satoriId: 'lark:cli_newsecretapp', enabled: true }
+  let request
+  let finish
+  const pending = new Promise(resolve => { finish = resolve })
+  f.services.imConnector = {
+    list: async () => [bot],
+    get: async id => id === bot.id ? bot : null,
+    state: async () => ({ kind: 'running' }),
+    provision: async req => {
+      request = req
+      req.interaction.notify({ message: 'Scan the official page', url: 'https://open.feishu.cn/page?x=1', code: 'CODE-123', secret: 'never-return-this' })
+      return pending
+    },
+  }
+  const started = await f.api({ action: 'feishu_bot_provision_start', label: 'sample 的飞书' })
+  assert.equal(started.status, 200)
+  assert.equal(started.data.provision.running, true)
+  assert.equal(started.data.provision.notice.url, 'https://open.feishu.cn/page?x=1')
+  assert.equal(started.data.provision.notice.code, 'CODE-123')
+  assert.equal(JSON.stringify(started.data).includes('never-return-this'), false)
+  assert.equal(JSON.stringify(started.data).includes('cli_newsecretapp'), false)
+  assert.equal(request.platform, 'lark')
+  assert.equal(request.label, 'sample 的飞书')
+  assert.deepEqual(request.options, { platform: 'feishu', cardStreaming: true, callbacks: true, allowAtAll: false })
+  assert.equal(request.access.writable, true)
+  assert.equal(request.admitOwner, true)
+  assert.ok(request.signal instanceof AbortSignal)
+  assert.equal((await f.api({ action: 'feishu_bot_provision_start' })).status, 409)
+  const inFlight = await f.api(null, 'owner', `/company/feishu-bindings?dir=${encodeURIComponent(f.dir)}`)
+  assert.equal(inFlight.data.provision.running, true)
+  finish(bot)
+  await new Promise(resolve => setImmediate(resolve))
+  const done = await f.api(null, 'owner', `/company/feishu-bindings?dir=${encodeURIComponent(f.dir)}`)
+  assert.equal(done.data.provision.status, 'done')
+  assert.equal(done.data.provision.notice, null)
+  assert.equal(done.data.bot.bound, true)
+  assert.equal(done.data.bot.botId, bot.id)
+  assert.equal(done.data.bot.appDisplay, '••••tapp')
+  assert.equal(done.data.route.enabled, false, 'creating a bot never silently turns on live routing')
+  const saved = fs.readFileSync(path.join(f.root, 'feishu-bindings.json'), 'utf8')
+  assert.equal(saved.includes('cli_newsecretapp'), false)
+  assert.equal(saved.includes('never-return-this'), false)
+  assert.equal((await f.api({ action: 'feishu_bot_provision_cancel' })).data.provision.running, false)
+})
+
+test('cancelling bot creation aborts the official flow without binding a bot', async t => {
+  const f = fixture(t)
+  let aborted = false
+  f.services.imConnector = {
+    list: async () => [], get: async () => null, state: async () => ({ kind: 'unknown' }),
+    provision: async request => new Promise((resolve, reject) => {
+      request.signal.addEventListener('abort', () => { aborted = true; reject(new Error('aborted')) })
+    }),
+  }
+  const started = await f.api({ action: 'feishu_bot_provision_start', label: '临时机器人' })
+  assert.equal(started.status, 200)
+  const cancelled = await f.api({ action: 'feishu_bot_provision_cancel' })
+  assert.equal(cancelled.status, 200)
+  assert.equal(cancelled.data.provision.status, 'cancelled')
+  await new Promise(resolve => setImmediate(resolve))
+  const after = await f.api(null, 'owner', `/company/feishu-bindings?dir=${encodeURIComponent(f.dir)}`)
+  assert.equal(aborted, true)
+  assert.equal(after.data.provision.running, false)
+  assert.equal(after.data.provision.status, 'cancelled')
+  assert.equal(after.data.bot.bound, false)
+})
+
+test('official live routing enables per company and retires the matching legacy bridge', async t => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'company-official-route-')))
+  const legacyFile = path.join(dir, 'feishu-live.json')
+  const old = process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG
+  fs.writeFileSync(legacyFile, JSON.stringify({ version: 1, enabled: true, lark_cli: path.join(dir, 'not-installed-lark-cli'), target_session_id: 'session-9114d3cd-21e9-461f-ae56-680975a05774', allowed_group_chat_ids: [] }))
+  process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG = legacyFile
+  t.after(() => {
+    if (old === undefined) delete process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG
+    else process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG = old
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+  const f = fixture(t)
+  const boss = 'session-9114d3cd-21e9-461f-ae56-680975a05774'
+  const file = JSON.parse(fs.readFileSync(f.file, 'utf8'))
+  file.partner.sessionId = boss
+  fs.writeFileSync(f.file, JSON.stringify(file))
+  const bot = { id: 'bot-route1111', platform: 'lark', label: 'sample 的独立机器人', appId: 'cli_routeapp1234', satoriId: 'lark:cli_routeapp1234', enabled: true }
+  f.services.imConnector = { list: async () => [bot], get: async id => id === bot.id ? bot : null, state: async () => ({ kind: 'running' }) }
+  const bound = await f.api({ action: 'feishu_bot_bind', botId: bot.id })
+  assert.equal(bound.status, 200)
+  const enabled = await f.api({ action: 'feishu_enable' })
+  assert.equal(enabled.status, 200)
+  assert.equal(enabled.data.mode, 'official')
+  assert.equal(enabled.data.binding.route.enabled, true)
+  assert.equal(enabled.data.binding.bot.botId, bot.id)
+  const savedRoute = JSON.parse(fs.readFileSync(path.join(f.root, 'feishu-bindings.json'), 'utf8'))
+  assert.equal(Object.values(savedRoute.companies)[0].route.enabled, true)
+  assert.equal(JSON.parse(fs.readFileSync(legacyFile, 'utf8')).enabled, false, 'the old bridge for the same partner is no longer double-delivering')
+  assert.equal((await f.api({ action: 'feishu_bot_bind', botId: 'bot-route1111' })).status, 200, 'same bot rebind is harmless')
+  const other = { ...bot, id: 'bot-route2222', satoriId: 'lark:cli_secondapp' }
+  f.services.imConnector.get = async id => id === bot.id ? bot : id === other.id ? other : null
+  const switchRefused = await f.api({ action: 'feishu_bot_bind', botId: other.id })
+  assert.equal(switchRefused.status, 409)
+  assert.match(switchRefused.data.error, /先关闭/)
+  const disabled = await f.api({ action: 'feishu_disable' })
+  assert.equal(disabled.status, 200)
+  assert.equal(disabled.data.binding.route.enabled, false)
+})
+
+test('company_feishu_reply sends only through the enabled company bot and quotes the message', async t => {
+  const f = fixture(t)
+  const initial = JSON.parse(fs.readFileSync(f.file, 'utf8'))
+  initial.partner.sessionId = 'session-boss'
+  fs.writeFileSync(f.file, JSON.stringify(initial))
+  const bot = { id: 'bot-reply111', platform: 'lark', label: 'sample 的独立机器人', appId: 'cli_replyapp', satoriId: 'lark:cli_replyapp', enabled: true }
+  f.services.imConnector = { list: async () => [bot], get: async id => id === bot.id ? bot : null, state: async () => ({ kind: 'running' }) }
+  const sent = []
+  f.services.im = { send: async (chat, content, options) => { sent.push({ chat, content, options }); return { status: 'confirmed' } } }
+  assert.equal((await f.api({ action: 'feishu_bot_bind', botId: bot.id })).status, 200)
+  await assert.rejects(f.call('feishu_reply', { chat: 'lark:cli_replyapp|oc_allowed', text: '收到' }, 'session-boss', f.dir), /尚未启用/)
+  const enabled = await f.api({ action: 'feishu_enable' })
+  assert.equal(enabled.status, 200, JSON.stringify(enabled.data))
+  const reply = await f.call('feishu_reply', { chat: 'lark:cli_replyapp|oc_allowed', message: 'lark:cli_replyapp|om_123', text: '收到，已核对。' }, 'session-boss', f.dir)
+  assert.match(reply, /confirmed/)
+  assert.deepEqual(sent, [{
+    chat: 'lark:cli_replyapp|oc_allowed',
+    content: { type: 'markdown', attrs: { content: '收到，已核对。' }, children: [] },
+    options: { quote: 'lark:cli_replyapp|om_123' },
+  }])
+  await assert.rejects(f.call('feishu_reply', { chat: 'lark:anotherapp|oc_allowed', text: '不应发送' }, 'session-boss', f.dir), /只能回复本公司/)
+  await assert.rejects(f.call('feishu_reply', { chat: 'lark:cli_replyapp|oc_allowed', message: 'lark:anotherapp|om_123', text: '不应发送' }, 'session-boss', f.dir), /只能引用本公司/)
+  f.services.im.send = async () => ({ status: 'failed', error: 'permission denied' })
+  await assert.rejects(f.call('feishu_reply', { chat: 'lark:cli_replyapp|oc_allowed', text: '不应声称成功' }, 'session-boss', f.dir), /未确认/)
+})
+
 const REPLY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
 const REPLY_IMAGE = { name: '回执截图.png', mediaType: 'image/png', data: REPLY_PNG }
 

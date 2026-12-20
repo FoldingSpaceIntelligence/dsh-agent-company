@@ -60,16 +60,23 @@ function cleanBot(bot) {
   }
 }
 
+function cleanRoute(route) {
+  if (!route || typeof route !== 'object') return undefined
+  return { enabled: route.enabled === true, updatedAt: cleanText(route.updatedAt, 40) }
+}
+
 function cleanRecord(record) {
   if (!record || typeof record !== 'object') return undefined
   const account = cleanAccount(record.account)
   const bot = cleanBot(record.bot)
   if (!account && !bot) return undefined
+  const route = bot ? cleanRoute(record.route) : undefined
   const companyDir = cleanText(record.companyDir, 4096)
   return {
     ...(companyDir ? { companyDir } : {}),
     ...(account ? { account } : {}),
     ...(bot ? { bot } : {}),
+    ...(route ? { route } : {}),
     updatedAt: cleanText(record.updatedAt, 40),
   }
 }
@@ -125,6 +132,7 @@ function copyBindings(data) {
       ...value,
       ...(value.account ? { account: { ...value.account } } : {}),
       ...(value.bot ? { bot: { ...value.bot } } : {}),
+      ...(value.route ? { route: { ...value.route } } : {}),
     }])),
   }
 }
@@ -180,6 +188,7 @@ export function bindBot(data, dir, bot, at = new Date().toISOString()) {
   }
   const record = next.companies[key] || { companyDir: path.resolve(String(dir)) }
   record.companyDir = path.resolve(String(dir))
+  if (record.bot?.botId !== clean.botId) delete record.route
   record.bot = { ...clean, boundAt: at }
   record.updatedAt = at
   next.companies[key] = record
@@ -192,10 +201,21 @@ export function unbindBot(data, dir, at = new Date().toISOString()) {
   const record = next.companies[key]
   if (!record) return { data: next, changed: false }
   delete record.bot
+  delete record.route
   const kept = pruneEmpty(record)
   if (!kept) delete next.companies[key]
   else next.companies[key] = { ...kept, updatedAt: at }
   return { data: next, changed: true }
+}
+
+/** Enable or disable live routing for a company's already-bound official bot. */
+export function setBotRoute(data, dir, enabled, at = new Date().toISOString()) {
+  const key = companyKey(dir)
+  const record = data?.companies?.[key]
+  if (!record?.bot?.botId) throw new Error('请先为本公司绑定官方飞书机器人，再启用实时路由')
+  const next = copyBindings(data)
+  next.companies[key] = { ...record, route: { enabled: enabled === true, updatedAt: at }, updatedAt: at }
+  return { data: next, record: next.companies[key] }
 }
 
 export function sharedAccountCount(data, accountRef) {

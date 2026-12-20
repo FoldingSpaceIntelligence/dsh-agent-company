@@ -16,11 +16,12 @@ import { parallel, provision, seed, templateName, verifyTeam, roleIdForSession, 
 import { recordAudit, tracks, labBrief, proof } from './efficiency.js'
 import manifest from './package.json' with {type:'json'}
 import { createFeishuRuntime, findLarkCli, getFeishuAuthStatus, loadLiveConfig, resolveLiveConfigPath, saveLiveConfig, DEFAULT_LIVE_CONFIG_PATH } from './im-live.js'
+import { createOfficialImRuntime } from './im-routing.js'
 import { detectAction, actionLabel, localRoute, dispatchDue, pendingFor } from './owner-action.js'
 import { scopes, fixedBoundary, policyOf, reviewTime, operatingBrief, decisionKey, linkFlow, flowFields, contextSections, sectionIndex, companyBrain, brainBrief, resourceLibrary, resourceBrief, normalizeImInfo, imInfoBrief } from './operations.js'
 import { checkForUpdate, resolveUpdateOptions, summarizeUpdateResult, writeUpdateStatus, readUpdateStatus, errorMessage } from './updater.js'
 import { createContextNetwork, contextNetworkFile } from './context-network.js'
-import { fileFromConfig as feishuBindingsFile, loadBindings, saveBindings, bindingFor, bindAccount, unbindAccount, bindBot, unbindBot, sharedAccountCount, maskAppId, DEFAULT_FEISHU_ACCOUNT_REF } from './feishu-bindings.js'
+import { fileFromConfig as feishuBindingsFile, loadBindings, saveBindings, bindingFor, bindAccount, unbindAccount, bindBot, unbindBot, setBotRoute, sharedAccountCount, maskAppId, DEFAULT_FEISHU_ACCOUNT_REF } from './feishu-bindings.js'
 
 export const name = 'agent-company'
 export const inject = ['tools', 'webServer', 'workspaceRegistry', 'sessionController']
@@ -259,6 +260,8 @@ export function apply(ctx, config) {
     ? config.feishuAuthStatus
     : async () => getFeishuAuthStatus(findLarkCli())
   let feishuRuntime = null
+  let officialImRuntime = null
+  let feishuProvision = null
   let updateInFlight = false
 
   // ------------------------------------------------------------ state helpers
@@ -902,6 +905,107 @@ export function apply(ctx, config) {
     try { return readCompanyAt(dir)?.name || '' } catch { return '' }
   }
 
+  // The official Lark connector owns the registration page, app secret and bot
+  // transport. This host object only relays its safe notification and binds
+  // the completed bot id to the company that started the flow.
+  function feishuProvisionView() {
+    if (!feishuProvision) return null
+    return {
+      id: feishuProvision.id, dir: feishuProvision.dir, label: feishuProvision.label,
+      status: feishuProvision.status, running: feishuProvision.running === true,
+      startedAt: feishuProvision.startedAt, notice: feishuProvision.notice ? { ...feishuProvision.notice } : null,
+      error: feishuProvision.error || '', botId: feishuProvision.botId || null,
+    }
+  }
+
+  function feishuProvisionFail(message, httpStatus = 409) {
+    const error = new Error(message)
+    error.httpStatus = httpStatus
+    throw error
+  }
+
+  function startFeishuBotProvision(company, requestedLabel) {
+    const imConnector = ctx.get('imConnector')
+    if (!imConnector || typeof imConnector.provision !== 'function') {
+      feishuProvisionFail('DSH 官方 IM 机器人服务不可用或版本过旧，请启用/升级 @deepseek-ai/dsh-im-bundle 后再创建机器人。')
+    }
+    if (feishuProvision?.running) feishuProvisionFail('已有一个机器人创建流程正在进行，请先完成或取消它。')
+    if (bindingFor(loadBindings(bindingsPath), company.dir)?.route?.enabled === true) {
+      feishuProvisionFail('请先关闭本公司实时路由，再创建或更换机器人，避免消息改投到尚未确认的新机器人。')
+    }
+    const label = (text(requestedLabel) || `${company.name} · 飞书`).slice(0, 80)
+    if (!label) feishuProvisionFail('请填写机器人名称。', 400)
+    const controller = new AbortController()
+    const state = {
+      id: randomUUID(), dir: path.resolve(company.dir), label, status: 'waiting', running: true,
+      startedAt: nowIso(), notice: null, error: '', botId: null, controller, cancelled: false, timedOut: false,
+    }
+    feishuProvision = state
+    state.timer = setTimeout(() => {
+      if (!state.running) return
+      state.timedOut = true
+      try { controller.abort() } catch { /* already aborted */ }
+    }, 10 * 60 * 1000)
+    state.timer.unref?.()
+    void (async () => {
+      try {
+        const bot = await Promise.resolve(imConnector.provision({
+          platform: 'lark',
+          label,
+          options: { platform: 'feishu', cardStreaming: true, callbacks: true, allowAtAll: false },
+          access: { chats: [], users: [], writable: true },
+          admitOwner: true,
+          signal: controller.signal,
+          interaction: {
+            notify(notice) {
+              let link = ''
+              if (typeof notice?.url === 'string') {
+                try {
+                  const url = new URL(notice.url)
+                  if (url.protocol === 'https:') link = String(url).slice(0, 1600)
+                } catch { /* never expose a malformed URL */ }
+              }
+              state.notice = {
+                message: String(notice?.message || '').slice(0, 400),
+                ...(link ? { url: link } : {}),
+                ...(notice?.code ? { code: String(notice.code).slice(0, 160) } : {}),
+              }
+            },
+            async prompt() { throw new Error('飞书机器人创建只支持打开官方页面并扫码确认，本流程不接受额外输入。') },
+          },
+        }))
+        if (!bot?.id) throw new Error('官方机器人服务没有返回已创建的机器人。')
+        const result = bindBot(loadBindings(bindingsPath), state.dir, {
+          botId: String(bot.id), satoriId: String(bot.satoriId || ''), label: String(bot.label || label),
+        })
+        saveBindings(result.data, bindingsPath)
+        state.botId = String(bot.id)
+        state.status = 'done'
+        state.notice = null
+      } catch (error) {
+        if (state.cancelled) state.status = 'cancelled'
+        else {
+          state.status = 'error'
+          state.error = state.timedOut
+            ? '机器人创建超时，请重新发起。'
+            : String(error?.message || error).slice(0, 400)
+        }
+      } finally {
+        state.running = false
+        clearTimeout(state.timer)
+      }
+    })()
+    return feishuProvisionView()
+  }
+
+  function cancelFeishuBotProvision() {
+    if (!feishuProvision || !feishuProvision.running) return feishuProvisionView()
+    feishuProvision.cancelled = true
+    feishuProvision.status = 'cancelled'
+    try { feishuProvision.controller.abort() } catch { /* already aborted */ }
+    return feishuProvisionView()
+  }
+
   async function feishuBindingStatus(company, { check = false } = {}) {
     const dir = path.resolve(company.dir)
     const data = loadBindings(bindingsPath)
@@ -947,7 +1051,7 @@ export function apply(ctx, config) {
     const current = availableBots.find(bot => bot.id === boundBot?.botId)
     return {
       dir,
-      capabilities: { imBundle: Boolean(imConnector), imError },
+      capabilities: { imBundle: Boolean(imConnector), imError, accountActions: typeof ctx.get('connectorAccounts')?.start === 'function' },
       account: {
         bound: Boolean(accountRef),
         accountRef,
@@ -966,13 +1070,50 @@ export function apply(ctx, config) {
         check: botCheck,
       },
       availableBots,
+      route: {
+        enabled: record?.route?.enabled === true,
+        updatedAt: record?.route?.updatedAt || null,
+      },
+      provision: feishuProvision && path.resolve(feishuProvision.dir) === dir ? feishuProvisionView() : null,
+      official: officialImRuntime?.status() || null,
     }
   }
 
-  async function setFeishuBridge(action, sessionId) {
+  async function setFeishuBridge(action, company) {
+    const sessionId = company?.partner?.sessionId
+    const dir = path.resolve(company.dir)
+    const bindings = loadBindings(bindingsPath)
+    const record = bindingFor(bindings, dir)
     const configPath = resolveLiveConfigPath()
     let existing = null
     try { existing = JSON.parse(fs.readFileSync(configPath, 'utf8')) } catch { /* first setup */ }
+    if (action === 'feishu_disable' && record?.route?.enabled === true) {
+      const result = setBotRoute(bindings, dir, false)
+      saveBindings(result.data, bindingsPath)
+      return { ok: true, mode: 'official', binding: await feishuBindingStatus(company), runtime: feishuRuntime?.status() || null }
+    }
+    if (action === 'feishu_enable' && record?.bot?.botId) {
+      const imConnector = ctx.get('imConnector')
+      if (!imConnector || typeof imConnector.get !== 'function') {
+        return { ok: false, status: 409, error: 'DSH 官方 IM 机器人服务不可用，请启用 @deepseek-ai/dsh-im-bundle 后再开启实时路由。' }
+      }
+      let bot = null
+      try { bot = await Promise.resolve(imConnector.get(record.bot.botId)) } catch { bot = null }
+      if (!bot) return { ok: false, status: 409, error: '本公司绑定的机器人在 DSH 官方 IM 服务中不存在，请重新绑定后再开启实时路由。' }
+      if (!/^session-[\w-]+$/.test(sessionId || '')) return { ok: false, status: 409, error: '公司还没有绑定可唤醒的合伙人会话，无法开启飞书实时路由。' }
+      const result = setBotRoute(bindings, dir, true)
+      saveBindings(result.data, bindingsPath)
+      // The official IM host keeps the bot connection alive. If the old
+      // single-company lark-cli bridge was serving this same partner, retire
+      // it now so one message can never be delivered twice.
+      if (existing?.enabled === true && existing.target_session_id === sessionId) {
+        existing.enabled = false
+        existing.updated_at = nowIso()
+        saveLiveConfig(existing, configPath)
+        feishuRuntime?.refresh()
+      }
+      return { ok: true, mode: 'official', binding: await feishuBindingStatus(company), runtime: feishuRuntime?.status() || null }
+    }
     if (action === 'feishu_disable') {
       if (existing) {
         existing.enabled = false
@@ -980,7 +1121,7 @@ export function apply(ctx, config) {
         saveLiveConfig(existing, configPath)
       }
       feishuRuntime?.refresh()
-      return { ok: true, runtime: feishuRuntime?.status() || null }
+      return { ok: true, mode: 'legacy', runtime: feishuRuntime?.status() || null }
     }
     if (existing?.enabled === true && existing.target_session_id && existing.target_session_id !== sessionId) {
       return { ok: false, status: 409, error: '飞书实时桥当前正在服务另一个会话。请先到对应公司的「飞书通信」标签关闭实时桥，再为本公司开启，避免消息投递到错误的合伙人。' }
@@ -1004,7 +1145,7 @@ export function apply(ctx, config) {
     saveLiveConfig(next, configPath)
     feishuRuntime?.refresh()
     await new Promise(resolve => setTimeout(resolve, 1200))
-    return { ok: true, runtime: feishuRuntime?.status() || null }
+    return { ok: true, mode: 'legacy', runtime: feishuRuntime?.status() || null }
   }
 
   function companyOwnedSchedule(item) {
@@ -2514,7 +2655,7 @@ export function apply(ctx, config) {
         } else if (action === 'feishu_account_bind') {
           const account = safeFeishuAccountStatus(await getFeishuAccountStatus())
           if (!(account.available && account.authorized && account.userReady)) {
-            return sendJson(response, 409, { ok: false, error: '飞书用户账号尚未登录或未通过验证，请先到 DSH「插件 → 飞书」完成登录后重试。' })
+            return sendJson(response, 409, { ok: false, error: '飞书用户账号尚未登录或未通过验证，请先在本面板点击「登录 / 重新授权飞书」完成官方授权后重试。' })
           }
           const result = bindAccount(loadBindings(bindingsPath), dir, DEFAULT_FEISHU_ACCOUNT_REF)
           saveBindings(result.data, bindingsPath)
@@ -2532,6 +2673,10 @@ export function apply(ctx, config) {
           const bot = botId ? await Promise.resolve(imConnector.get(botId)) : null
           if (!bot) return sendJson(response, 404, { ok: false, error: '未找到该官方机器人，请在 DSH「插件 → 机器人」确认。' })
           if (bot.platform !== 'lark') return sendJson(response, 400, { ok: false, error: '该机器人不是飞书 / Lark 机器人。' })
+          const currentBinding = bindingFor(loadBindings(bindingsPath), dir)
+          if (currentBinding?.route?.enabled === true && currentBinding.bot?.botId !== String(bot.id)) {
+            return sendJson(response, 409, { ok: false, error: '请先关闭本公司实时路由，再更换机器人。' })
+          }
           try {
             const result = bindBot(loadBindings(bindingsPath), dir, { botId: bot.id, satoriId: String(bot.satoriId || ''), label: String(bot.label || '') })
             saveBindings(result.data, bindingsPath)
@@ -2547,13 +2692,36 @@ export function apply(ctx, config) {
           const result = unbindBot(loadBindings(bindingsPath), dir)
           if (result.changed) saveBindings(result.data, bindingsPath)
           return sendJson(response, 200, { ok: true, ...await feishuBindingStatus(company) })
+        } else if (action === 'feishu_account_login') {
+          const accounts = ctx.get('connectorAccounts')
+          if (!accounts || typeof accounts.start !== 'function') {
+            return sendJson(response, 409, { ok: false, error: 'DSH 官方飞书账号服务不可用，请在插件页启用或升级 @deepseek-ai/dsh-feishu。' })
+          }
+          const account = safeFeishuAccountStatus(await getFeishuAccountStatus())
+          if (account.userReady) return sendJson(response, 200, { ok: true, alreadyReady: true, binding: await feishuBindingStatus(company) })
+          try {
+            const operationId = await Promise.resolve(accounts.start('@deepseek-ai/dsh-feishu', 'sign-in'))
+            return sendJson(response, 200, { ok: true, pending: true, operation: 'sign-in', ...(operationId ? { operationId: String(operationId) } : {}), binding: await feishuBindingStatus(company) })
+          } catch (error) {
+            return sendJson(response, 409, { ok: false, error: `无法发起官方飞书登录：${String(error?.message || error).slice(0, 300)}` })
+          }
+        } else if (action === 'feishu_bot_provision_start') {
+          try {
+            const provision = startFeishuBotProvision(company, body.label)
+            return sendJson(response, 200, { ok: true, provision, binding: await feishuBindingStatus(company) })
+          } catch (error) {
+            return sendJson(response, error?.httpStatus || 400, { ok: false, error: String(error?.message || error) })
+          }
+        } else if (action === 'feishu_bot_provision_cancel') {
+          const provision = cancelFeishuBotProvision()
+          return sendJson(response, 200, { ok: true, provision, binding: await feishuBindingStatus(company) })
         } else if (action === 'feishu_enable' || action === 'feishu_disable') {
           if (action === 'feishu_enable' && (company.paused || company.needsHandoff || !company.autoContinue)) {
             return sendJson(response, 409, { ok: false, error: '公司已暂停或正在交接，请先恢复运行，再开启飞书实时桥。' })
           }
-          const result = await setFeishuBridge(action, company.partner?.sessionId)
+          const result = await setFeishuBridge(action, company)
           if (!result.ok) return sendJson(response, result.status || 409, { ok: false, error: result.error || '飞书实时桥操作失败' })
-          return sendJson(response, 200, { ok: true, dir, runtime: result.runtime })
+          return sendJson(response, 200, { ok: true, dir, ...result })
         } else {
           return sendJson(response, 400, { ok: false, error: 'unknown action' })
         }
@@ -2570,7 +2738,7 @@ export function apply(ctx, config) {
 
   registerTool({
     name: 'company_im_setup',
-    description: '内置 IM 对接（飞书）：status 检查飞书用户授权、机器人长连接和桥状态；enable 为当前会话开启实时事件唤醒（可传入允许的内部群 ID）；disable 停止实时桥但保留授权和配置。lark-cli 的飞书登录与机器人由 DSH 飞书插件提供。',
+    description: '兼容旧版飞书全局实时桥（lark-cli event consume）。status/enable/disable 只维护旧的单公司长连接；新接入请用公司「飞书通信」面板绑定官方机器人并开启实时路由。',
     parameters: { type: 'object', additionalProperties: false, required: [], properties: {
       action: { type: 'string', enum: ['status', 'enable', 'disable'], description: 'status 查看；enable 开启；disable 关闭。默认 status。' },
       sessionId: { type: 'string', description: '可选：事件要唤醒的 DSH 会话 ID；省略时用当前会话。' },
@@ -2629,11 +2797,55 @@ export function apply(ctx, config) {
     },
   })
 
+  registerTool({
+    name: 'company_feishu_reply',
+    description: '仅公司会话：通过本公司绑定的 DSH 官方飞书机器人回复一条已接纳、已启用实时路由的消息。需提供消息提示中的 chat_key、message_key 和完整 Markdown；不得用于其他公司或其他机器人。',
+    parameters: { type: 'object', additionalProperties: false, required: ['chat', 'text'], properties: {
+      chat: { type: 'string', description: '消息提示中的 chat_key（形如 lark:cli_xxx|oc_xxx）。' },
+      message: { type: 'string', description: '可选：消息提示中的 message_key，提供时会引用原消息并在原话题内回复。' },
+      text: { type: 'string', description: '完整 Markdown 回复，最多 12000 字符。' },
+    } },
+    output: { schema: OUTPUT_SCHEMA, render: (_a, v) => [{ type: 'text', text: v.summary }] },
+    async execute(args = {}, exec) {
+      const entry = companyForAgent(exec?.agent, true)
+      if (!entry) throw new Error('当前会话还没有绑定公司，不能回复飞书机器人消息。')
+      const im = ctx.get('im')
+      if (!im || typeof im.send !== 'function') throw new Error('DSH 官方 IM 服务不可用，无法回复。')
+      const record = bindingFor(loadBindings(bindingsPath), entry.dir)
+      if (!record?.route?.enabled || !record?.bot?.botId) throw new Error('本公司尚未启用官方机器人实时路由，不能发送回复。')
+      const imConnector = ctx.get('imConnector')
+      const bot = imConnector && typeof imConnector.get === 'function' ? await Promise.resolve(imConnector.get(record.bot.botId)) : null
+      if (!bot) throw new Error('本公司绑定的官方机器人不存在，无法回复。')
+      const chat = text(args?.chat)
+      const message = text(args?.message)
+      const prefix = `${String(bot.satoriId || '')}|`
+      if (!chat.startsWith(prefix) || chat.length <= prefix.length) throw new Error('只能回复本公司绑定机器人已接纳的会话。')
+      if (message && (!message.startsWith(prefix) || message.length <= prefix.length)) throw new Error('只能引用本公司绑定机器人已接纳的消息。')
+      const content = typeof args?.text === 'string' ? args.text.trim() : ''
+      if (!content || content.length > 12000) throw new Error('回复内容应为 1–12000 字符。')
+      const result = await im.send(chat, { type: 'markdown', attrs: { content }, children: [] }, {
+        ...(message ? { quote: message } : {}),
+        ...(exec?.signal ? { signal: exec.signal } : {}),
+      })
+      if (!['confirmed', 'partial'].includes(result?.status)) throw new Error(`飞书机器人回复未确认：${String(result?.error || result?.status || 'unknown').slice(0, 200)}`)
+      return { summary: `已通过本公司官方机器人回复飞书（${result.status}）。` }
+    },
+  })
+
   // Event-driven Feishu delivery is part of this plugin. Its first-run config
   // lives under ~/.dsh/agent-company; the legacy workspace file is still read
   // so upgrades on this machine keep working without copying secrets.
   feishuRuntime = createFeishuRuntime(ctx)
   ctx.effect(() => () => feishuRuntime.stop(), 'agent-company: Feishu live events')
+  officialImRuntime = createOfficialImRuntime(ctx, { bindingsPath, readCompanyAt })
+  officialImRuntime.start()
+  ctx.effect(() => () => {
+    officialImRuntime?.stop()
+    if (feishuProvision?.running) {
+      feishuProvision.cancelled = true
+      try { feishuProvision.controller.abort() } catch { /* already aborted */ }
+    }
+  }, 'agent-company: official Feishu IM routing and provisioning')
 
   ctx.logger?.info?.(`agent-company ready, companies root ${companiesRoot}`)
 }

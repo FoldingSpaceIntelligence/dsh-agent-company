@@ -219,8 +219,8 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   const feishuPanel = find(contextRoot, 'FeishuPanel')
   assert.ok(feishuPanel, 'Feishu communications tab is the default visible panel')
   const feishuText = textOf(feishuPanel.tag(feishuPanel.props))
-  assert.ok(feishuText.includes('接入飞书') && feishuText.includes('扫码创建') && feishuText.includes('刷新状态') && feishuText.includes('开启实时桥'), 'Feishu tab contains connection steps, refresh and the live bridge control')
-  assert.ok(feishuText.includes('由 DSH 的飞书 / 机器人插件提供') && feishuText.includes('统一查看接入状态并管理本公司的实时桥'), 'Feishu tab names the external plugins and presents the unified entry point')
+  assert.ok(feishuText.includes('公司飞书通信') && feishuText.includes('登录 / 重新授权飞书') && feishuText.includes('扫码创建飞书机器人') && feishuText.includes('刷新状态') && feishuText.includes('开启实时路由'), 'Feishu tab contains in-panel sign-in, scan-to-create, refresh and per-company routing controls')
+  assert.ok(feishuText.includes('统一管理本公司的飞书通信') && feishuText.includes('每家公司的官方机器人独立创建') && feishuText.includes('旧版全局实时桥（兼容，不推荐）'), 'Feishu tab explains shared account, independent bots and demotes the legacy global bridge')
   assert.ok(feishuText.includes('公司飞书绑定') && feishuText.includes('绑定飞书账号') && feishuText.includes('绑定机器人'), 'Feishu tab exposes the two per-company binding actions inside the unified context')
   const inertEffect = react.useEffect, savedFetch = globalThis.fetch
   try {
