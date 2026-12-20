@@ -139,6 +139,12 @@ window.__ModuleLoader__.load({
       'ask.notes': '备注',
       'ask.send': '确认本次答复',
       'ask.placeholder': '或输入自定义回复…',
+      'ask.addImages': '添加图片',
+      'ask.imageHelp': '可直接粘贴图片（最多 9 张、单张≤10 MB），随本次答复一起发送给提问岗位。',
+      'ask.imageDrafts': '待发送图片',
+      'ask.removeImage': '移除图片',
+      'ask.imageOnly': '（图片）',
+      'ask.imageCount': '{count} 张图片',
       'commission.empty': '还没有委托。让合伙人在会话里调用 company_add_commission 添加一条。',
       'position.empty': '还没有岗位。可以点击“打开合伙人会话”，让它用 company_add_position 建岗位并启动会话。',
       'position.partnerRole': '最高运营决策者 · 统筹计划、分工、验收和持续运行。',
@@ -285,6 +291,12 @@ window.__ModuleLoader__.load({
       'ask.notes': 'Notes',
       'ask.send': 'Confirm reply',
       'ask.placeholder': 'Or type a custom reply…',
+      'ask.addImages': 'Add images',
+      'ask.imageHelp': 'Paste images here (up to 9, 10 MB each). They are sent with this reply to the requesting role.',
+      'ask.imageDrafts': 'Images to send',
+      'ask.removeImage': 'Remove image',
+      'ask.imageOnly': '(images)',
+      'ask.imageCount': '{count} image(s)',
       'commission.empty': 'No commissions yet. Ask the partner to call company_add_commission.',
       'position.empty': 'No positions yet. Open the partner session and call company_add_position to create and start the role.',
       'position.partnerRole': 'Top operating decision-maker · Owns plans, assignments, acceptance and continuous progress.',
@@ -1108,7 +1120,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.33.1'
+    const clientVersion='1.34.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1280,10 +1292,67 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
 
     function AskItem({ ask, t, busy, paused, onAnswer }) {
       const [value, setValue] = React.useState('')
+      const [images, setImages] = React.useState([])
+      const [imageError, setImageError] = React.useState('')
+      const imageInput = React.useRef(null)
       // Also handle the previous Host's one-element, full-width pipe cache.
       const items = Array.isArray(ask.optionList) ? ask.optionList : [ask.options]
       const options = [...new Set(items.flatMap(v => String(v || '').split(/[\r\n|｜│┃¦]+/)).map(v => v.trim()).filter(v => v && !/_{2,}$/.test(v)))]
       const hint = t(paused ? 'ask.recordOnly' : 'ask.instant')
+      const addImages = async incoming => {
+        const files = Array.from(incoming || [])
+        if (!files.length) return
+        let total = images.reduce((sum, image) => sum + image.bytes, 0)
+        const added = []
+        let problem = ''
+        for (const file of files) {
+          if (images.length + added.length >= FEEDBACK_IMAGE_LIMIT) { problem = `最多添加 ${FEEDBACK_IMAGE_LIMIT} 张图片`; break }
+          if (!FEEDBACK_IMAGE_TYPES.has(file.type)) { problem = '仅支持 PNG、JPEG、WebP 或 GIF 图片'; continue }
+          if (file.size > FEEDBACK_IMAGE_BYTES) { problem = '单张图片不能超过 10 MB'; continue }
+          if (total + file.size > FEEDBACK_IMAGES_BYTES) { problem = '图片合计不能超过 24 MB'; break }
+          try {
+            const dataUrl = await new Promise((resolve, reject) => {
+              const reader = new FileReader()
+              reader.onerror = () => reject(new Error('read'))
+              reader.onload = () => resolve(String(reader.result || ''))
+              reader.readAsDataURL(file)
+            })
+            const match = /^data:([^;,]+);base64,(.+)$/s.exec(dataUrl)
+            const mediaType = match?.[1] || file.type
+            const data = match?.[2] || ''
+            if (!FEEDBACK_IMAGE_TYPES.has(mediaType) || !data) { problem = '图片读取结果无效，请重新粘贴'; continue }
+            added.push({
+              id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`,
+              name: (file.name || `粘贴图片-${images.length + added.length + 1}.${FEEDBACK_IMAGE_EXT[mediaType]}`).slice(0, 120),
+              mediaType, bytes: file.size, data,
+            })
+            total += file.size
+          } catch { problem = '图片读取失败，请重试' }
+        }
+        if (added.length) setImages(list => [...list, ...added])
+        setImageError(problem)
+      }
+      const pasteImages = event => {
+        const items = Array.from(event.clipboardData?.items || [])
+        let files = items.filter(item => item.kind === 'file' && item.type.startsWith('image/')).map(item => item.getAsFile()).filter(Boolean)
+        if (!files.length) files = Array.from(event.clipboardData?.files || []).filter(file => String(file.type).startsWith('image/'))
+        if (!files.length) return
+        event.preventDefault()
+        void addImages(files)
+      }
+      const pickImages = event => {
+        const files = Array.from(event.target.files || [])
+        event.target.value = ''
+        void addImages(files)
+      }
+      const removeImage = id => {
+        setImages(list => list.filter(image => image.id !== id))
+        setImageError('')
+      }
+      const submit = (answer, option, event) => {
+        if (busy || (!answer.trim() && !images.length)) return
+        onAnswer(ask, answer.trim(), option, event, images.map(({ name, mediaType, data }) => ({ name, mediaType, data })))
+      }
       return h('li', { className: 'ac-row ac-ask', id:`ac-review-${ask.id}`, tabIndex:-1 },
         ask.ownerAction && h('div',{className:'ac-row-sub'},t('ask.manual'),' · ',t(ask.repliedAt ? 'ask.replied' : ask.reminder === 'sent' ? 'ask.sentDM' : ask.reminder === 'unconfirmed' ? 'ask.noDM' : ask.reminder === 'sending' ? 'ask.sendingDM' : paused ? 'ask.paused' : ask.reminderEnabled ? 'ask.wait' : 'ask.off')),
         h('div', { className: 'ac-row-title' }, ask.question),
@@ -1294,7 +1363,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         options.length > 0 && h('div', { className: 'ac-ask-options', role: 'group', 'aria-label': hint },
           options.map(option => h('button', {
             key: option, type: 'button', disabled: !!busy,
-            className: 'ac-btn' + (busy === option ? ' primary' : ''), onClick: e => onAnswer(ask, option, true, e),
+            className: 'ac-btn' + (busy === option ? ' primary' : ''), onClick: e => submit(option, true, e),
           }, option, busy === option && ` · ${t('ask.sending')}`)),
         ),
         h('div', { className: 'ac-ask-reply' },
@@ -1302,16 +1371,32 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             className: 'ac-input', type: 'text', value,
             placeholder: t('ask.placeholder'), 'aria-label': ask.question, disabled: !!busy,
             onChange: event => setValue(event.target.value),
+            onPaste: pasteImages,
+          }),
+          h('button', {
+            type: 'button', className: 'ac-btn', disabled: !!busy,
+            onClick: () => imageInput.current?.click(),
+          }, t('ask.addImages')),
+          h('input', {
+            ref: imageInput, type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', multiple: true,
+            style: { display: 'none' }, onChange: pickImages,
           }),
           h('button', {
             type: 'button', className: 'ac-btn primary',
-            disabled: !!busy || !value.trim(),
-            onClick: e => {
-              if (!value.trim() || busy) return
-              onAnswer(ask, value.trim(), false, e)
-            },
+            disabled: !!busy || (!value.trim() && !images.length),
+            onClick: e => submit(value, false, e),
           }, busy === true ? t('ask.sending') : t('ask.send')),
         ),
+        h('div', { className: 'ac-row-sub' }, t('ask.imageHelp')),
+        images.length > 0 && h('div', { className: 'ac-feedback-attachments', role: 'group', 'aria-label': t('ask.imageDrafts') },
+          images.map(image => h('div', { key: image.id, className: 'ac-feedback-attachment' },
+            h('img', { src: `data:${image.mediaType};base64,${image.data}`, alt: image.name }),
+            h('span', null, image.name),
+            h('button', {
+              type: 'button', disabled: !!busy, onClick: () => removeImage(image.id),
+              'aria-label': `${t('ask.removeImage')} ${image.name}`,
+            }, '×')))),
+        imageError && h('div', { role: 'alert', className: 'ac-row-sub', style: { color: 'var(--dsw-alias-state-error-primary)' } }, imageError),
       )
     }
 
@@ -1878,7 +1963,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         job && [true,false].map(up => h('div', { key: String(up), className: 'ac-refs' },
           h('small', null, t(up ? 'map.in' : 'map.out')), related(job,up).length ? related(job,up).map(jump) : t('map.unlinked'))),
         job && field(t('map.source'), job.source), job && field(t('efficiency.evidence'), job.evidence),
-        records(role,job,c.asks).map(a => h('div', { key: a.id }, field(a.status === 'open' ? t('section.asks') : a.status === 'withdrawn' ? t('ask.withdrawn') : t('plan.answered'), [a.scope,a.question,a.answer].filter(Boolean).join(' · ')),
+        records(role,job,c.asks).map(a => h('div', { key: a.id }, field(a.status === 'open' ? t('section.asks') : a.status === 'withdrawn' ? t('ask.withdrawn') : t('plan.answered'), [a.scope,a.question,a.answer,Array.isArray(a.attachments)&&a.attachments.length?t('ask.imageCount').replace('{count}',String(a.attachments.length)):''].filter(Boolean).join(' · ')),
           a.status === 'open' && h('button', { type:'button', className:'ac-doclink', onClick:() => {
             const row = document.getElementById(`ac-review-${a.id}`)
             row?.focus({ preventScroll:true })
@@ -1931,7 +2016,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             j.progress && h(LedgerText, { t, value:j.progress, limit:110 }), j.next && field(t('plan.next'),j.next),
             (j.source || j.evidence || r.check.length > 0) && h('details', null, h('summary', null,t('brain.proof')),
               field(t('map.source'),j.source), field(t('efficiency.evidence'),j.evidence),
-              c.asks.filter(a => r.check.includes(a.id)).map(a => h('div',{key:a.id},field(formatDateTime(a.answeredAt),[a.scope,a.question,a.answer].filter(Boolean).join(' · ')))))) }),
+              c.asks.filter(a => r.check.includes(a.id)).map(a => h('div',{key:a.id},field(formatDateTime(a.answeredAt),[a.scope,a.question,a.answer,Array.isArray(a.attachments)&&a.attachments.length?t('ask.imageCount').replace('{count}',String(a.attachments.length)):''].filter(Boolean).join(' · ')))))) }),
           brain && ['experiments','lessons'].map(group => brain[group].length > 0 && h('details', { key:group, className:'ac-method' },
             h('summary', null,t(group === 'lessons' ? 'brain.lessons' : 'brain.pending'),` · ${brain[group].length}`),
             brain[group].map(id => experiments.get(id)).filter(Boolean).map(i => h('div', { key:i.id, className:'ac-brain-row' },
@@ -1994,7 +2079,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           saved && saved.revision === current.revision && h('div', { role: 'status' }, t('plan.saved')),
         ),
         answers.length > 0 && h(LedgerLog, { title: t('plan.answered'), count: answers.length, time: answers[0].answeredAt,
-          rows: () => answers.map(a => h('li', { key: a.id, className: 'ac-row' }, h(LedgerText, { t, value: [a.scope, a.question, a.answer].filter(Boolean).join(' · ') }),
+          rows: () => answers.map(a => h('li', { key: a.id, className: 'ac-row' }, h(LedgerText, { t, value: [a.scope, a.question, a.answer, Array.isArray(a.attachments) && a.attachments.length ? t('ask.imageCount').replace('{count}', String(a.attachments.length)) : ''].filter(Boolean).join(' · ') }),
             h('div', { className: 'ac-row-sub' }, a.id, ' · ', formatDateTime(a.answeredAt)))) }),
         decisions.length > 0 && h(LedgerLog, { title: t('plan.evidence'), count: decisions.length, time: decisions.at(-1).at,
           rows: () => decisions.slice().reverse().map((d,i) => h('li', { key: `${d.at}-${i}`, className: 'ac-row' },
@@ -2605,9 +2690,9 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }
       }
 
-      const answerAsk = async (ask, answer, option, event) => {
+      const answerAsk = async (ask, answer, option, event, images = []) => {
         const key = `${selected.dir}/${ask.id}`
-        if (!answer || submitted.current.has(key)) return
+        if ((!answer && !images.length) || submitted.current.has(key)) return
         // A fast reply can collapse the row under a double click. Never let
         // the second press submit a different question at the same position.
         if (event.detail) {
@@ -2623,12 +2708,14 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           const response = await fetch('company/action', {
             method: 'POST',
             headers: { 'content-type': 'application/json', accept: 'application/json' },
-            body: JSON.stringify({ dir: selected.dir, action: 'answer_ask', askId: ask.id, answer, option }),
+            body: JSON.stringify({ dir: selected.dir, action: 'answer_ask', askId: ask.id, answer, option, ...(images.length ? { images } : {}) }),
           })
           const payload = await response.json().catch(() => null)
           if (!response.ok || !payload || payload.ok !== true) throw new Error((payload && payload.error) || `HTTP ${response.status}`)
           const status = payload.delivery || 'failed'
-          receipt(`${t('map.replied')}：${answer} · ${t(`ask.${status}`)} · ${ask.id}`, ['unbound','failed'].includes(status))
+          const label = answer || t('ask.imageOnly').replace(/[（）()]/g, '')
+          const imageLabel = images.length ? ` · ${t('ask.imageCount').replace('{count}', String(images.length))}` : ''
+          receipt(`${t('map.replied')}：${label}${imageLabel} · ${t(`ask.${status}`)} · ${ask.id}`, ['unbound','failed'].includes(status))
           companyEvents.dispatchEvent(new Event('answered'))
         } catch (error) {
           submitted.current.delete(key)

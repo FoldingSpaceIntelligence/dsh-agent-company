@@ -19,7 +19,7 @@
    ```
 
    DSH 会通过 Git 读取仓库根目录的 `index.json`。（备用直接 JSON 地址：`https://cdn.jsdelivr.net/gh/FoldingSpaceIntelligence/dsh-agent-company@main/index.json`；镜像有分支缓存，可能滞后；浏览器访问 raw.githubusercontent.com 在部分网络不可用。）
-3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.33.1`。
+3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.34.0`。
 4. **以后更新**：打开「智能公司」→ 点 **检查更新** → 看到 `发现新版本 vX.Y.Z` 后点 **更新到 vX.Y.Z**。DSH 插件管理器会从 GitHub 拉取固定提交并替换代码，随后 HMR 自动重载插件与面板（页面可能回到会话页，再点一次「智能公司」即可）。不需要下载或传任何压缩包，也不需要到社区目录找插件。
 5. 已是最新时显示 `已是最新 vX.Y.Z`。
 
@@ -115,6 +115,7 @@ ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" scripts/release.mjs --push
 
 - 合伙人（Partner）及营销获客、独立站与履约、产品与 App 三个常驻岗位；每家公司独立目录、台账在 `.company/company.json`，统一上下文为 `UNIFIED-CONTEXT.md`。
 - 自动续跑（通过 DSH `schedule`，默认 15 分钟；暂停会取消所有成员唤醒）、按审批交接待办、`company_ask` 本人答复、委托依赖及证据回传、效率部与能力评分、公司包导入导出。
+- 审批回复可附图片：在「需要你拍板」的自定义回复框中添加或直接粘贴图片（最多 9 张、单张 ≤10 MB、合计 ≤24 MB，支持 PNG/JPEG/WebP/GIF），也可只发图片或用选项附带图片。图片随答复送达提问岗位，并可在 `company_answer` 核对时回显；台账只保存 DSH 附件引用，不写图片字节。
 - 侧栏智能公司卡片与待审批提示；内置飞书消息接入（需要先用 DSH 飞书插件登录授权一次，并且内置机器人可用）。
 - v1.5.0 新增：**检查更新 / 更新到 vX.Y.Z** 按钮、版本检查与索引读取、基于 DSH 插件管理器的一键更新、更新状态持久化。
 

@@ -39,6 +39,15 @@ const OUTPUT_SCHEMA = {
   required: ['summary'],
   additionalProperties: true,
 }
+const ANSWER_OUTPUT_SCHEMA = {
+  type: 'object',
+  properties: {
+    summary: { type: 'string' },
+    images: { type: 'array', items: { type: 'object', additionalProperties: true } },
+  },
+  required: ['summary'],
+  additionalProperties: true,
+}
 const FEISHU_CONTEXT = [
   '飞书接入（统一上下文 → 飞书通信）：',
   '- 用户授权由 DSH 的飞书插件提供：打开 DSH「插件 → 飞书」登录并授权飞书用户。',
@@ -51,24 +60,24 @@ const nowIso = () => new Date().toISOString()
 const makeId = prefix => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 const text = value => (typeof value === 'string' ? value.trim() : '')
 
-function feedbackImageParts(raw) {
+function imageParts(raw) {
   if (raw === undefined) return []
-  if (!Array.isArray(raw)) throw new Error('反馈图片格式无效')
-  if (raw.length > FEEDBACK_IMAGE_LIMIT) throw new Error(`反馈最多支持 ${FEEDBACK_IMAGE_LIMIT} 张图片`)
+  if (!Array.isArray(raw)) throw new Error('图片格式无效')
+  if (raw.length > FEEDBACK_IMAGE_LIMIT) throw new Error(`最多支持 ${FEEDBACK_IMAGE_LIMIT} 张图片`)
   let total = 0
   return raw.map((item, index) => {
-    if (!item || typeof item !== 'object') throw new Error('反馈图片格式无效')
+    if (!item || typeof item !== 'object') throw new Error('图片格式无效')
     const mediaType = text(item.mediaType)
-    if (!FEEDBACK_IMAGE_TYPES.has(mediaType)) throw new Error('反馈图片仅支持 PNG、JPEG、WebP 或 GIF')
+    if (!FEEDBACK_IMAGE_TYPES.has(mediaType)) throw new Error('图片仅支持 PNG、JPEG、WebP 或 GIF')
     const data = text(item.data)
-    if (!data || data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new Error('反馈图片编码无效')
+    if (!data || data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new Error('图片编码无效')
     const bytes = Buffer.from(data, 'base64')
-    if (!bytes.length || bytes.toString('base64') !== data) throw new Error('反馈图片编码无效')
-    if (bytes.length > FEEDBACK_IMAGE_BYTES) throw new Error('单张反馈图片不能超过 10 MB')
+    if (!bytes.length || bytes.toString('base64') !== data) throw new Error('图片编码无效')
+    if (bytes.length > FEEDBACK_IMAGE_BYTES) throw new Error('单张图片不能超过 10 MB')
     total += bytes.length
-    if (total > FEEDBACK_IMAGES_BYTES) throw new Error('反馈图片合计不能超过 24 MB')
+    if (total > FEEDBACK_IMAGES_BYTES) throw new Error('图片合计不能超过 24 MB')
     const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' }[mediaType]
-    const name = text(item.name).replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').trim().slice(0, 120) || `feedback-${index + 1}.${ext}`
+    const name = text(item.name).replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').trim().slice(0, 120) || `image-${index + 1}.${ext}`
     return { mediaType, data, name, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') }
   })
 }
@@ -657,7 +666,7 @@ export function apply(ctx, config) {
     return () => { stopped = true; clearInterval(timer) }
   },'agent-company: owner action reminders')
 
-  async function notifyAskOwner(company, ask) {
+  async function notifyAskOwner(company, ask, images = []) {
     try {
       if (company.paused || !company.autoContinue) return 'paused'
       const sessionId = verifiedRequester(company, ask)
@@ -665,21 +674,34 @@ export function apply(ctx, config) {
 
       // Never turn free-form ledger fields or the answer into a user instruction.
       if (!/^ask-[a-zA-Z0-9_-]+$/.test(ask.id)) return 'failed'
-      const prompt = `【公司面板自动通知】用户已答复 ${ask.id}。先用 company_status 确认公司仍在运行且你仍是原提问岗位，再用 company_answer({"id":"${ask.id}"}) 核对原问题、范围和答复。仅按该答复继续原事项，明确同意的操作仅限本批次一次；已处理、已暂停、改绑或无法核实时停止，不得重复执行或扩大授权。`
+      const imageNote = images.length ? ` 本次答复附有 ${images.length} 张图片，见本消息附带的图片；也可以用 company_answer({"id":"${ask.id}"}) 再核对答复图片。` : ''
+      const prompt = `【公司面板自动通知】用户已答复 ${ask.id}。先用 company_status 确认公司仍在运行且你仍是原提问岗位，再用 company_answer({"id":"${ask.id}"}) 核对原问题、范围和答复。仅按该答复继续原事项，明确同意的操作仅限本批次一次；已处理、已暂停、改绑或无法核实时停止，不得重复执行或扩大授权。${imageNote}`
       const controller = ctx.get('sessionController')
       if (typeof controller?.prompt === 'function') {
         // Queue wakes an idle session and follows the current turn in a busy one.
         // A lost receipt must not cause a second delivery through a different API.
         const receipt = await controller.prompt({
           sessionId, requestId: `company-answer-${ask.id}`, mode: 'queue',
-          content: [{ type: 'text', text: prompt }],
+          content: [
+            { type: 'text', text: prompt },
+            ...images.map(image => ({ type: 'image', mediaType: image.mediaType, data: image.data, name: image.name })),
+          ],
         }, new AbortController().signal)
         return receipt?.accepted === true ? 'sent' : 'failed'
       }
       const schedule = ctx.get('schedule')
       if (typeof schedule?.create !== 'function') return 'failed'
+      // Without a prompt controller the wake cannot carry encoded images.
+      // It is still safe when the images were durably stored and the tool
+      // company_answer can return them for the member to view.
+      if (images.length) {
+        const stored = Array.isArray(ask.attachments) && ask.attachments.length === images.length
+          && ask.attachments.every(item => item && typeof item.attachmentId === 'string')
+        if (!stored) return 'failed'
+      }
       const wake = await schedule.create({
-        title: `${AUTO_TITLE_PREFIX} 核对拍板 ${ask.id}`, prompt,
+        title: `${AUTO_TITLE_PREFIX} 核对拍板 ${ask.id}`,
+        prompt: images.length ? `${prompt}\n本次答复附带图片，请先调用 company_answer 查看。` : prompt,
         timing: { kind: 'after', after_seconds: 1 }, target: { kind: 'session', sessionId },
       })
       return wake?.id ? 'scheduled' : 'failed'
@@ -1206,7 +1228,7 @@ export function apply(ctx, config) {
       const previous = (action && company.asks.find(a => a.status === 'open' && a.ownerAction && a.commissionId === commissionId && (commissionId || a.ownerSessionId === exec.agent.id) && (scope ? scope === a.scope : decisionKey(question) === decisionKey(a.question)))) || same.find(a => a.status === 'open') || same.at(-1)
       if (previous) return { summary: previous.status === 'open'
         ? `${previous.id} 已在队列，尚未批准。不要重复催问，切换到独立工作。`
-        : `${previous.id} 原答复：${previous.answer || '无面板授权，原操作已停止'}。仅供核对原事项，不能据此重复执行；新批次请明确范围。` }
+        : `${previous.id} 原答复：${previous.answer || (Array.isArray(previous.attachments) && previous.attachments.length ? '见所附图片' : '无面板授权，原操作已停止')}。仅供核对原事项，不能据此重复执行；新批次请明确范围。` }
       if (company.policy.rules[category] === 'ai') return { summary: `本公司规则：${scopes[category]} 可自主判断，无需登记。仅在目标内且低风险可逆时执行，用 company_note 留证。${fixedBoundary} 如涉及这些情形请按 critical 提交。` }
       const ask = {
         id: makeId('ask'),
@@ -1258,7 +1280,13 @@ export function apply(ctx, config) {
       },
       required: ['id'],
     },
-    output: { schema: OUTPUT_SCHEMA, render: (_args, value) => [{ type: 'text', text: value.summary }] },
+    output: {
+      schema: ANSWER_OUTPUT_SCHEMA,
+      render: (_args, value) => [
+        { type: 'text', text: value.summary },
+        ...(Array.isArray(value.images) ? value.images : []).map(attachment => ({ type: 'image', attachment })),
+      ],
+    },
     async execute(args, exec) {
       const entry = companyForAgent(exec?.agent)
       if (!entry) throw new Error('当前会话还没有绑定公司：请先调用 company_open')
@@ -1268,7 +1296,15 @@ export function apply(ctx, config) {
       if (ask.status === 'withdrawn') return {summary:`${ask.id} 已撤下，不得视作答复或许可。`}
       const current = verifiedRequester(company, ask) === exec.agent.id
       const guard = company.paused || !company.autoContinue ? '公司暂停中，仅供核对。' : current ? '当前为原提问岗位。' : '当前不是可核实的原提问岗位，仅供核对，不得据此执行。'
-      return { summary: `${guard}\n${ask.id} ${ask.commissionId || ''} ${ask.scope || ''} ${ask.question} ${ask.options || ''} ${ask.notes || ''}：${ask.status === 'answered' ? ask.answer : '待用户确认'}。仅限原事项，不得代答或扩大范围。` }
+      const attachments = ask.status === 'answered' && Array.isArray(ask.attachments) ? ask.attachments : []
+      const images = attachments.filter(item => item && typeof item.attachmentId === 'string' && typeof item.mediaType === 'string'
+        && typeof item.bytes === 'number' && typeof item.width === 'number' && typeof item.height === 'number')
+      const answerText = ask.status === 'answered' ? (ask.answer || (attachments.length ? '（仅附图片）' : '')) : '待用户确认'
+      const imageNote = attachments.length ? `（附 ${attachments.length} 张图片${images.length === attachments.length ? '，见下方图片' : ''}）` : ''
+      return {
+        summary: `${guard}\n${ask.id} ${ask.commissionId || ''} ${ask.scope || ''} ${ask.question} ${ask.options || ''} ${ask.notes || ''}：${answerText}${imageNote}。仅限原事项，不得代答或扩大范围。`,
+        ...(images.length ? { images } : {}),
+      }
     },
   })
 
@@ -2224,7 +2260,7 @@ export function apply(ctx, config) {
           return sendJson(response, 200, { ok: true, section })
         } else if (action === 'partner_feedback') {
           const message=text(body.message)
-          const images=feedbackImageParts(body.images)
+          const images=imageParts(body.images)
           if((!message && !images.length) || message.length>800) throw new Error('反馈限 1–800 字或附图片')
           const imageMeta=images.map(({name,mediaType,bytes,sha256})=>({name,mediaType,bytes,sha256}))
           const imagesDigest=images.length?createHash('sha256').update(images.map(image=>image.sha256).join('')).digest('hex'):''
@@ -2296,22 +2332,40 @@ export function apply(ctx, config) {
         } else if (action === 'answer_ask') {
           const askId = text(body?.askId)
           const answer = text(body?.answer)
-          if (!askId || !answer) return sendJson(response, 400, { ok: false, error: 'askId and answer are required' })
+          const images = imageParts(body?.images)
+          if (!askId || (!answer && !images.length)) return sendJson(response, 400, { ok: false, error: 'askId and answer or image are required' })
           const ask = (company.asks || []).find(item => item.id === askId)
           if (!ask) return sendJson(response, 404, { ok: false, error: 'ask not found' })
           if (ask.status !== 'open') return sendJson(response, 409, { ok: false, error: '该问题已答复，不可覆盖。' })
           if (body.option === true && !ask.optionList.includes(answer)) return sendJson(response, 409, { ok: false, error: '选项已变化，请刷新后重新选择。' })
-          if (ask.optionList.length > 1 && !ask.optionList.includes(answer) && parseOptions(answer).filter(v => ask.optionList.includes(v)).length > 1) {
+          if (answer && ask.optionList.length > 1 && !ask.optionList.includes(answer) && parseOptions(answer).filter(v => ask.optionList.includes(v)).length > 1) {
             return sendJson(response, 400, { ok: false, error: '请选择一个答案，不要提交整组选项。' })
+          }
+          // Keep durable DSH attachment refs in the ledger when the host has an
+          // attachment store. The raw base64 is only transported to the asking
+          // session in the notification and never written to company.json.
+          let storedAttachments = []
+          if (images.length) {
+            const store = ctx.get('attachments')
+            const inputs = images.map(image => ({ data: Buffer.from(image.data, 'base64'), mediaType: image.mediaType, name: image.name }))
+            if (typeof store?.saveImages === 'function') {
+              storedAttachments = Array.from(await store.saveImages(inputs))
+            } else if (typeof store?.saveImage === 'function') {
+              for (const input of inputs) storedAttachments.push(await store.saveImage(input))
+            } else {
+              storedAttachments = images.map(({ name, mediaType, bytes, sha256 }) => ({ name, mediaType, bytes, sha256 }))
+            }
           }
           ask.source = 'panel'
           ask.status = 'answered'
           ask.answer = answer
+          if (storedAttachments.length) ask.attachments = storedAttachments
+          else delete ask.attachments
           ask.answeredAt = nowIso()
           ask.updatedAt = nowIso()
-          pushHistory(company, 'note', `用户从面板答复 ${ask.id}：${answer}`)
+          pushHistory(company, 'note', `用户从面板答复 ${ask.id}：${answer || '（图片）'}${images.length ? `（附 ${images.length} 张图片）` : ''}`)
           writeCompanyAt(dir, company)
-          const delivery = await notifyAskOwner(company, ask)
+          const delivery = await notifyAskOwner(company, ask, images)
           return sendJson(response, 200, { ok: true, dir, company, ask, delivery })
         } else if (action === 'feishu_enable' || action === 'feishu_disable') {
           if (action === 'feishu_enable' && (company.paused || company.needsHandoff || !company.autoContinue)) {

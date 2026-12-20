@@ -17,6 +17,11 @@ test('company import uses an inline panel instead of unsupported browser prompt'
   assert.ok(source.includes('lastUpdate: data?.update'), 'the persisted update result is passed into the update control')
   assert.ok(source.includes("t('update.lastUpdated')") && source.includes("t('update.lastFailed')") && source.includes("t('update.lastIncomplete')"), 'the control reads all persisted outcomes')
   assert.ok(source.includes('300000'), 'update requests and the confirmation poll wait five minutes for slow GitHub installs')
+  for (const signal of [
+    "t('ask.addImages')", 'onPaste: pasteImages', 'accept: \'image/png,image/jpeg,image/webp,image/gif\'',
+    'onAnswer(ask, answer.trim(), option, event, images.map', 'images.length ? { images } : {}',
+    '!value.trim() && !images.length',
+  ]) assert.ok(source.includes(signal), signal)
   assert.ok(source.indexOf('          receiptBlock,') > source.indexOf('          switcher,') && source.indexOf('          receiptBlock,') < source.indexOf("          openAsks.length > 0 && h('section'"), 'approval receipts render at the top next to approvals')
 })
 test('sidebar and company page: 24h approvals, paused teams, answers, withdrawals and stale states',async()=>{

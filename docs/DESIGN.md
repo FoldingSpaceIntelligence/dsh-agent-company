@@ -1,6 +1,12 @@
-# v1.33.1 设计：团队、效率部、Agent Context Hub
+# v1.34.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 审批回复图片（v1.34.0）
+
+- 「需要你拍板」的每条审批有文本回复框与图片入口：文件选择或粘贴图片，缩略图可移除，错误会就地提示；没有文字时也允许只发图片，点选项时若有待发图片会一并提交。校验沿用反馈图片的边界：最多 9 张、单张 ≤10 MB、合计 ≤24 MB，仅 PNG/JPEG/WebP/GIF。
+- `POST /company/action` 的 `answer_ask` 接受 `images`（`name/mediaType/data`）。服务端校验后通过 DSH `attachments.saveImage` 取得附件引用写入 `ask.attachments`；`company.json` 不写 base64。答复通知使用 `sessionController.prompt` 的图片内容块直达原提问会话；没有 controller 时只在图片已存为可回显附件时安排唤醒，否则如实报告未确认送达。
+- `company_answer` 保持只读，返回文本摘要与图片内容块。`answer` 可以为空（图片-only 答复）；历史、回执和公司视图用图片数量标记，不把用户文本拼进系统通知或扩大授权。
 
 ## 已绑定岗位的重绑入口（v1.31.0）
 

@@ -60,7 +60,7 @@ function fixture(t, extra = {}, bootstrap = false) {
     return result
   }
   const end = (id, kind = 'completed') => hooks['session/event']({ id }, { type: 'turn/end', data: { reason: { kind } } })
-  return { api, call, end, events, wakes, prompts, services, file, original, dir, root, emit: (...a)=>hooks['session/event'](...a), prompt: id => hooks.prompt({ session: { id } }), state: async () => (await api()).data.companies[0].company }
+  return { api, call, end, events, wakes, prompts, services, tools, file, original, dir, root, emit: (...a)=>hooks['session/event'](...a), prompt: id => hooks.prompt({ session: { id } }), state: async () => (await api()).data.companies[0].company }
 }
 
 test('owner operation escalates, deduplicates, stops on reply without approval', async t => {
@@ -1309,4 +1309,138 @@ test('Feishu panel refuses to steal the live bridge from another company', async
   const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
   assert.equal(saved.enabled, true)
   assert.equal(saved.target_session_id, 'other-company-partner')
+})
+
+const REPLY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+const REPLY_IMAGE = { name: '回执截图.png', mediaType: 'image/png', data: REPLY_PNG }
+
+function imageStore(services) {
+  const saved = []
+  services.attachments = {
+    saveImage: async input => {
+      const ref = { attachmentId: `att-${saved.length + 1}`, mediaType: input.mediaType, bytes: input.data.length, width: 1, height: 1, name: input.name }
+      saved.push({ input, ref })
+      return ref
+    },
+  }
+  return saved
+}
+
+test('approval replies carry images into the asking session and company_answer can show them again', async t => {
+  const f = fixture(t)
+  const saved = imageStore(f.services)
+  await f.call('ask', { question: '按截图确认这次改动？', scope: '界面验收 v1' })
+  const ask = (await f.state()).asks[0]
+  const result = await f.api({ action: 'answer_ask', askId: ask.id, answer: '按图里的红框处理', images: [REPLY_IMAGE] })
+  assert.equal(result.status, 200)
+  assert.equal(result.data.delivery, 'sent')
+  assert.equal(saved.length, 1)
+  assert.equal(saved[0].input.name, REPLY_IMAGE.name)
+  assert.equal(saved[0].input.mediaType, 'image/png')
+  assert.equal(f.prompts.length, 1)
+  const request = f.prompts[0].request
+  assert.equal(request.content.length, 2)
+  assert.equal(request.content[1].type, 'image')
+  assert.equal(request.content[1].mediaType, 'image/png')
+  assert.equal(request.content[1].data, REPLY_PNG)
+  assert.equal(request.content[1].name, REPLY_IMAGE.name)
+  assert.match(request.content[0].text, /1 张图片/)
+  assert.doesNotMatch(request.content[0].text, /按图里的红框处理|界面验收 v1/, 'answer text is not injected into the system notification')
+  const fresh = await f.state()
+  assert.equal(fresh.asks[0].answer, '按图里的红框处理')
+  assert.equal(fresh.asks[0].attachments.length, 1)
+  assert.equal(fresh.asks[0].attachments[0].attachmentId, 'att-1')
+  assert.ok(!JSON.stringify(fresh.asks[0]).includes(REPLY_PNG), 'the ledger stores attachment references, not base64')
+  assert.ok(!fs.readFileSync(f.file, 'utf8').includes(REPLY_PNG))
+  assert.match(fresh.history.at(-1).text, /附 1 张图片/)
+  const read = await f.tools.company_answer.execute({ id: ask.id }, { agent: { id: 'role' } })
+  assert.equal(read.images.length, 1)
+  assert.match(read.summary, /附 1 张图片/)
+  assert.match(read.summary, /按图里的红框处理/)
+  assert.deepEqual(f.tools.company_answer.output.render({ id: ask.id }, read), [
+    { type: 'text', text: read.summary },
+    { type: 'image', attachment: read.images[0] },
+  ])
+})
+
+test('image-only approval replies work and option answers may carry images too', async t => {
+  const f = fixture(t)
+  imageStore(f.services)
+  await f.call('ask', { question: '看截图选一个？', options: '同意|不同意' })
+  let ask = (await f.state()).asks[0]
+  let result = await f.api({ action: 'answer_ask', askId: ask.id, images: [REPLY_IMAGE] })
+  assert.equal(result.status, 200)
+  assert.equal(result.data.delivery, 'sent')
+  assert.equal((await f.state()).asks[0].answer, '')
+  assert.equal(f.prompts[0].request.content.length, 2)
+  let read = await f.tools.company_answer.execute({ id: ask.id }, { agent: { id: 'role' } })
+  assert.match(read.summary, /（仅附图片）/)
+  assert.equal(read.images.length, 1)
+
+  const second = fixture(t)
+  imageStore(second.services)
+  await second.call('ask', { question: '同意吗？', options: '同意|不同意' })
+  ask = (await second.state()).asks[0]
+  result = await second.api({ action: 'answer_ask', askId: ask.id, answer: '同意', option: true, images: [REPLY_IMAGE] })
+  assert.equal(result.status, 200)
+  assert.equal(second.prompts[0].request.content.length, 2)
+  assert.equal(second.prompts[0].request.content[1].type, 'image')
+  assert.equal((await second.state()).asks[0].answer, '同意')
+})
+
+test('approval reply image validation runs before the ask is marked answered', async t => {
+  const f = fixture(t)
+  await f.call('ask', { question: '确认？' })
+  let ask = (await f.state()).asks[0]
+  assert.equal((await f.api({ action: 'answer_ask', askId: ask.id })).status, 400)
+  assert.equal((await f.api({ action: 'answer_ask', askId: ask.id, images: [{ ...REPLY_IMAGE, mediaType: 'image/svg+xml' }] })).status, 400)
+  assert.equal((await f.api({ action: 'answer_ask', askId: ask.id, images: Array(10).fill(REPLY_IMAGE) })).status, 400)
+  assert.equal((await f.api({ action: 'answer_ask', askId: ask.id, images: [{ ...REPLY_IMAGE, data: 'not-base64!' }] })).status, 400)
+  assert.equal((await f.state()).asks[0].status, 'open')
+  assert.equal(f.prompts.length, 0)
+})
+
+test('approval replies with images can fall back to a scheduled wake when the images were stored', async t => {
+  const f = fixture(t)
+  imageStore(f.services)
+  await f.call('ask', { question: '确认？' })
+  const ask = (await f.state()).asks[0]
+  delete f.services.sessionController
+  const result = await f.api({ action: 'answer_ask', askId: ask.id, images: [REPLY_IMAGE] })
+  assert.equal(result.status, 200)
+  assert.equal(result.data.delivery, 'scheduled')
+  assert.equal(f.wakes.length, 1)
+  assert.match(f.wakes[0].prompt, /company_answer/)
+  assert.match(f.wakes[0].prompt, /附带图片/)
+  const read = await f.tools.company_answer.execute({ id: ask.id }, { agent: { id: 'role' } })
+  assert.equal(read.images.length, 1)
+
+  const noStore = fixture(t)
+  await noStore.call('ask', { question: '确认？' })
+  const second = (await noStore.state()).asks[0]
+  delete noStore.services.sessionController
+  const failed = await noStore.api({ action: 'answer_ask', askId: second.id, images: [REPLY_IMAGE] })
+  assert.equal(failed.status, 200)
+  assert.equal(failed.data.delivery, 'failed')
+  assert.equal((await noStore.state()).asks[0].attachments.length, 1)
+  assert.equal((await noStore.state()).asks[0].attachments[0].attachmentId, undefined)
+  assert.equal(noStore.wakes.length, 0)
+})
+
+test('approval reply images use the batch attachment API when it is available', async t => {
+  const f = fixture(t)
+  let batches = 0
+  f.services.attachments = {
+    saveImages: async inputs => {
+      batches++
+      return inputs.map((input, index) => ({ attachmentId: `batch-${index}`, mediaType: input.mediaType, bytes: input.data.length, width: 1, height: 1, name: input.name }))
+    },
+  }
+  await f.call('ask', { question: '批量图？' })
+  const ask = (await f.state()).asks[0]
+  const result = await f.api({ action: 'answer_ask', askId: ask.id, answer: '看图', images: [REPLY_IMAGE] })
+  assert.equal(result.status, 200)
+  assert.equal(result.data.delivery, 'sent')
+  assert.equal(batches, 1)
+  assert.equal((await f.state()).asks[0].attachments[0].attachmentId, 'batch-0')
 })
