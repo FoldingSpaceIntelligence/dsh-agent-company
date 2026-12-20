@@ -221,6 +221,7 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   const feishuText = textOf(feishuPanel.tag(feishuPanel.props))
   assert.ok(feishuText.includes('接入飞书') && feishuText.includes('扫码创建') && feishuText.includes('刷新状态') && feishuText.includes('开启实时桥'), 'Feishu tab contains connection steps, refresh and the live bridge control')
   assert.ok(feishuText.includes('由 DSH 的飞书 / 机器人插件提供') && feishuText.includes('统一查看接入状态并管理本公司的实时桥'), 'Feishu tab names the external plugins and presents the unified entry point')
+  assert.ok(feishuText.includes('公司飞书绑定') && feishuText.includes('绑定飞书账号') && feishuText.includes('绑定机器人'), 'Feishu tab exposes the two per-company binding actions inside the unified context')
   const inertEffect = react.useEffect, savedFetch = globalThis.fetch
   try {
     react.useEffect = callback => {

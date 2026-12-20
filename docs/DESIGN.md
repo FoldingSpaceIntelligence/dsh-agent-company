@@ -1,6 +1,14 @@
-# v1.34.0 设计：团队、效率部、Agent Context Hub
+# v1.35.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 飞书公司绑定（v1.35.0）
+
+- 用户账号与机器人是两层官方能力：`dsh-feishu` 管理一个官方默认用户账号（多公司可共享引用，令牌/CLI 配置不进智能公司）；`dsh-im-bundle` 的 `ctx.imConnector` 管理多台独立机器人（每机器人在 DSH 凭据存储有独立密钥）。
+- 智能公司只在 `~/.dsh/agent-company/feishu-bindings.json`（0600，白名单字段、原子替换）保存每公司的 `account:{accountRef,boundAt}` 与 `bot:{botId,label,boundAt}`。`botId` 全局独占，冲突 409；解绑不影响其他公司、不退出共享账号、不删除或停用官方机器人。旧 `feishu-live.json` 单例桥保留兼容，不再作为多公司绑定模型。
+- `GET /company/feishu-bindings?dir=` 与管理动作 `feishu_account_bind`、`feishu_account_unbind`、`feishu_bot_bind`、`feishu_bot_unbind` 全部 owner-only；读取账号只调用现有只读 `getFeishuAuthStatus` 并只返回脱敏状态；机器人读取只调用 `ctx.imConnector.list/get/state/check`，只返回 `botId/label/masked appId/state/readiness`。接口和界面都不含 token/secret；绑定失败不会写 `company.json`。
+- 统一上下文「飞书通信」tab 的公司绑定区提供两个主动作「绑定飞书账号」「绑定机器人」，并展示共享公司数、共享账号影响警示、机器人状态与就绪检查；账号未验证时禁止绑定并指引去官方插件页；无可用机器人/无 IM bundle 时禁用选择并说明。缺 `ctx.imConnector` 或 `getFeishuAuthStatus` 不可用只降级本区功能，不影响其他页面。
+- 后续版本单独实现官方 IM dispatcher 入站与 `company_im_notify` 出站摘要；本版不改变现有消息通道行为，也不支持多个不同用户账号槽。
 
 ## 审批回复图片（v1.34.0）
 

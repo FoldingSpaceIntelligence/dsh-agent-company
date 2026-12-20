@@ -20,6 +20,7 @@ import { detectAction, actionLabel, localRoute, dispatchDue, pendingFor } from '
 import { scopes, fixedBoundary, policyOf, reviewTime, operatingBrief, decisionKey, linkFlow, flowFields, contextSections, sectionIndex, companyBrain, brainBrief, resourceLibrary, resourceBrief, normalizeImInfo, imInfoBrief } from './operations.js'
 import { checkForUpdate, resolveUpdateOptions, summarizeUpdateResult, writeUpdateStatus, readUpdateStatus, errorMessage } from './updater.js'
 import { createContextNetwork, contextNetworkFile } from './context-network.js'
+import { fileFromConfig as feishuBindingsFile, loadBindings, saveBindings, bindingFor, bindAccount, unbindAccount, bindBot, unbindBot, sharedAccountCount, maskAppId, DEFAULT_FEISHU_ACCOUNT_REF } from './feishu-bindings.js'
 
 export const name = 'agent-company'
 export const inject = ['tools', 'webServer', 'workspaceRegistry', 'sessionController']
@@ -253,6 +254,10 @@ export function apply(ctx, config) {
   const defaultWakeSeconds = Math.max(60, Math.round(Number(config?.wakeMinutes ?? 15) * 60))
   const updateOptions = resolveUpdateOptions(config)
   const contextNetwork = createContextNetwork({ credentialsFile: contextNetworkFile(config) })
+  const bindingsPath = feishuBindingsFile(config)
+  const getFeishuAccountStatus = typeof config?.feishuAuthStatus === 'function'
+    ? config.feishuAuthStatus
+    : async () => getFeishuAuthStatus(findLarkCli())
   let feishuRuntime = null
   let updateInFlight = false
 
@@ -839,6 +844,129 @@ export function apply(ctx, config) {
       } catch (error) { warning = `授权已生效，但启动通知发送失败：${String(error?.message || error)}` }
     }
     return { ok: true, dir, sessionId, created, prompted, ...efficiencyAccessState(company), ...(warning ? { warning } : {}) }
+  }
+
+  // Per-company Feishu bindings (official account + independent official IM bot).
+  // This layer stores references only; credentials stay in the official stores.
+  function safeFeishuAccountStatus(raw) {
+    const available = raw?.available === true
+    const authorized = available && raw?.authorized === true
+    return {
+      available,
+      authorized,
+      verified: available && raw?.verified === true,
+      userReady: authorized && raw?.userReady === true,
+      userName: text(raw?.userName),
+      scopeCount: Number.isFinite(Number(raw?.scopeCount)) ? Number(raw.scopeCount) : 0,
+      missingScopeCount: Array.isArray(raw?.missingScopes) ? raw.missingScopes.length : 0,
+      error: raw?.available === false ? '飞书插件或 lark-cli 不可用' : (raw?.error ? String(raw.error).slice(0, 200) : ''),
+    }
+  }
+
+  function safeFeishuBotState(value) {
+    const allowed = new Set(['stopped', 'unavailable', 'conflict', 'starting', 'running', 'failed'])
+    const kind = allowed.has(value?.kind) ? value.kind : 'unknown'
+    return kind === 'failed' && value?.error
+      ? { kind, error: String(value.error).slice(0, 200) }
+      : { kind }
+  }
+
+  function safeFeishuReadiness(value) {
+    if (!value || typeof value !== 'object') return null
+    if (value.kind === 'ready') return { kind: 'ready' }
+    if (value.kind === 'incomplete') return {
+      kind: 'incomplete',
+      issues: Array.isArray(value.issues) ? value.issues.slice(0, 12).map(issue => ({
+        code: String(issue?.code || '').slice(0, 60),
+        message: String(issue?.message || '').slice(0, 240),
+        items: Array.isArray(issue?.items) ? issue.items.slice(0, 20).map(item => String(item).slice(0, 160)) : [],
+        ...(issue?.url ? { url: String(issue.url).slice(0, 500) } : {}),
+      })) : [],
+    }
+    if (value.kind === 'unknown') return { kind: 'unknown', error: String(value.error || '').slice(0, 240) }
+    return null
+  }
+
+  function safeFeishuBotRecord(bot) {
+    return {
+      id: String(bot?.id || ''),
+      label: text(bot?.label),
+      platform: text(bot?.platform),
+      appDisplay: maskAppId(bot?.appId),
+      enabled: bot?.enabled !== false,
+    }
+  }
+
+  function companyNameAt(dir) {
+    if (!dir) return ''
+    try { return readCompanyAt(dir)?.name || '' } catch { return '' }
+  }
+
+  async function feishuBindingStatus(company, { check = false } = {}) {
+    const dir = path.resolve(company.dir)
+    const data = loadBindings(bindingsPath)
+    const record = bindingFor(data, dir)
+    const accountRaw = await getFeishuAccountStatus()
+    const account = safeFeishuAccountStatus(accountRaw)
+    const accountRef = record?.account?.accountRef || null
+    const boundBot = record?.bot || null
+    const imConnector = ctx.get('imConnector')
+    const availableBots = []
+    let botState = boundBot ? (imConnector ? null : { kind: 'unavailable' }) : null
+    let botCheck = null
+    let imError = ''
+    if (imConnector && typeof imConnector.list === 'function') {
+      try {
+        const listed = await Promise.resolve(imConnector.list())
+        for (const item of (Array.isArray(listed) ? listed : [])) {
+          if (!item || item.platform !== 'lark') continue
+          let state = { kind: 'unknown' }
+          try {
+            state = typeof imConnector.state === 'function'
+              ? safeFeishuBotState(await Promise.resolve(imConnector.state(item.id)))
+              : { kind: 'unknown' }
+          } catch { state = { kind: 'unknown' } }
+          const ownerEntry = Object.entries(data.companies).find(([, entry]) => entry.bot?.botId === item.id)
+          const boundCompany = ownerEntry
+            ? { name: companyNameAt(ownerEntry[1].companyDir) || '另一家公司', self: path.resolve(String(ownerEntry[1].companyDir || '')) === dir }
+            : null
+          availableBots.push({ ...safeFeishuBotRecord(item), state, boundCompany })
+          if (boundBot && boundBot.botId === item.id) {
+            botState = state
+            if (check && typeof imConnector.check === 'function') {
+              try { botCheck = safeFeishuReadiness(await Promise.resolve(imConnector.check(item.id))) }
+              catch (error) { botCheck = { kind: 'unknown', error: String(error?.message || error).slice(0, 240) } }
+            }
+          }
+        }
+        if (boundBot && !botState) botState = { kind: 'missing' }
+      } catch (error) {
+        imError = String(error?.message || error).slice(0, 240)
+      }
+    }
+    const current = availableBots.find(bot => bot.id === boundBot?.botId)
+    return {
+      dir,
+      capabilities: { imBundle: Boolean(imConnector), imError },
+      account: {
+        bound: Boolean(accountRef),
+        accountRef,
+        boundAt: record?.account?.boundAt || null,
+        sharedBy: sharedAccountCount(data, accountRef),
+        ...account,
+        canBind: account.available && account.authorized && account.userReady,
+      },
+      bot: {
+        bound: Boolean(boundBot),
+        botId: boundBot?.botId || null,
+        label: boundBot?.label || '',
+        boundAt: boundBot?.boundAt || null,
+        ...(current ? { appDisplay: current.appDisplay, platform: current.platform } : {}),
+        state: botState,
+        check: botCheck,
+      },
+      availableBots,
+    }
   }
 
   async function setFeishuBridge(action, sessionId) {
@@ -2228,6 +2356,22 @@ export function apply(ctx, config) {
   }), 'agent-company: GET /company/im-status')
 
   ctx.effect(() => ctx.webServer.register({
+    kind: 'exact', auth: 'required', path: '/company/feishu-bindings',
+    handler: async (request, response, peer) => {
+      if (!isOwner(peer)) return sendJson(response, 403, { ok: false, error: 'owner access required' })
+      if (request.method !== 'GET') return sendJson(response, 405, { ok: false, error: 'method not allowed' })
+      try {
+        const url = new URL(String(request.url || ''), 'http://localhost')
+        const dir = text(url.searchParams.get('dir'))
+        if (!dir || !insideCompaniesRoot(dir)) return sendJson(response, 400, { ok: false, error: 'invalid company directory' })
+        const company = readCompanyAt(dir)
+        if (!company) return sendJson(response, 404, { ok: false, error: 'company not found' })
+        sendJson(response, 200, { ok: true, ...await feishuBindingStatus(company, { check: url.searchParams.get('check') === '1' }) })
+      } catch (error) { sendJson(response, 400, { ok: false, error: String(error?.message || error) }) }
+    },
+  }), 'agent-company: GET /company/feishu-bindings')
+
+  ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     auth: 'required',
     path: '/company/action',
@@ -2367,6 +2511,42 @@ export function apply(ctx, config) {
           writeCompanyAt(dir, company)
           const delivery = await notifyAskOwner(company, ask, images)
           return sendJson(response, 200, { ok: true, dir, company, ask, delivery })
+        } else if (action === 'feishu_account_bind') {
+          const account = safeFeishuAccountStatus(await getFeishuAccountStatus())
+          if (!(account.available && account.authorized && account.userReady)) {
+            return sendJson(response, 409, { ok: false, error: '飞书用户账号尚未登录或未通过验证，请先到 DSH「插件 → 飞书」完成登录后重试。' })
+          }
+          const result = bindAccount(loadBindings(bindingsPath), dir, DEFAULT_FEISHU_ACCOUNT_REF)
+          saveBindings(result.data, bindingsPath)
+          return sendJson(response, 200, { ok: true, ...await feishuBindingStatus(company) })
+        } else if (action === 'feishu_account_unbind') {
+          const result = unbindAccount(loadBindings(bindingsPath), dir)
+          if (result.changed) saveBindings(result.data, bindingsPath)
+          return sendJson(response, 200, { ok: true, ...await feishuBindingStatus(company) })
+        } else if (action === 'feishu_bot_bind') {
+          const imConnector = ctx.get('imConnector')
+          if (!imConnector || typeof imConnector.get !== 'function') {
+            return sendJson(response, 409, { ok: false, error: '官方机器人插件（dsh-im-bundle）未启用或不可用，请先在 DSH 插件页启用。' })
+          }
+          const botId = text(body.botId)
+          const bot = botId ? await Promise.resolve(imConnector.get(botId)) : null
+          if (!bot) return sendJson(response, 404, { ok: false, error: '未找到该官方机器人，请在 DSH「插件 → 机器人」确认。' })
+          if (bot.platform !== 'lark') return sendJson(response, 400, { ok: false, error: '该机器人不是飞书 / Lark 机器人。' })
+          try {
+            const result = bindBot(loadBindings(bindingsPath), dir, { botId: bot.id, satoriId: String(bot.satoriId || ''), label: String(bot.label || '') })
+            saveBindings(result.data, bindingsPath)
+          } catch (error) {
+            if (error?.code === 'BOT_CONFLICT') {
+              const owner = companyNameAt(error.conflictDir)
+              return sendJson(response, 409, { ok: false, error: `该机器人已绑定到${owner ? `公司「${owner}」` : '其他公司'}；一个机器人只能绑定一家公司。` })
+            }
+            throw error
+          }
+          return sendJson(response, 200, { ok: true, ...await feishuBindingStatus(company) })
+        } else if (action === 'feishu_bot_unbind') {
+          const result = unbindBot(loadBindings(bindingsPath), dir)
+          if (result.changed) saveBindings(result.data, bindingsPath)
+          return sendJson(response, 200, { ok: true, ...await feishuBindingStatus(company) })
         } else if (action === 'feishu_enable' || action === 'feishu_disable') {
           if (action === 'feishu_enable' && (company.paused || company.needsHandoff || !company.autoContinue)) {
             return sendJson(response, 409, { ok: false, error: '公司已暂停或正在交接，请先恢复运行，再开启飞书实时桥。' })

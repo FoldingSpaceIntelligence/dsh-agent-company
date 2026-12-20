@@ -40,17 +40,24 @@ function fixture(t, extra = {}, bootstrap = false) {
     prompts.push({ request, signal })
     return { accepted: true }
   } }
-  const services = { schedule, sessionController, systemPrompt: { section: s => { hooks.prompt = s.text } } }
+  const services = {
+    schedule, sessionController, systemPrompt: { section: s => { hooks.prompt = s.text } },
+    feishuAuthStatus: { available: false, authorized: false, verified: false, userReady: false, missingScopes: [] },
+  }
   apply({ tools: { register: tool => { tools[tool.name] = tool } }, effect: fn => fn(),
     webServer: { register: route => { routes[route.path] = route.handler } },
     get: key => services[key], on: (name, fn) => {
       const prev = hooks[name]
       hooks[name] = prev ? (...args) => Promise.all([prev(...args),fn(...args)]) : fn
     },
-  }, { companiesRoot: root, bootstrap, contextNetworkFile: path.join(root, 'context-networks.json') })
+  }, {
+    companiesRoot: root, bootstrap, contextNetworkFile: path.join(root, 'context-networks.json'),
+    feishuBindingsFile: path.join(root, 'feishu-bindings.json'),
+    feishuAuthStatus: async () => services.feishuAuthStatus,
+  })
   const call = async (name, args = {}, id = 'role', cwd) => (await tools[`company_${name}`].execute(args, { agent: { id, session:{ header:{ cwd } } } })).summary
-  async function api(body, kind = 'owner', endpoint = body ? '/company/action' : '/company/state') {
-    const req = [Buffer.from(JSON.stringify({ dir, ...body }))]
+  async function api(body, kind = 'owner', endpoint = body ? '/company/action' : '/company/state', targetDir = dir) {
+    const req = [Buffer.from(JSON.stringify({ dir: targetDir, ...body }))]
     req.method = body ? 'POST' : 'GET'
     req.url = endpoint
     const result = {}
@@ -1309,6 +1316,103 @@ test('Feishu panel refuses to steal the live bridge from another company', async
   const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
   assert.equal(saved.enabled, true)
   assert.equal(saved.target_session_id, 'other-company-partner')
+})
+
+test('Feishu account and bot bindings are per-company, sharable, conflict-safe and secret-free', async t => {
+  const f = fixture(t)
+  f.services.feishuAuthStatus = {
+    available: true, authorized: true, verified: true, userReady: true,
+    userName: '测试用户', scopeCount: 11, missingScopes: [],
+  }
+  const secondDir = path.join(f.root, 'second-company')
+  fs.mkdirSync(path.join(secondDir, '.company'), { recursive: true })
+  fs.writeFileSync(path.join(secondDir, '.company/company.json'), JSON.stringify({
+    name: '第二家公司', partner: { sessionId: 'boss-second' }, positions: [],
+  }))
+  const bots = [
+    { id: 'bot-aaaa1111', platform: 'lark', label: 'A Bot', appId: 'cli_aabbccddeeff0011', satoriId: 'lark:cli_aabbccddeeff0011', enabled: true },
+    { id: 'bot-bbbb2222', platform: 'lark', label: 'B Bot', appId: 'cli_1122334455667788', satoriId: 'lark:cli_1122334455667788', enabled: true },
+    { id: 'bot-qqqq3333', platform: 'qq', label: 'QQ Bot', appId: '', satoriId: 'qq:1', enabled: true },
+  ]
+  f.services.imConnector = {
+    list: async () => bots,
+    get: async id => bots.find(bot => bot.id === id),
+    state: async id => ({ kind: id === 'bot-bbbb2222' ? 'starting' : 'running' }),
+    check: async id => id === 'bot-bbbb2222'
+      ? { kind: 'incomplete', issues: [{ code: 'scopes', message: 'missing scopes', items: ['im:message'] }] }
+      : { kind: 'ready' },
+  }
+  const status = async (dir = f.dir) => f.api(null, 'owner', `/company/feishu-bindings?dir=${encodeURIComponent(dir)}`, dir)
+
+  assert.equal((await status()).data.account.canBind, true, 'authorized default account can be bound')
+  assert.equal((await f.api({ action: 'feishu_account_bind' }, 'guest')).status, 403)
+  const before = await status()
+  assert.equal(before.data.capabilities.imBundle, true)
+  assert.equal(before.data.availableBots.length, 2, 'only Lark bots are listed')
+  assert.equal(JSON.stringify(before.data).includes('cli_aabbccddeeff0011'), false, 'full appId is never returned')
+  assert.equal(JSON.stringify(before.data).includes('secret'), false)
+
+  const boundA = await f.api({ action: 'feishu_account_bind' })
+  assert.equal(boundA.status, 200)
+  assert.equal(boundA.data.account.bound, true)
+  assert.equal(boundA.data.account.sharedBy, 1)
+  assert.equal(boundA.data.account.userName, '测试用户')
+  f.services.feishuAuthStatus = { ...f.services.feishuAuthStatus, userReady: false }
+  assert.equal((await f.api({ action: 'feishu_account_bind' }, 'owner', '/company/action', secondDir)).status, 409, 'signed-out host account cannot be bound')
+  f.services.feishuAuthStatus = { ...f.services.feishuAuthStatus, userReady: true }
+  const boundB = await f.api({ action: 'feishu_account_bind' }, 'owner', '/company/action', secondDir)
+  assert.equal(boundB.status, 200)
+  assert.equal(boundB.data.account.sharedBy, 2, 'both companies may share one account reference')
+
+  const botA = await f.api({ action: 'feishu_bot_bind', botId: 'bot-aaaa1111' })
+  assert.equal(botA.status, 200)
+  assert.equal(botA.data.bot.bound, true)
+  assert.equal(botA.data.bot.state.kind, 'running')
+  assert.equal(botA.data.bot.appDisplay, '••••0011')
+  const conflict = await f.api({ action: 'feishu_bot_bind', botId: 'bot-aaaa1111' }, 'owner', '/company/action', secondDir)
+  assert.equal(conflict.status, 409)
+  assert.match(conflict.data.error, /已绑定/)
+  assert.match(conflict.data.error, /sample/, 'conflict names the owning company without leaking its path')
+  const botB = await f.api({ action: 'feishu_bot_bind', botId: 'bot-bbbb2222' }, 'owner', '/company/action', secondDir)
+  assert.equal(botB.status, 200)
+  assert.equal(botB.data.bot.state.kind, 'starting')
+  const checked = await f.api(null, 'owner', `/company/feishu-bindings?dir=${encodeURIComponent(secondDir)}&check=1`, secondDir)
+  assert.equal(checked.data.bot.check.kind, 'incomplete')
+  assert.deepEqual(checked.data.bot.check.issues[0].items, ['im:message'])
+  assert.equal((await f.api({ action: 'feishu_bot_bind', botId: 'bot-qqqq3333' })).status, 400, 'non-Lark bots are rejected')
+  assert.equal((await f.api({ action: 'feishu_bot_bind', botId: 'bot-missing' })).status, 404)
+
+  const unbound = await f.api({ action: 'feishu_bot_unbind' })
+  assert.equal(unbound.status, 200)
+  assert.equal(unbound.data.bot.bound, false)
+  assert.equal(unbound.data.account.bound, true, 'bot unbind keeps the account binding')
+  assert.equal(unbound.data.availableBots.some(bot => bot.id === 'bot-aaaa1111'), true, 'bot is still present in the official list')
+  const accountOff = await f.api({ action: 'feishu_account_unbind' })
+  assert.equal(accountOff.status, 200)
+  assert.equal(accountOff.data.account.bound, false)
+  assert.equal(accountOff.data.account.sharedBy, 0)
+  const secondStill = await status(secondDir)
+  assert.equal(secondStill.data.account.bound, true, 'unbinding one company leaves the shared account bound to the other')
+  assert.equal(secondStill.data.account.sharedBy, 1)
+
+  const saved = JSON.parse(fs.readFileSync(path.join(f.root, 'feishu-bindings.json'), 'utf8'))
+  assert.equal(JSON.stringify(saved).includes('cli_1122334455667788'), false)
+  assert.equal(JSON.stringify(saved).includes('secret'), false)
+  assert.equal(fs.statSync(path.join(f.root, 'feishu-bindings.json')).mode & 0o777, 0o600)
+  const companyFile = JSON.parse(fs.readFileSync(f.file, 'utf8'))
+  assert.equal(JSON.stringify(companyFile).includes('bot-bbbb2222'), false, 'bindings never enter company.json')
+})
+
+test('Feishu bindings degrade clearly when the official IM bundle is unavailable', async t => {
+  const f = fixture(t)
+  f.services.feishuAuthStatus = { available: true, authorized: true, verified: true, userReady: true, userName: '测试用户', scopeCount: 11, missingScopes: [] }
+  const status = await f.api(null, 'owner', `/company/feishu-bindings?dir=${encodeURIComponent(f.dir)}`)
+  assert.equal(status.status, 200)
+  assert.equal(status.data.capabilities.imBundle, false)
+  assert.deepEqual(status.data.availableBots, [])
+  const refused = await f.api({ action: 'feishu_bot_bind', botId: 'bot-aaaa1111' })
+  assert.equal(refused.status, 409)
+  assert.match(refused.data.error, /dsh-im-bundle/)
 })
 
 const REPLY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
