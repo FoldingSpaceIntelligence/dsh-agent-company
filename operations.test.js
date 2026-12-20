@@ -1389,24 +1389,78 @@ test('Feishu account login is started from the company panel through the officia
   const f = fixture(t)
   const calls = []
   f.services.feishuAuthStatus = { available: true, authorized: false, verified: false, userReady: false, missingScopes: [] }
-  f.services.connectorAccounts = { start: async (key, operation) => { calls.push([key, operation]); return 'connector-op-1' } }
+  let snapshot = { accounts: [] }
+  let version = 0
+  let wake = () => {}
+  const accountEntry = operation => ({
+    key: '@deepseek-ai/dsh-feishu', packageName: '@deepseek-ai/dsh-feishu', operation,
+    result: operation ? null : { id: 'connector-op-1', notice: { zh: '已取消', en: 'Cancelled' } },
+    display: {
+      phase: operation ? 'connecting' : 'disconnected', status: { zh: '等待飞书授权', en: 'Waiting for Feishu authorization' },
+      detail: '账号登录/重新授权', failure: null, buttons: operation ? [{ command: { kind: 'cancel' } }] : [],
+      secret: 'never-return-this',
+    },
+  })
+  const publish = entry => { snapshot = { accounts: entry ? [entry] : [] }; version++; wake() }
+  f.services.connectorAccounts = {
+    watch: async function* (signal) {
+      let seen = -1
+      while (!signal.aborted) {
+        if (seen !== version) { seen = version; yield snapshot }
+        await new Promise(resolve => {
+          wake = resolve
+          signal.addEventListener('abort', resolve, { once: true })
+          if (seen !== version) resolve()
+        })
+      }
+    },
+    start: async (key, operation) => {
+      calls.push([key, operation])
+      publish(accountEntry({ id: 'connector-op-1', authorizationUrl: 'https://accounts.feishu.cn/auth?ticket=safe-ticket' }))
+      return 'connector-op-1'
+    },
+    cancel: async (key, id) => { calls.push(['cancel', key, id]); publish(accountEntry(null)) },
+  }
   const result = await f.api({ action: 'feishu_account_login' })
   assert.equal(result.status, 200)
   assert.equal(result.data.pending, true)
   assert.equal(result.data.operation, 'sign-in')
   assert.equal(result.data.operationId, 'connector-op-1')
   assert.deepEqual(calls, [['@deepseek-ai/dsh-feishu', 'sign-in']])
+  assert.equal(result.data.binding.connector.operation.authorizationUrl, 'https://accounts.feishu.cn/auth?ticket=safe-ticket')
+  assert.equal(result.data.binding.connector.operation.cancellable, true)
+  assert.equal(JSON.stringify(result.data).includes('never-return-this'), false, 'official account fields are whitelisted')
+  const again = await f.api({ action: 'feishu_account_login' })
+  assert.equal(again.status, 200)
+  assert.equal(again.data.alreadyRunning, true)
+  assert.equal(calls.length, 1, 'a second click during the official operation does not start another sign-in')
+  const cancelled = await f.api({ action: 'feishu_account_login_cancel' })
+  assert.equal(cancelled.status, 200)
+  assert.equal(cancelled.data.cancelled, true)
+  assert.deepEqual(calls.at(-1), ['cancel', '@deepseek-ai/dsh-feishu', 'connector-op-1'])
+  assert.equal(cancelled.data.binding.connector.operation, null)
   f.services.feishuAuthStatus = { available: true, authorized: true, verified: true, userReady: true, userName: '测试用户', missingScopes: [] }
   const ready = await f.api({ action: 'feishu_account_login' })
   assert.equal(ready.status, 200)
   assert.equal(ready.data.alreadyReady, true)
-  assert.equal(calls.length, 1, 'a ready account does not start another authorization')
+  assert.equal(calls.filter(call => call[1] === 'sign-in').length, 1, 'a ready account does not start another authorization')
   f.services.connectorAccounts = null
   f.services.feishuAuthStatus.userReady = false
   const missing = await f.api({ action: 'feishu_account_login' })
   assert.equal(missing.status, 409)
   assert.match(missing.data.error, /dsh-feishu/)
   assert.equal((await f.api({ action: 'feishu_account_login' }, 'guest')).status, 403)
+})
+
+test('a repeated Feishu login click is idempotent when the official service already has an operation in progress', async t => {
+  const f = fixture(t)
+  f.services.feishuAuthStatus = { available: true, authorized: false, verified: false, userReady: false, missingScopes: [] }
+  f.services.connectorAccounts = { start: async () => { throw new Error('feishu: another account operation is in progress') } }
+  const result = await f.api({ action: 'feishu_account_login' })
+  assert.equal(result.status, 200)
+  assert.equal(result.data.pending, true)
+  assert.equal(result.data.alreadyRunning, true)
+  assert.equal(result.data.error, undefined)
 })
 
 test('Feishu bot scan creation uses official IM provisioning, sanitizes notices and auto-binds', async t => {

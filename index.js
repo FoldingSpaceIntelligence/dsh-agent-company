@@ -266,7 +266,11 @@ export function apply(ctx, config) {
     : async () => getFeishuAuthStatus(findLarkCli())
   let officialImRuntime = null
   let feishuProvision = null
+  let feishuConnectorEntry = null
+  let feishuConnectorWatchAbort = null
+  let feishuConnectorWatchTask = null
   let updateInFlight = false
+  const FEISHU_ACCOUNT_PACKAGE = '@deepseek-ai/dsh-feishu'
 
   // ------------------------------------------------------------ state helpers
   const ledgerFile = dir => path.join(dir, '.company', 'company.json')
@@ -1010,6 +1014,75 @@ export function apply(ctx, config) {
     return feishuProvisionView()
   }
 
+  function localizedText(value) {
+    if (typeof value === 'string') return value.slice(0, 500)
+    if (!value || typeof value !== 'object') return ''
+    for (const key of ['zh', 'en']) if (typeof value[key] === 'string') return value[key].slice(0, 500)
+    return ''
+  }
+
+  /** Whitelist the official account view: never relay tokens, commands or arbitrary host fields. */
+  function sanitizeConnectorAccount(entry) {
+    if (!entry || typeof entry !== 'object') return null
+    const operation = entry.operation && typeof entry.operation === 'object' ? entry.operation : null
+    let authorizationUrl
+    if (typeof operation?.authorizationUrl === 'string') {
+      try {
+        const url = new URL(operation.authorizationUrl)
+        if (url.protocol === 'https:') authorizationUrl = String(url).slice(0, 2000)
+      } catch { /* never expose a malformed URL */ }
+    }
+    const buttons = Array.isArray(entry.display?.buttons) ? entry.display.buttons : []
+    const failure = entry.display?.failure
+    const result = entry.result && typeof entry.result === 'object' ? entry.result : null
+    return {
+      phase: String(entry.display?.phase || '').slice(0, 40),
+      status: localizedText(entry.display?.status),
+      detail: localizedText(entry.display?.detail),
+      failure: localizedText(typeof failure === 'string' ? failure : failure?.text),
+      operation: operation ? {
+        id: String(operation.id || '').slice(0, 160),
+        ...(authorizationUrl ? { authorizationUrl } : {}),
+        cancellable: buttons.some(button => button?.command?.kind === 'cancel'),
+      } : null,
+      result: result ? { id: String(result.id || '').slice(0, 160), notice: localizedText(result.notice) } : null,
+    }
+  }
+
+  function ensureFeishuAccountWatch() {
+    const accounts = ctx.get('connectorAccounts')
+    if (!accounts || typeof accounts.watch !== 'function' || feishuConnectorWatchTask) return Boolean(accounts?.watch)
+    const controller = new AbortController()
+    feishuConnectorWatchAbort = controller
+    feishuConnectorWatchTask = (async () => {
+      try {
+        for await (const view of accounts.watch(controller.signal)) {
+          if (controller.signal.aborted) break
+          const entries = Array.isArray(view?.accounts) ? view.accounts : []
+          const entry = entries.find(item => item?.packageName === FEISHU_ACCOUNT_PACKAGE || item?.key === FEISHU_ACCOUNT_PACKAGE || item?.key === 'feishu')
+          feishuConnectorEntry = entry ? sanitizeConnectorAccount(entry) : null
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) ctx.logger?.warn?.('agent-company: Feishu account watch ended', String(error?.message || error).slice(0, 200))
+      } finally {
+        if (feishuConnectorWatchAbort === controller) {
+          feishuConnectorWatchAbort = null
+          feishuConnectorWatchTask = null
+        }
+      }
+    })()
+    return true
+  }
+
+  async function waitForConnectorOperation(timeoutMs = 1200) {
+    const deadline = Date.now() + timeoutMs
+    while (Date.now() < deadline) {
+      if (feishuConnectorEntry?.operation) return feishuConnectorEntry
+      await new Promise(resolve => setTimeout(resolve, 50))
+    }
+    return feishuConnectorEntry
+  }
+
   function auditImRouting(reason, details = {}) {
     try {
       const dir = path.dirname(imAuditPath)
@@ -1030,6 +1103,7 @@ export function apply(ctx, config) {
 
   async function feishuBindingStatus(company, { check = false } = {}) {
     const dir = path.resolve(company.dir)
+    ensureFeishuAccountWatch()
     const data = loadBindings(bindingsPath)
     const record = bindingFor(data, dir)
     const accountRaw = await getFeishuAccountStatus()
@@ -1107,6 +1181,11 @@ export function apply(ctx, config) {
         updatedAt: record?.route?.updatedAt || null,
       },
       provision: feishuProvision && path.resolve(feishuProvision.dir) === dir ? feishuProvisionView() : null,
+      connector: feishuConnectorEntry ? {
+        ...feishuConnectorEntry,
+        operation: feishuConnectorEntry.operation ? { ...feishuConnectorEntry.operation } : null,
+        result: feishuConnectorEntry.result ? { ...feishuConnectorEntry.result } : null,
+      } : null,
       official: officialImRuntime?.status() || null,
     }
   }
@@ -2819,13 +2898,43 @@ export function apply(ctx, config) {
           if (!accounts || typeof accounts.start !== 'function') {
             return sendJson(response, 409, { ok: false, error: 'DSH 官方飞书账号服务不可用，请在插件页启用或升级 @deepseek-ai/dsh-feishu。' })
           }
+          ensureFeishuAccountWatch()
           const account = safeFeishuAccountStatus(await getFeishuAccountStatus())
           if (account.userReady) return sendJson(response, 200, { ok: true, alreadyReady: true, binding: await feishuBindingStatus(company) })
+          if (feishuConnectorEntry?.operation) {
+            return sendJson(response, 200, { ok: true, pending: true, alreadyRunning: true, operation: 'sign-in',
+              ...(feishuConnectorEntry.operation.id ? { operationId: feishuConnectorEntry.operation.id } : {}),
+              binding: await feishuBindingStatus(company) })
+          }
           try {
-            const operationId = await Promise.resolve(accounts.start('@deepseek-ai/dsh-feishu', 'sign-in'))
+            const operationId = await Promise.resolve(accounts.start(FEISHU_ACCOUNT_PACKAGE, 'sign-in'))
+            await waitForConnectorOperation(1200)
             return sendJson(response, 200, { ok: true, pending: true, operation: 'sign-in', ...(operationId ? { operationId: String(operationId) } : {}), binding: await feishuBindingStatus(company) })
           } catch (error) {
-            return sendJson(response, 409, { ok: false, error: `无法发起官方飞书登录：${String(error?.message || error).slice(0, 300)}` })
+            const message = String(error?.message || error)
+            if (/another account operation is in progress/i.test(message)) {
+              await waitForConnectorOperation(1500)
+              return sendJson(response, 200, { ok: true, pending: true, alreadyRunning: true, operation: 'sign-in',
+                ...(feishuConnectorEntry?.operation?.id ? { operationId: feishuConnectorEntry.operation.id } : {}),
+                binding: await feishuBindingStatus(company) })
+            }
+            return sendJson(response, 409, { ok: false, error: `无法发起官方飞书登录：${message.slice(0, 300)}` })
+          }
+        } else if (action === 'feishu_account_login_cancel') {
+          const accounts = ctx.get('connectorAccounts')
+          if (!accounts || typeof accounts.cancel !== 'function') {
+            return sendJson(response, 409, { ok: false, error: 'DSH 官方飞书账号服务不可用，无法取消授权。' })
+          }
+          ensureFeishuAccountWatch()
+          const current = feishuConnectorEntry?.operation
+          if (!current?.id) return sendJson(response, 409, { ok: false, error: '当前没有等待中的飞书授权操作。' })
+          if (current.cancellable !== true) return sendJson(response, 409, { ok: false, error: '当前授权阶段不能取消；请完成或关闭飞书授权页面后重试。' })
+          try {
+            await Promise.resolve(accounts.cancel(FEISHU_ACCOUNT_PACKAGE, current.id))
+            await new Promise(resolve => setTimeout(resolve, 250))
+            return sendJson(response, 200, { ok: true, cancelled: true, binding: await feishuBindingStatus(company) })
+          } catch (error) {
+            return sendJson(response, 409, { ok: false, error: `无法取消飞书授权：${String(error?.message || error).slice(0, 300)}` })
           }
         } else if (action === 'feishu_bot_provision_start') {
           try {
@@ -3000,8 +3109,15 @@ export function apply(ctx, config) {
 
   officialImRuntime = createOfficialImRuntime(ctx, { bindingsPath, readCompanyAt })
   officialImRuntime.start()
+  ensureFeishuAccountWatch()
   ctx.effect(() => () => {
     officialImRuntime?.stop()
+    if (feishuConnectorWatchAbort) {
+      feishuConnectorWatchAbort.abort()
+      feishuConnectorWatchAbort = null
+    }
+    feishuConnectorWatchTask = null
+    feishuConnectorEntry = null
     if (feishuProvision?.running) {
       feishuProvision.cancelled = true
       try { feishuProvision.controller.abort() } catch { /* already aborted */ }

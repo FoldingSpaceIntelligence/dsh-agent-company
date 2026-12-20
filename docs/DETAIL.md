@@ -1,4 +1,4 @@
-# Agent 公司 v1.38.0
+# Agent 公司 v1.38.1
 
 把一个 DSH 公司变成一个可暂停、可交接、持续运行的并行团队：业务合伙人、效率部合伙人与三个常驻岗位各有独立会话，共用公司目录和台账。侧栏「智能公司」可查看、审批和暂停；详细组织与效率口径见 [DESIGN.md](DESIGN.md)。
 
@@ -24,7 +24,7 @@
 - **Agent 公司实际能力**：基模 × 工具 × 数据资产 × 反馈保真度 × 已验证迭代次数（证实或证伪且有非占位证据的去重条数）。四项自评为 0–5，缺评待评，真实零保留，结果不是百分制。能力指数与基建成熟度不混为一个指标。
 - 详细量表、验证边界和优先级规则见 [DESIGN.md](DESIGN.md)；经营表格式见 [REVIEW.md](REVIEW.md)。成员用 `company_efficiency_update` 更新四项自评或登记脱敏实测；`company_iteration` 记录实验。
 - 效率部只保留运营效率、AI 基建完善度和实际能力评分；经营命脉/业务复盘属于其他经营流程，不在效率部内展示或据此排序。
-- 侧栏标题旁显示 `v1.38.0`，后台清单同报版本，不一致时提示重载。侧栏「智能公司」全天显示：展开「待审批 N」，折叠红点；回复后待回传的事项不算待审批。
+- 侧栏标题旁显示 `v1.38.1`，后台清单同报版本，不一致时提示重载。侧栏「智能公司」全天显示：展开「待审批 N」，折叠红点；回复后待回传的事项不算待审批。
 
 ## 手动检查与更新（v1.5.0）
 
@@ -33,6 +33,7 @@
 - 其他安装方式（例如 `link:`、npm 或本地 tarball）不能使用内置自动更新时，面板会说明原因，可改用 DSH 插件页或重新从索引安装。更新索引地址可用配置 `updateIndexUrl` 覆盖，超时用 `updateTimeoutMs`（毫秒，默认 12000）；更新结果写入 `~/.dsh/agent-company/update-status.json`（只含版本、时间和脱敏错误信息）。
 - v1.5.1 是完整更新链路的实测版本：在 DSH 0.3.0-rc.1 上从 v1.5.0 的固定提交安装点击「检查更新」→「更新到 v1.5.1」并成功重载。v1.5.0 是首个公开发行版，两版代码路径相同。
 - v1.5.2：仓库与发布索引正式迁到 **FoldingSpace Intelligence** 组织（`https://github.com/FoldingSpaceIntelligence/dsh-agent-company`），默认更新源也改为组织仓库。此前从旧个人仓库安装的 v1.5.1 包名与 Git 来源均不同，不能直接站内升级到本版，需按 README 从组织仓库的索引重新安装一次；此后继续用面板按钮更新。
+- v1.38.1：修复公司面板点击「登录 / 重新授权飞书」后“第一次没反应、第二次 official another account operation is in progress”的反馈缺口。接入官方 `connectorAccounts.watch`，在账号卡内显示等待授权状态、官方授权页面链接、可取消按钮及失败原因；官方操作进行中禁用登录按钮并自动轮询更新账号就绪/失败。后端在已观察到操作或官方返回已有操作进行中时均幂等返回 200 `pending/alreadyRunning`，不重复启动 sign-in；新增 owner-only `feishu_account_login_cancel`（仅在官方标记可取消时可用）。只白名单透传官方状态与 https 授权链接，不含令牌或其他字段。
 - v1.38.0：**移除旧版全局飞书实时桥**。删除旧折叠 UI、`feishuRuntime` 自动启动、`company_im_setup` 工具、旧 `feishu_enable/disable` 的 lark-cli 回退、旧 `feishu-live.json` 阻断与旧消息审批提示；`im-live.js` 只保留只读账号/CLI 状态助手。现在只剩统一上下文中的官方新通信：账号登录、机器人扫码创建/绑定、实时路由、`company_feishu_reply`、官方托管分派与 `company_im_notify`。修复两张通信卡片仍用三列网格导致右侧空白：绑定区改为两列并保留窄屏单列。状态卡补齐「实时路由」中文/英文标签（不再显示 `im.route`），完整重载后旧实时桥进程不再启动。
 - v1.37.0：在已发布的 v1.36.0 官方托管分派 / `company_im_notify` 守卫与出站摘要基础上，飞书通信升级为**统一上下文内的公司通信管理**。①账号：新增面板内「登录 / 重新授权飞书」，调用 DSH 官方 `connectorAccounts.start('@deepseek-ai/dsh-feishu','sign-in')`，不自建 OAuth；同账号继续可共享给多家公司。②机器人：新增「扫码创建飞书机器人」，调用官方 `imConnector.provision` 的 lark 平台，面板显示官方创建链接与确认码，支持取消；成功后自动绑定当前公司，失败或取消不绑定。③公司直连实时路由：新增 `im-routing.js` 监听 DSH 官方 `im/message`，仅处理本公司绑定机器人（以 `botId → satoriId` 校验）收到的、发送者非自身的、已 addressed 的消息，路由给当前合伙人会话；为合伙人新增 `company_feishu_reply`，只能对已启用路由公司自己的、官方已接纳的会话引用回复，不暴露 secret。v1.36 的官方托管分派仍可选，公司直连路由启用时优先；共享同一官方长连接。④绑定文件新增每公司 `route:{enabled,updatedAt}`；换机器人/解绑清除路由，启用路由前须关闭旧路由，创建或更换机器人也须先关闭路由；官方托管分派与公司直连路由互斥。启用公司直连路由时自动停用同一会话的旧 lark-cli 全局桥。旧版界面/接口保留在折叠的兼容区。新增面板状态明确区分「飞书账号（共享）」「公司机器人（唯一）」「实时路由（官方长连接）」。
 - v1.36.0 · 官方托管分派与出站摘要：1) 入站：`im/message` 外层守卫 `handleImMessage`（`ctx.on('im/message')`）在官方托管 dispatcher 之前工作。仅放行本公司绑定的官方 `botId`（`source.id === im-connector:<botId>` 且 `source.bot === satoriId`）、`platform==='lark'`、owner 明确配置的 `access.chats`（空列表不放行）与 `access.users`、`access.dispatch.cwd === 公司目录`、公司运行中且旧 `feishu-live.json` 未启用；其他消息返回 ignored 并写入 `~/.dsh/agent-company/feishu-routing-audit.jsonl`（0600，只存原因和哈希 id，不含正文/发送者原文）。未绑定的其他 bot 不拦截；但若其 dispatch.cwd 指向公司根目录则阻断（必须绑定）。不唤醒 `company.partner.sessionId`，由官方 dsh-im 托管分派会话处理；旧单例桥启用时新入站阻断，不自动迁移/修改旧记录。新增 owner-only 动作 `feishu_inbound_enable`（可传 `agentPreset`、`provider`、`model`、`chats`；同时设置 cwd=公司目录、writable=true、公司边界 prompt）与 `feishu_inbound_disable`（移除 dispatch，保留 chats/users），并更新官方 `ctx.imConnector.update(botId,{access})`；状态返回 `inbound` 与 `legacyBridge`。2) 出站新增工具 `company_im_notify`（`im-messages.js` 纯校验/幂等键/结果归类）：公司会话或公司目录内会话调用；拒绝未绑定/非运行 bot、非本公司允许聊天、不在本公司范围、未接纳聊天、空 chats、`observe_only` 群、缺失 IM 服务、疑似凭据/验证码内容；经官方 `ctx.im.send(chatKey, content, {operationId})` 发送，operationId=`agent-company-im-notify:<companyHash16>:<summaryId>:<sha256(content)前24>`；confirmed/failed/uncertain（partial/未知→uncertain）且失败/不确定绝不写成功；不回显被拒内容。3) 统一上下文飞书 tab 机器人卡新增官方托管分派状态/旧桥阻断提示；中英文案；`feishuBindings`/`company_im_notify` 测试覆盖同账号两公司独立路由、跨公司聊天/来源/目录拒绝、未绑定/旧桥阻断、审计脱敏、confirmed/failed/uncertain/partial/throw、同 operationId 幂等只发布一次、未接纳/空 chats/observe_only/缺服务/越权拒绝。全量测试通过并发布。**边界**：真实登录/机器人绑定/群 E2E 未做（需用户更新到 v1.36.0、在面板绑定、官方机器人配置后另行验证）；本版不支持多用户账号槽；旧实时桥仍是旧兼容路径。发布后请用「检查更新 → 更新到 v1.36.0」升级。

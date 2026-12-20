@@ -1,11 +1,12 @@
-# v1.38.0 设计：团队、效率部、Agent Context Hub
+# v1.38.1 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
 
-## 飞书统一通信（v1.38.0）
+## 飞书统一通信（v1.38.1）
 
 - 身份分层：`dsh-feishu` 的飞书用户账号是共享的**身份授权**，由官方插件通过 `connectorAccounts` 完成 sign-in；`ctx.imConnector` 管理的机器人是每家公司独立的**应用身份**，由官方 Lark 平台 `provision` 完成扫码创建并把密钥留在官方凭据记录。公司插件不实现 OAuth 或机器人注册，不接收 App Secret。
 - 管理入口在「统一上下文 → 飞书通信」：账号卡可发起登录，机器人卡可输入名称扫码创建/取消/绑定/解绑/检查，与已有机器人绑定并列；创建成功自动绑定公司。状态卡只展示安全字段（账号名/共享数，机器人标签/脱敏 App ID/运行态/检查结果）。
+- 账号登录反馈（v1.38.1）：公司插件订阅官方 `connectorAccounts.watch`，只保留飞书账号项的 phase/status/detail/failure、operation id/authorizationUrl/cancellable、result notice。账号卡显示进行中状态、https 授权链接、取消按钮和失败信息；操作期间登录按钮禁用，面板按 1.5 秒轮询直到账号就绪、失败或操作结束。重复点击不会第二次调用官方 start，官方若仍报 another account operation is in progress 也转为幂等 pending 响应。取消走 owner-only 的 `feishu_account_login_cancel` → 官方 `connectorAccounts.cancel`，仅 official display 标记可取消时可用。watcher 在插件卸载时 abort，链接不落盘。
 - 实时传播复用 DSH 官方 `ctx.im`：`dsh-im-bundle` 的机器人适配器是唯一长连接。`im-routing.js` 作为 `im/message` waterfall 监听器，仅匹配启用路由的绑定公司：用 `imConnector.get(botId).satoriId` 对 `message.chat.bot` 校验；只认 `via:'platform'`、发送者非自身且 `addressed` 的消息；对暂停/交接/停用自动运行的 company 返回 `next()`。成功调用 `sessionController.prompt` 唤醒该公司的当前合伙人会话，稳定 requestId 去重并返回 `{kind:'handled',by:'agent-company',sessions:[...]}`；异常只记安全错误、不改绑或吞掉其他监听器。
 - 出站：`company_feishu_reply` 只允许当前公司会话且该校已启用的绑定机器人使用；`chat` 与可选 `message` key 必须属于绑定 bot 的 `satoriId|...`，文本长度上限 12k；调用 `ctx.im.send(chat, markdownFragment, {quote})`，只有 `confirmed`/`partial` 才报告成功。不写入对话正文到公司台账/日志。
 - 绑定/路由文件仍只在本机，新增 `route:{enabled,updatedAt}` 白名单字段；解绑/更换 bot 清 route，创建或更换 bot 前要求 route 已关闭。v1.38.0 已彻底移除旧全局 lark-cli 单实例桥：不启动旧运行时、不暴露折叠 UI/`company_im_setup`、旧 action 无 lark-cli 回退；遗留 `feishu-live.json` 不读取/阻断/改写。`im-live.js` 仅保留只读账号/CLI 状态助手。
