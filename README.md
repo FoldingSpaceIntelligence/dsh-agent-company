@@ -57,6 +57,8 @@
 - 绑定与路由引用只在本机 `~/.dsh/agent-company/feishu-bindings.json`（0600），只保存公司目录、共享账号引用、官方 `botId`、显示标签与启用位，不写入 `company.json`、公司导出包、文档或日志。机器人的 App Secret 只保存在 DSH 官方凭据存储。
 - 入站走 DSH 官方 `ctx.im` 的 `im/message`：官方机器人已持有长连接，因此公司插件不再为每家公司启动第二个桥进程。消息被路由到当前公司合伙人会话后，合伙人用 `company_feishu_reply` 通过本公司绑定的机器人引用原消息回复。旧版的单个全局 `lark-cli event consume` 实时桥仅留作兼容，收在「旧版全局实时桥（兼容，不推荐）」折叠区；启用官方公司路由时会自动停用同一会话的旧桥，避免重复投递。
 - 这依赖 DSH profile 中已启用的官方飞书插件和 IM 机器人套件；不需要另装第三方桥接。若服务不可用，面板会明确降级并提示缺失哪个官方能力。
+- **入站（v1.36.0）**：绑定公司的独立官方机器人后，owner 可在 DSH「插件 → 机器人」把该机器人的分派工作目录设为公司目录、填写 agent preset / provider / model 并设置允许聊天（`access.chats`），或由 owner 调用 `POST /company/action` 的 `feishu_inbound_enable`（参数 `agentPreset`、`provider`、`model`、`chats`；例如 `{"action":"feishu_inbound_enable","dir":"/abs/company","chats":["oc_xxx"],"agentPreset":"default","provider":"<当前路由>","model":"<当前模型>"}`）完成；`feishu_inbound_disable` 移除官方分派并保留聊天配置。分派由官方 dsh-im 托管会话处理，**不会唤醒现有 `company.partner.sessionId`**。agent-company 的外层守卫只允许本公司绑定机器人、`source=im-connector:<botId>`、本公司允许聊天/发送者、分派目录等于公司目录且公司处于运行态的入站消息；未绑定/不匹配的入站被忽略并写脱敏审计（`~/.dsh/agent-company/feishu-routing-audit.jsonl`，0600，仅哈希 id，不含正文）。旧 `feishu-live.json` 处于启用时新入站被阻断，不自动迁移、不修改旧记录，也不会双跑；需 owner 先关闭旧桥。
+- **出站 `company_im_notify`（v1.36.0）**：公司会话/公司目录内会话可调用 `company_im_notify({summaryId, chatId, content})`；仅当本公司已绑定官方机器人、chatId 在本公司官方机器人 `access.chats` 中（空列表会被拒绝，不当作全部允许）、该聊天已由官方 IM 接纳、公司运行中、内容通过脱敏/长度校验时，调用官方 `ctx.im.send(chatKey, content, {operationId})`。operationId = 公司目录哈希 + summaryId + content 的 SHA-256，相同内容重试复用官方幂等回执；返回 `confirmed`/`failed`/`uncertain`（官方 `partial`/未知映射为 uncertain），失败或不确定绝不写成已发送。工具不会绕过官方 store、不读取/保存任何 token/secret，也不写公司台账。已被接纳的聊天需 owner 先将机器人加入允许的内部群并产生一次被接纳消息；`im-info` 标为 `observe_only` 的群拒绝发送。
 
 ## 这个仓库怎么支撑双机同步
 

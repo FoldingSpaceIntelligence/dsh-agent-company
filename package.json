@@ -42,6 +42,7 @@
     "portable.js",
     "context-network.js",
     "feishu-bindings.js",
+    "im-messages.js",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
