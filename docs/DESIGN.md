@@ -1,26 +1,26 @@
-# v1.37.0 设计：团队、效率部、Agent Context Hub
+# v1.38.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
 
-## 飞书统一通信（v1.37.0）
+## 飞书统一通信（v1.38.0）
 
 - 身份分层：`dsh-feishu` 的飞书用户账号是共享的**身份授权**，由官方插件通过 `connectorAccounts` 完成 sign-in；`ctx.imConnector` 管理的机器人是每家公司独立的**应用身份**，由官方 Lark 平台 `provision` 完成扫码创建并把密钥留在官方凭据记录。公司插件不实现 OAuth 或机器人注册，不接收 App Secret。
 - 管理入口在「统一上下文 → 飞书通信」：账号卡可发起登录，机器人卡可输入名称扫码创建/取消/绑定/解绑/检查，与已有机器人绑定并列；创建成功自动绑定公司。状态卡只展示安全字段（账号名/共享数，机器人标签/脱敏 App ID/运行态/检查结果）。
 - 实时传播复用 DSH 官方 `ctx.im`：`dsh-im-bundle` 的机器人适配器是唯一长连接。`im-routing.js` 作为 `im/message` waterfall 监听器，仅匹配启用路由的绑定公司：用 `imConnector.get(botId).satoriId` 对 `message.chat.bot` 校验；只认 `via:'platform'`、发送者非自身且 `addressed` 的消息；对暂停/交接/停用自动运行的 company 返回 `next()`。成功调用 `sessionController.prompt` 唤醒该公司的当前合伙人会话，稳定 requestId 去重并返回 `{kind:'handled',by:'agent-company',sessions:[...]}`；异常只记安全错误、不改绑或吞掉其他监听器。
 - 出站：`company_feishu_reply` 只允许当前公司会话且该校已启用的绑定机器人使用；`chat` 与可选 `message` key 必须属于绑定 bot 的 `satoriId|...`，文本长度上限 12k；调用 `ctx.im.send(chat, markdownFragment, {quote})`，只有 `confirmed`/`partial` 才报告成功。不写入对话正文到公司台账/日志。
-- 绑定/路由文件仍只在本机，新增 `route:{enabled,updatedAt}` 白名单字段；解绑/更换 bot 清 route，创建或更换 bot 前要求 route 已关闭。旧全局 lark-cli 单实例桥只作兼容折叠区：启用官方路由时若其目标正是同 company partner，自动 `enabled=false` 并 refresh，防重复投递。旧的 `company_im_setup` 保留但只描述 legacy path。
+- 绑定/路由文件仍只在本机，新增 `route:{enabled,updatedAt}` 白名单字段；解绑/更换 bot 清 route，创建或更换 bot 前要求 route 已关闭。v1.38.0 已彻底移除旧全局 lark-cli 单实例桥：不启动旧运行时、不暴露折叠 UI/`company_im_setup`、旧 action 无 lark-cli 回退；遗留 `feishu-live.json` 不读取/阻断/改写。`im-live.js` 仅保留只读账号/CLI 状态助手。
 - **入站所有权与三条边界**：官方 IM 的接收、去重、消息存储、托管 dispatcher 会话全部由 `dsh-im` 负责；`dsh-im-connector` 已把每个官方 bot 的 `access` 通过 `ctx.im.sources.provide` 注册为接纳规则，并把 `dispatch` 的 `cwd` 用于托管会话目录。agent-company 不再自建长连接或消费 lark-cli 事件，只在官方 dispatcher 前加一个 `im/message` 外层守卫：消息的 `source.id` 必须是 `im-connector:<已绑定botId>`、bot 必须是该公司的绑定机器人、`access.chats` 非空且包含当前 chat、`access.users` 允许发送者、`dispatch.cwd === 公司目录`、公司运行中且旧 `feishu-live.json` 未启用；否则返回 ignored 并写脱敏审计。未绑定且没有公司 dispatch 的其他 bot 原样交给 `next()`，不干扰其他插件；dispatch.cwd 落在公司根目录却无绑定的 bot 直接阻断。该守卫不把消息投递到 `company.partner.sessionId`，也不声称实现了这种投递；官方 dispatcher 在 `im:dispatcher:<source id>` 托管会话中按 bot 独立运行。
-- **入口与不静默改写**：owner 可在官方 Bots 页编辑分派与允许聊天，或调用 owner-only `feishu_inbound_enable`（可传 `agentPreset/provider/model/chats`、`cwd` 固定为公司目录、`writable=true`、公司边界 prompt）与 `feishu_inbound_disable`（只移除 dispatch）。动作只改官方 `ctx.imConnector` 的 bot.access（不复制/不保存凭据、不改公司台账）；旧桥启用时启用动作返回 409 且不做任何修改，旧 `feishu-live.json` 永远不被自动迁移/改写。
+- **入口与不静默改写**：owner 可在官方 Bots 页编辑分派与允许聊天，或调用 owner-only `feishu_inbound_enable`（可传 `agentPreset/provider/model/chats`、`cwd` 固定为公司目录、`writable=true`、公司边界 prompt）与 `feishu_inbound_disable`（只移除 dispatch）。动作只改官方 `ctx.imConnector` 的 bot.access（不复制/不保存凭据、不改公司台账）；官方托管分派与公司直连路由互斥；v1.38.0 起遗留 `feishu-live.json` 不再阻断或影响任何新路径。
 - **出站**：`company_im_notify` 工具在 `index.js` 内确定调用方所属公司（companyForAgent 的绑定会话或公司目录 fallback），拒绝暂停/交接公司；校验 summaryId/chatId/content（长度、控制字符、凭据/验证码模式），只允许本公司已绑定且运行的官方机器人；以官方机器人 `access.chats`（必须非空）为唯一允许列表，空列表拒绝（因为官方空表示全放行），`observe_only` 群拒绝；要求 `im.chat(chatKey)` 已接纳且 bot 一致，调用 `ctx.im.send(chatKey, content, {operationId})`（不传 session，host-originated；这是官方文档说明的只读准入 gate 路径）。operationId 由公司路径哈希 + summaryId + content SHA 生成；官方回执 `confirmed` → confirmed；`failed` → failed；`partial/uncertain/未知/异常` → uncertain。返回结构含 status/operationId/summary，不被拒绝内容回显；不读/写 token 或 company.json。鉴权/幂等/接纳由官方存储负责，不绕过私有 store API。
-- **测试边界**：自动化测试以 mock `ctx.im`/`ctx.imConnector`/`im/message` 事件验证路由、来源/目录/允许聊天/发送者、旧桥阻断、空 chats、未接纳、observe_only、confirmed/failed/uncertain/partial/throw、同 operationId 只发布一次与失败不写成功；未运行真实飞书群 E2E（无真实登录/绑定/群消息），留待用户更新到 v1.36.0、绑定官方机器人并另行授权后独立验证。
+- **测试边界**：自动化测试以 mock `ctx.im`/`ctx.imConnector`/`im/message` 事件验证路由、来源/目录/允许聊天/发送者、遗留配置不再阻断、空 chats、未接纳、observe_only、confirmed/failed/uncertain/partial/throw、同 operationId 只发布一次与失败不写成功；未运行真实飞书群 E2E（无真实登录/绑定/群消息），留待用户更新到 v1.36.0、绑定官方机器人并另行授权后独立验证。
 
-- **两种官方入站模式与优先级（合并实现）**：公司可在面板开启 `feishu_enable` → `route.enabled=true`，此时同一 `im/message` 守卫在通过机器人/公司/source 校验后放行给后面的 `im-routing`，直接唤醒公司当前合伙人会话并可用 `company_feishu_reply` 回复；官方 `access.dispatch` 可以留空，沿用本公司官方机器人的长连接。若不启用公司直连路由，则可使用 `feishu_inbound_enable` 配置官方托管分派会话（`dispatch.cwd` 固定公司目录，要求非空 chats，`company_im_notify` 出站摘要仍可用）。公司直连路由优先；旧 `feishu_enable` 兼容单桥在公司直连路由启用时只停同会话，旧桥存在不妨碍其他公司的直连路由。
+- **两种官方入站模式与优先级（合并实现）**：公司可在面板开启 `feishu_enable` → `route.enabled=true`，此时同一 `im/message` 守卫在通过机器人/公司/source 校验后放行给后面的 `im-routing`，直接唤醒公司当前合伙人会话并可用 `company_feishu_reply` 回复；官方 `access.dispatch` 可以留空，沿用本公司官方机器人的长连接。若不启用公司直连路由，则可使用 `feishu_inbound_enable` 配置官方托管分派会话（`dispatch.cwd` 固定公司目录，要求非空 chats，`company_im_notify` 出站摘要仍可用）。公司直连路由优先；旧桥已移除，公司直连路由始终只走官方 IM 服务。
 
 
 ## 飞书公司绑定（v1.35.0）
 
 - 用户账号与机器人是两层官方能力：`dsh-feishu` 管理一个官方默认用户账号（多公司可共享引用，令牌/CLI 配置不进智能公司）；`dsh-im-bundle` 的 `ctx.imConnector` 管理多台独立机器人（每机器人在 DSH 凭据存储有独立密钥）。
-- 智能公司只在 `~/.dsh/agent-company/feishu-bindings.json`（0600，白名单字段、原子替换）保存每公司的 `account:{accountRef,boundAt}` 与 `bot:{botId,label,boundAt}`。`botId` 全局独占，冲突 409；解绑不影响其他公司、不退出共享账号、不删除或停用官方机器人。旧 `feishu-live.json` 单例桥保留兼容，不再作为多公司绑定模型。
+- 智能公司只在 `~/.dsh/agent-company/feishu-bindings.json`（0600，白名单字段、原子替换）保存每公司的 `account:{accountRef,boundAt}` 与 `bot:{botId,label,boundAt}`。`botId` 全局独占，冲突 409；解绑不影响其他公司、不退出共享账号、不删除或停用官方机器人。v1.38.0 起旧 `feishu-live.json` 单例桥已移除，不再作为多公司绑定模型。
 - `GET /company/feishu-bindings?dir=` 与管理动作 `feishu_account_bind`、`feishu_account_unbind`、`feishu_bot_bind`、`feishu_bot_unbind` 全部 owner-only；读取账号只调用现有只读 `getFeishuAuthStatus` 并只返回脱敏状态；机器人读取只调用 `ctx.imConnector.list/get/state/check`，只返回 `botId/label/masked appId/state/readiness`。接口和界面都不含 token/secret；绑定失败不会写 `company.json`。
 - 统一上下文「飞书通信」tab 的公司绑定区提供两个主动作「绑定飞书账号」「绑定机器人」，并展示共享公司数、共享账号影响警示、机器人状态与就绪检查；账号未验证时禁止绑定并指引去官方插件页；无可用机器人/无 IM bundle 时禁用选择并说明。缺 `ctx.imConnector` 或 `getFeishuAuthStatus` 不可用只降级本区功能，不影响其他页面。
 - v1.36.0 已补上官方 `im/message` 入站路由与 `company_feishu_reply` 出站回复；仍不支持多个不同用户账号槽，账号为官方默认账号的共享引用。
@@ -155,7 +155,7 @@
 - 标题旁固定显示前端版本。后台 `/company/state` 同报插件版本，不一致提示重载；不靠版本号替代实际代码核验。
 - 只有本人可从面板提交本次问答；工具只读核对，不代答。审批权限、收件人绑定、外发权限不随并行设计或公司包扩大。
 
-## v1.3.0 · IM 对接属于公司插件（v1.36.0 起为旧版兼容）
+## v1.3.0 · IM 对接属于公司插件（v1.38.0 已移除）
 
 - 新增内置 `company_im_setup` 与可重载运行时（`im-live.js`）：在插件内保存授权可用状态、选择唤醒会话、设置可触发内部群、查看长连接健康状态；配置在 `~/.dsh/agent-company/feishu-live.json`（也可用环境变量 `DSH_AGENT_COMPANY_FEISHU_CONFIG` 指向其他本机路径）。
 - 优先复用 DSH 飞书插件的 lark-cli 登录与现有机器人，不把应用密钥或访问令牌写入公司目录/插件包，也不自动邀请机器人或改群权限。30 分钟群巡看仍为离线及其他群兜底。

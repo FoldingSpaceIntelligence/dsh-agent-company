@@ -1,4 +1,4 @@
-# Agent 公司 v1.37.0
+# Agent 公司 v1.38.0
 
 把一个 DSH 公司变成一个可暂停、可交接、持续运行的并行团队：业务合伙人、效率部合伙人与三个常驻岗位各有独立会话，共用公司目录和台账。侧栏「智能公司」可查看、审批和暂停；详细组织与效率口径见 [DESIGN.md](DESIGN.md)。
 
@@ -24,7 +24,7 @@
 - **Agent 公司实际能力**：基模 × 工具 × 数据资产 × 反馈保真度 × 已验证迭代次数（证实或证伪且有非占位证据的去重条数）。四项自评为 0–5，缺评待评，真实零保留，结果不是百分制。能力指数与基建成熟度不混为一个指标。
 - 详细量表、验证边界和优先级规则见 [DESIGN.md](DESIGN.md)；经营表格式见 [REVIEW.md](REVIEW.md)。成员用 `company_efficiency_update` 更新四项自评或登记脱敏实测；`company_iteration` 记录实验。
 - 效率部只保留运营效率、AI 基建完善度和实际能力评分；经营命脉/业务复盘属于其他经营流程，不在效率部内展示或据此排序。
-- 侧栏标题旁显示 `v1.37.0`，后台清单同报版本，不一致时提示重载。侧栏「智能公司」全天显示：展开「待审批 N」，折叠红点；回复后待回传的事项不算待审批。
+- 侧栏标题旁显示 `v1.38.0`，后台清单同报版本，不一致时提示重载。侧栏「智能公司」全天显示：展开「待审批 N」，折叠红点；回复后待回传的事项不算待审批。
 
 ## 手动检查与更新（v1.5.0）
 
@@ -33,6 +33,7 @@
 - 其他安装方式（例如 `link:`、npm 或本地 tarball）不能使用内置自动更新时，面板会说明原因，可改用 DSH 插件页或重新从索引安装。更新索引地址可用配置 `updateIndexUrl` 覆盖，超时用 `updateTimeoutMs`（毫秒，默认 12000）；更新结果写入 `~/.dsh/agent-company/update-status.json`（只含版本、时间和脱敏错误信息）。
 - v1.5.1 是完整更新链路的实测版本：在 DSH 0.3.0-rc.1 上从 v1.5.0 的固定提交安装点击「检查更新」→「更新到 v1.5.1」并成功重载。v1.5.0 是首个公开发行版，两版代码路径相同。
 - v1.5.2：仓库与发布索引正式迁到 **FoldingSpace Intelligence** 组织（`https://github.com/FoldingSpaceIntelligence/dsh-agent-company`），默认更新源也改为组织仓库。此前从旧个人仓库安装的 v1.5.1 包名与 Git 来源均不同，不能直接站内升级到本版，需按 README 从组织仓库的索引重新安装一次；此后继续用面板按钮更新。
+- v1.38.0：**移除旧版全局飞书实时桥**。删除旧折叠 UI、`feishuRuntime` 自动启动、`company_im_setup` 工具、旧 `feishu_enable/disable` 的 lark-cli 回退、旧 `feishu-live.json` 阻断与旧消息审批提示；`im-live.js` 只保留只读账号/CLI 状态助手。现在只剩统一上下文中的官方新通信：账号登录、机器人扫码创建/绑定、实时路由、`company_feishu_reply`、官方托管分派与 `company_im_notify`。修复两张通信卡片仍用三列网格导致右侧空白：绑定区改为两列并保留窄屏单列。状态卡补齐「实时路由」中文/英文标签（不再显示 `im.route`），完整重载后旧实时桥进程不再启动。
 - v1.37.0：在已发布的 v1.36.0 官方托管分派 / `company_im_notify` 守卫与出站摘要基础上，飞书通信升级为**统一上下文内的公司通信管理**。①账号：新增面板内「登录 / 重新授权飞书」，调用 DSH 官方 `connectorAccounts.start('@deepseek-ai/dsh-feishu','sign-in')`，不自建 OAuth；同账号继续可共享给多家公司。②机器人：新增「扫码创建飞书机器人」，调用官方 `imConnector.provision` 的 lark 平台，面板显示官方创建链接与确认码，支持取消；成功后自动绑定当前公司，失败或取消不绑定。③公司直连实时路由：新增 `im-routing.js` 监听 DSH 官方 `im/message`，仅处理本公司绑定机器人（以 `botId → satoriId` 校验）收到的、发送者非自身的、已 addressed 的消息，路由给当前合伙人会话；为合伙人新增 `company_feishu_reply`，只能对已启用路由公司自己的、官方已接纳的会话引用回复，不暴露 secret。v1.36 的官方托管分派仍可选，公司直连路由启用时优先；共享同一官方长连接。④绑定文件新增每公司 `route:{enabled,updatedAt}`；换机器人/解绑清除路由，启用路由前须关闭旧路由，创建或更换机器人也须先关闭路由；官方托管分派与公司直连路由互斥。启用公司直连路由时自动停用同一会话的旧 lark-cli 全局桥。旧版界面/接口保留在折叠的兼容区。新增面板状态明确区分「飞书账号（共享）」「公司机器人（唯一）」「实时路由（官方长连接）」。
 - v1.36.0 · 官方托管分派与出站摘要：1) 入站：`im/message` 外层守卫 `handleImMessage`（`ctx.on('im/message')`）在官方托管 dispatcher 之前工作。仅放行本公司绑定的官方 `botId`（`source.id === im-connector:<botId>` 且 `source.bot === satoriId`）、`platform==='lark'`、owner 明确配置的 `access.chats`（空列表不放行）与 `access.users`、`access.dispatch.cwd === 公司目录`、公司运行中且旧 `feishu-live.json` 未启用；其他消息返回 ignored 并写入 `~/.dsh/agent-company/feishu-routing-audit.jsonl`（0600，只存原因和哈希 id，不含正文/发送者原文）。未绑定的其他 bot 不拦截；但若其 dispatch.cwd 指向公司根目录则阻断（必须绑定）。不唤醒 `company.partner.sessionId`，由官方 dsh-im 托管分派会话处理；旧单例桥启用时新入站阻断，不自动迁移/修改旧记录。新增 owner-only 动作 `feishu_inbound_enable`（可传 `agentPreset`、`provider`、`model`、`chats`；同时设置 cwd=公司目录、writable=true、公司边界 prompt）与 `feishu_inbound_disable`（移除 dispatch，保留 chats/users），并更新官方 `ctx.imConnector.update(botId,{access})`；状态返回 `inbound` 与 `legacyBridge`。2) 出站新增工具 `company_im_notify`（`im-messages.js` 纯校验/幂等键/结果归类）：公司会话或公司目录内会话调用；拒绝未绑定/非运行 bot、非本公司允许聊天、不在本公司范围、未接纳聊天、空 chats、`observe_only` 群、缺失 IM 服务、疑似凭据/验证码内容；经官方 `ctx.im.send(chatKey, content, {operationId})` 发送，operationId=`agent-company-im-notify:<companyHash16>:<summaryId>:<sha256(content)前24>`；confirmed/failed/uncertain（partial/未知→uncertain）且失败/不确定绝不写成功；不回显被拒内容。3) 统一上下文飞书 tab 机器人卡新增官方托管分派状态/旧桥阻断提示；中英文案；`feishuBindings`/`company_im_notify` 测试覆盖同账号两公司独立路由、跨公司聊天/来源/目录拒绝、未绑定/旧桥阻断、审计脱敏、confirmed/failed/uncertain/partial/throw、同 operationId 幂等只发布一次、未接纳/空 chats/observe_only/缺服务/越权拒绝。全量测试通过并发布。**边界**：真实登录/机器人绑定/群 E2E 未做（需用户更新到 v1.36.0、在面板绑定、官方机器人配置后另行验证）；本版不支持多用户账号槽；旧实时桥仍是旧兼容路径。发布后请用「检查更新 → 更新到 v1.36.0」升级。
 - v1.35.0：智能公司「统一上下文 → 飞书通信」新增按公司作用域的**飞书绑定**：`feishu-bindings.js` 在 `~/.dsh/agent-company/feishu-bindings.json`（0600，原子写，仅引用）保存公司→共享官方默认飞书用户账号引用 `feishu-user:default` 与公司→独立官方机器人 `botId`；不保存任何 token/App Secret/机器人密钥，不写入 `company.json`、导出包、日志或统一上下文。新增 owner-only `GET /company/feishu-bindings?dir=...` 与 `POST /company/action` 的 `feishu_account_bind`/`feishu_account_unbind`/`feishu_bot_bind`/`feishu_bot_unbind`：账号状态复用只读 `getFeishuAuthStatus`（需官方默认账号已授权且已验证），机器人列表/状态/可选 `check=1` 就绪检查复用 `ctx.imConnector`；多个公司可共享同一账号引用；一个 `botId` 只能绑定一家公司，冲突返回 409 并提示已绑定公司；解绑只删本公司登记，不退出账号、不删官方机器人；未安装官方 IM bundle 时明确提示不崩溃。统一上下文飞书 tab 增加「公司飞书绑定（共享账号 + 独立机器人）」区：**绑定飞书账号**、**解绑账号登记**、**绑定机器人/更换机器人**、**解绑机器人**、**检查就绪**，显示共享公司数、机器人状态/就绪问题与官方创建/登录指引；中英文案；保留旧版全局实时桥兼容并仍标注为单例。测试覆盖绑定文件原子/0600/脱敏、共享账号、机器人独占冲突、owner 权限、缺失服务降级、UI 两动作。**边界**：本版只交付绑定与状态层；官方 IM dispatcher 入站与 `company_im_notify` 出站摘要留待后续版本；v1 不宣称支持多个不同飞书用户账号。发布后请用「检查更新 → 更新到 v1.35.0」升级。
@@ -96,10 +97,9 @@
 - 无 `schedule` 时自动续跑不可用，其余台账和面板功能可用；唤醒间隔下限 60 秒。用户中断的轮次不自动续跑。
 - 导出包只含脱敏台账和精选文档。异机需带可信且版本匹配的插件，恢复默认暂停、旧权限不沿用；详见 [MIGRATION.md](MIGRATION.md)。不得在两台机同时运行同一公司。
 
-## 内置 IM 对接（飞书优先，实时）
+## 官方 IM 通信（统一上下文 → 飞书通信）
 
-- `company_im_setup` 是公司插件的 IM 对接入口：`status` 检查飞书用户授权、机器人长连接与桥状态；`enable` 为当前会话开启实时触发；`disable` 暂停实时桥但保留授权与配置。
-- 安装并登录 DSH 的飞书插件后，在 DSH 插件页完成**一次**飞书授权即可；插件会使用同一 `lark-cli`。用户授权缺少 IM scope 时，状态会列出缺口，重新授权会一并申请所需权限。机器人事件的权限/长连接在飞书应用端一次性配置。
-- 实时桥通过 `lark-cli event consume im.message.receive_v1 --as bot` 接收 WebSocket 事件：同事私聊 deepseek-harness，或在已允许的内部群 @deepseek-harness，可即时通过 `sessionController.prompt` 唤醒目标会话；不依赖 30 分钟轮询。
-- 配置在 `~/.dsh/agent-company/feishu-live.json`（权限 600，只存路由 ID，不存任何密钥/令牌）；日志与去重状态同目录。`allowedGroupChatIds` 只填明确允许的内部群；其他群消息默认忽略。外部/混合群不会自动回复。
-- 保留的 30 分钟巡检是断线和未配置群消息的兜底；实时桥启用不代表所有群都覆盖。
+- 飞书账号、机器人与实时路由统一在「智能公司 → 统一上下文 → 飞书通信」管理。面板内可以发起 DSH 官方飞书登录/重新授权、扫码创建飞书机器人并自动绑定、绑定已有官方机器人和启停实时路由；不保存账号密码、App Secret 或机器人密钥。
+- 「飞书账号」是可共享给多家公司的用户授权；「机器人」是每家公司独立的应用身份，一个机器人只能绑定一家公司。实时路由使用 DSH 官方 IM 服务已有的机器人长连接，不启动第二个全局桥；只有本公司绑定机器人的直达消息会交给当前合伙人。
+- 官方托管分派（`feishu_inbound_enable/disable`）作为可选方式保留，与公司直连路由互斥且公司直连优先；`company_im_notify(summaryId, chatId, content)` 仍通过本公司绑定的官方机器人做幂等脱敏摘要出站。
+- 旧版 `company_im_setup`、全局 `lark-cli event consume`、`feishu-live.json` 运行时和旧折叠 UI 已在 v1.38.0 移除；遗留配置文件不再读取或改写。

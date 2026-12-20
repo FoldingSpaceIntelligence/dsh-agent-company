@@ -189,9 +189,9 @@ test('export/import HTTP round trip keeps the plan, milestones and task dates in
 test('unified context carries Feishu access instructions and keeps login and bot ownership in DSH plugins', async t => {
   const f = fixture(t)
   const output = await f.call('context')
-  for (const phrase of ['飞书接入（统一上下文 → 飞书通信）', 'DSH 的飞书插件提供', 'DSH 的机器人插件提供',
-    '插件 → 机器人 → 添加机器人', '扫码创建', '本插件只统一管理公司实时桥', '本插件不保存飞书账号密码或机器人凭据',
-    'company_im_setup(action="status|enable|disable")']) assert.ok(output.includes(phrase), phrase)
+  for (const phrase of ['飞书接入（统一上下文 → 飞书通信）', 'DSH 官方飞书插件的共享用户授权', '每家公司独立创建和绑定',
+    '扫码创建并自动绑定', '旧全局桥已移除', '官方托管分派', 'company_im_notify(summaryId, chatId, content)']) assert.ok(output.includes(phrase), phrase)
+  assert.equal(output.includes('company_im_setup'), false, 'the removed legacy bridge tool is no longer suggested')
 })
 
 test('curated company IM directory flows into unified context without raw chat ids or secrets', async t => {
@@ -1276,48 +1276,16 @@ test('concurrent position creation merges into the latest ledger without losing 
   assert.equal(f.prompts.length, 2)
 })
 
-test('Feishu panel switch refuses enable while paused and can disable while preserving routing config', async t => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'company-feishu-')))
-  const file = path.join(dir, 'feishu-live.json')
-  const old = process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG
-  fs.writeFileSync(file, JSON.stringify({ version: 1, enabled: true, lark_cli: path.join(dir, 'not-installed-lark-cli'), target_session_id: 'boss', allowed_group_chat_ids: ['oc-allowed'] }))
-  process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG = file
-  t.after(() => {
-    if (old === undefined) delete process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG
-    else process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG = old
-    fs.rmSync(dir, { recursive: true, force: true })
-  })
-  const f = fixture(t, { paused: true })
-  const denied = await f.api({ action: 'feishu_enable' })
+test('Feishu route control requires a bound official bot and the removed legacy bridge no longer provides a fallback', async t => {
+  const f = fixture(t)
+  const refused = await f.api({ action: 'feishu_enable' })
+  assert.equal(refused.status, 409)
+  assert.match(refused.data.error, /请先为本公司绑定或创建官方机器人/)
+  assert.equal((await f.api({ action: 'feishu_disable' }, 'guest')).status, 403)
+  const paused = fixture(t, { paused: true, autoContinue: true })
+  const denied = await paused.api({ action: 'feishu_enable' })
   assert.equal(denied.status, 409)
   assert.match(denied.data.error, /暂停/)
-  const off = await f.api({ action: 'feishu_disable' })
-  assert.equal(off.status, 200)
-  const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
-  assert.equal(saved.enabled, false)
-  assert.equal(saved.target_session_id, 'boss')
-  assert.deepEqual(saved.allowed_group_chat_ids, ['oc-allowed'])
-  assert.equal((await f.api({ action: 'feishu_disable' }, 'guest')).status, 403)
-})
-
-test('Feishu panel refuses to steal the live bridge from another company', async t => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'company-feishu-scope-')))
-  const file = path.join(dir, 'feishu-live.json')
-  const old = process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG
-  fs.writeFileSync(file, JSON.stringify({ version: 1, enabled: true, lark_cli: path.join(dir, 'not-installed-lark-cli'), target_session_id: 'other-company-partner', allowed_group_chat_ids: [] }))
-  process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG = file
-  t.after(() => {
-    if (old === undefined) delete process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG
-    else process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG = old
-    fs.rmSync(dir, { recursive: true, force: true })
-  })
-  const f = fixture(t, { paused: false, autoContinue: true })
-  const conflict = await f.api({ action: 'feishu_enable' })
-  assert.equal(conflict.status, 409)
-  assert.match(conflict.data.error, /另一个会话/)
-  const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
-  assert.equal(saved.enabled, true)
-  assert.equal(saved.target_session_id, 'other-company-partner')
 })
 
 test('Feishu account and bot bindings are per-company, sharable, conflict-safe and secret-free', async t => {
@@ -1510,7 +1478,7 @@ test('cancelling bot creation aborts the official flow without binding a bot', a
   assert.equal(after.data.bot.bound, false)
 })
 
-test('official live routing enables per company and retires the matching legacy bridge', async t => {
+test('official live routing enables per company and ignores leftover legacy config without touching it', async t => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'company-official-route-')))
   const legacyFile = path.join(dir, 'feishu-live.json')
   const old = process.env.DSH_AGENT_COMPANY_FEISHU_CONFIG
@@ -1537,7 +1505,7 @@ test('official live routing enables per company and retires the matching legacy 
   assert.equal(enabled.data.binding.bot.botId, bot.id)
   const savedRoute = JSON.parse(fs.readFileSync(path.join(f.root, 'feishu-bindings.json'), 'utf8'))
   assert.equal(Object.values(savedRoute.companies)[0].route.enabled, true)
-  assert.equal(JSON.parse(fs.readFileSync(legacyFile, 'utf8')).enabled, false, 'the old bridge for the same partner is no longer double-delivering')
+  assert.equal(JSON.parse(fs.readFileSync(legacyFile, 'utf8')).enabled, true, 'the removed legacy bridge config is neither read nor rewritten')
   let guardedNextCalls = 0
   const guarded = await f.hooks['im/message']({
     source: { id: `im-connector:${bot.id}`, bot: bot.satoriId }, bot: { id: bot.satoriId },
@@ -1619,7 +1587,7 @@ function twoCompanyFeishuFixture(t, authReady = true) {
   return { f, secondDir, bots }
 }
 
-test('official IM inbound guard only admits each company bound bot and allowed chat; legacy bridge blocks dual run', async t => {
+test('official IM inbound guard admits only each company bound bot and allowed chat and ignores removed legacy config', async t => {
   const { f, secondDir, bots } = twoCompanyFeishuFixture(t)
   assert.equal((await f.api({ action: 'feishu_account_bind' })).status, 200)
   assert.equal((await f.api({ action: 'feishu_account_bind' }, 'owner', '/company/action', secondDir)).status, 200)
@@ -1687,21 +1655,16 @@ test('official IM inbound guard only admits each company bound bot and allowed c
   const legacyFile = path.join(f.root, 'feishu-live.json')
   const legacy = { version: 1, enabled: true, lark_cli: '/bin/echo', target_session_id: 'session-legacy', allowed_group_chat_ids: ['oc_a'], allow_p2p: false, prompt_mode: 'queue', max_text_chars: 8000 }
   fs.writeFileSync(legacyFile, JSON.stringify(legacy))
-  assert.equal((await guard(eventFor(...A, 'oc_a'))).out.reason, 'legacy-bridge-active')
-  const blockedEnable = await f.api({ action: 'feishu_inbound_enable', agentPreset: 'default', provider: 'test', model: 'test-model', chats: ['oc_a'] })
-  assert.equal(blockedEnable.status, 409)
-  assert.match(blockedEnable.data.error, /旧版飞书实时桥/)
-  assert.deepEqual(JSON.parse(fs.readFileSync(legacyFile, 'utf8')), legacy, 'legacy live config is never auto-migrated or modified by the new inbound path')
-  fs.writeFileSync(legacyFile, JSON.stringify({ ...legacy, enabled: false }))
-  assert.equal((await guard(eventFor(...A, 'oc_a'))).nextCalls, 1, 'disabled legacy config no longer blocks the official path')
-  assert.equal(JSON.parse(fs.readFileSync(legacyFile, 'utf8')).enabled, false, 'legacy config is still untouched')
+  assert.equal((await guard(eventFor(...A, 'oc_a'))).nextCalls, 1, 'a leftover legacy config file no longer blocks or feeds the official path')
+  assert.deepEqual(JSON.parse(fs.readFileSync(legacyFile, 'utf8')), legacy, 'the removed legacy config is never read, migrated or modified')
+  const enabledAgain = await f.api({ action: 'feishu_inbound_enable', agentPreset: 'default', provider: 'test', model: 'test-model', chats: ['oc_a'] })
+  assert.equal(enabledAgain.status, 200, 'legacy config presence does not block official hosted dispatch')
 
   const paused = await f.api({ action: 'pause' })
   assert.equal(paused.status, 200)
   assert.equal((await guard(eventFor(...A, 'oc_a'))).out.reason, 'company-inactive')
   const audit = fs.readFileSync(path.join(f.root, 'feishu-routing-audit.jsonl'), 'utf8')
   assert.match(audit, /chat-not-allowed/)
-  assert.match(audit, /legacy-bridge-active/)
   assert.match(audit, /bot-unbound-company-dispatcher/)
   assert.equal(audit.includes('oc_a'), false, 'audit hashes chat ids instead of storing them')
   assert.equal(audit.includes('ou_sender_private') || audit.includes('秘密原文'), false, 'audit contains no sender id or message text')

@@ -15,7 +15,7 @@ import { packCompany, readPack, restoreCompany } from './portable.js'
 import { parallel, provision, seed, templateName, verifyTeam, roleIdForSession, sessionIdForOwner, hasEfficiencyMaintenanceAccess, PLUGIN_REPOSITORY_URL, EFFICIENCY_OWNER, EFFICIENCY_PARTNER_NAME, EFFICIENCY_RESPONSIBILITY, EFFICIENCY_MAINTENANCE_PRESET, EFFICIENCY_MAINTENANCE_SCOPES } from './team.js'
 import { recordAudit, tracks, labBrief, proof } from './efficiency.js'
 import manifest from './package.json' with {type:'json'}
-import { createFeishuRuntime, findLarkCli, getFeishuAuthStatus, loadLiveConfig, resolveLiveConfigPath, saveLiveConfig, DEFAULT_LIVE_CONFIG_PATH } from './im-live.js'
+import { findLarkCli, getFeishuAuthStatus } from './im-live.js'
 import { createOfficialImRuntime } from './im-routing.js'
 import { detectAction, actionLabel, localRoute, dispatchDue, pendingFor } from './owner-action.js'
 import { scopes, fixedBoundary, policyOf, reviewTime, operatingBrief, decisionKey, linkFlow, flowFields, contextSections, sectionIndex, companyBrain, brainBrief, resourceLibrary, resourceBrief, normalizeImInfo, imInfoBrief } from './operations.js'
@@ -53,12 +53,10 @@ const ANSWER_OUTPUT_SCHEMA = {
 }
 const FEISHU_CONTEXT = [
   '飞书接入（统一上下文 → 飞书通信）：',
-  '- 用户授权由 DSH 的飞书插件提供：打开 DSH「插件 → 飞书」登录并授权飞书用户。',
-  '- 机器人由 DSH 的机器人插件提供：在「插件 → 机器人 → 添加机器人」选择飞书 / Lark →「扫码创建」，一次批准消息、事件、回调及所需权限。',
-  '- 本插件只统一管理公司实时桥：公司运行中在此页查看状态并开启或关闭；开启需用户已授权、机器人就绪且没有被其他公司占用。本插件不保存飞书账号密码或机器人凭据。',
-  '- 可用 company_im_setup(action="status|enable|disable") 检查或管理实时桥。',
-  '- 公司飞书绑定 v1.35+：统一上下文「飞书通信」可绑定共享官方默认账号引用与本公司独立官方机器人；账号登录与机器人创建/密钥仍由 DSH 官方插件保管，本插件只存引用。',
-  '- 消息层 v1.36：入站由官方 dsh-im 托管分派处理（每公司独立托管会话、cwd=公司目录），不唤醒现有合伙人会话；旧 feishu-live.json 启用时新入站路径被阻断，系统不自动迁移或双跑。',
+  '- 飞书账号：DSH 官方飞书插件的共享用户授权；在公司面板点击登录 / 重新授权即可发起官方流程，多家公司可共享同一个用户账号。',
+  '- 机器人：DSH 官方 IM 机器人，每家公司独立创建和绑定，一个机器人只属于一家公司；可在公司面板填写名称扫码创建并自动绑定，凭据由官方凭据存储保管。',
+  '- 实时路由：绑定机器人运行中后可在面板开启；由官方 IM 服务的长连接收消息，本插件只把本公司绑定机器人的直达消息交给当前合伙人，旧全局桥已移除。',
+  '- 公司直连路由优先；也可用 feishu_inbound_enable 配置官方托管分派会话，二者互斥。',
   '- 出站摘要用 company_im_notify(summaryId, chatId, content)：仅当本公司已绑定官方机器人、chatId 在官方机器人 access.chats 中且已被官方接纳，经官方 ctx.im.send 幂等发送；返回 confirmed/failed/uncertain，失败或不确定绝不能写成已发送。',
 ].join('\n')
 
@@ -260,14 +258,12 @@ export function apply(ctx, config) {
   const updateOptions = resolveUpdateOptions(config)
   const contextNetwork = createContextNetwork({ credentialsFile: contextNetworkFile(config) })
   const bindingsPath = feishuBindingsFile(config)
-  const legacyLiveConfigPath = resolveLiveConfigPath(typeof config?.feishuLegacyConfigFile === 'string' ? config.feishuLegacyConfigFile : '')
   const imAuditPath = typeof config?.feishuRoutingAuditFile === 'string' && config.feishuRoutingAuditFile.trim()
     ? path.resolve(config.feishuRoutingAuditFile.trim())
     : path.join(path.dirname(bindingsPath), 'feishu-routing-audit.jsonl')
   const getFeishuAccountStatus = typeof config?.feishuAuthStatus === 'function'
     ? config.feishuAuthStatus
     : async () => getFeishuAuthStatus(findLarkCli())
-  let feishuRuntime = null
   let officialImRuntime = null
   let feishuProvision = null
   let updateInFlight = false
@@ -1014,13 +1010,6 @@ export function apply(ctx, config) {
     return feishuProvisionView()
   }
 
-  function legacyBridgeInfo() {
-    const present = fs.existsSync(legacyLiveConfigPath)
-    let active = false
-    if (present) active = Boolean(loadLiveConfig(legacyLiveConfigPath))
-    return { present, active }
-  }
-
   function auditImRouting(reason, details = {}) {
     try {
       const dir = path.dirname(imAuditPath)
@@ -1086,11 +1075,9 @@ export function apply(ctx, config) {
     const current = availableBots.find(bot => bot.id === boundBot?.botId)
     const boundAccess = boundOfficial?.access || null
     const boundDispatch = boundAccess?.dispatch || null
-    const legacyBridge = legacyBridgeInfo()
     return {
       dir,
       capabilities: { imBundle: Boolean(imConnector), imError, accountActions: typeof ctx.get('connectorAccounts')?.start === 'function' },
-      legacyBridge,
       account: {
         bound: Boolean(accountRef),
         accountRef,
@@ -1113,8 +1100,7 @@ export function apply(ctx, config) {
         allowedChatCount: Array.isArray(boundAccess?.chats) ? boundAccess.chats.length : 0,
         writable: boundAccess?.writable === true,
         cwdMatches: Boolean(boundDispatch?.cwd && path.resolve(String(boundDispatch.cwd)) === dir),
-        blockedByLegacy: legacyBridge.active,
-      } : { configured: false, allowedChatCount: 0, writable: false, cwdMatches: false, blockedByLegacy: legacyBridge.active },
+      } : { configured: false, allowedChatCount: 0, writable: false, cwdMatches: false },
       availableBots,
       route: {
         enabled: record?.route?.enabled === true,
@@ -1174,7 +1160,6 @@ export function apply(ctx, config) {
     // active/session/addressed checks. Do not require hosted dispatch fields
     // or let the unrelated legacy global bridge block this per-company path.
     if (record.route?.enabled === true) return next()
-    if (legacyBridgeInfo().active) return ignore('legacy-bridge-active')
     const access = official.access || {}
     const dispatch = access.dispatch
     if (!dispatch) return ignore('dispatcher-not-configured')
@@ -1188,73 +1173,30 @@ export function apply(ctx, config) {
   }
   ctx.on('im/message', handleImMessage)
 
-  async function setFeishuBridge(action, company) {
+  async function setCompanyFeishuRoute(action, company) {
     const sessionId = company?.partner?.sessionId
     const dir = path.resolve(company.dir)
     const bindings = loadBindings(bindingsPath)
     const record = bindingFor(bindings, dir)
-    const configPath = resolveLiveConfigPath()
-    let existing = null
-    try { existing = JSON.parse(fs.readFileSync(configPath, 'utf8')) } catch { /* first setup */ }
-    if (action === 'feishu_disable' && record?.route?.enabled === true) {
+    if (!record?.bot?.botId) return { ok: false, status: 409, error: '请先为本公司绑定或创建官方机器人，再管理实时路由。' }
+    if (action === 'feishu_disable') {
+      if (record.route?.enabled !== true) return { ok: true, mode: 'official', binding: await feishuBindingStatus(company) }
       const result = setBotRoute(bindings, dir, false)
       saveBindings(result.data, bindingsPath)
-      return { ok: true, mode: 'official', binding: await feishuBindingStatus(company), runtime: feishuRuntime?.status() || null }
+      return { ok: true, mode: 'official', binding: await feishuBindingStatus(company) }
     }
-    if (action === 'feishu_enable' && record?.bot?.botId) {
-      const imConnector = ctx.get('imConnector')
-      if (!imConnector || typeof imConnector.get !== 'function') {
-        return { ok: false, status: 409, error: 'DSH 官方 IM 机器人服务不可用，请启用 @deepseek-ai/dsh-im-bundle 后再开启实时路由。' }
-      }
-      let bot = null
-      try { bot = await Promise.resolve(imConnector.get(record.bot.botId)) } catch { bot = null }
-      if (!bot) return { ok: false, status: 409, error: '本公司绑定的机器人在 DSH 官方 IM 服务中不存在，请重新绑定后再开启实时路由。' }
-      if (!/^session-[\w-]+$/.test(sessionId || '')) return { ok: false, status: 409, error: '公司还没有绑定可唤醒的合伙人会话，无法开启飞书实时路由。' }
-      const result = setBotRoute(bindings, dir, true)
-      saveBindings(result.data, bindingsPath)
-      // The official IM host keeps the bot connection alive. If the old
-      // single-company lark-cli bridge was serving this same partner, retire
-      // it now so one message can never be delivered twice.
-      if (existing?.enabled === true && existing.target_session_id === sessionId) {
-        existing.enabled = false
-        existing.updated_at = nowIso()
-        saveLiveConfig(existing, configPath)
-        feishuRuntime?.refresh()
-      }
-      return { ok: true, mode: 'official', binding: await feishuBindingStatus(company), runtime: feishuRuntime?.status() || null }
+    const imConnector = ctx.get('imConnector')
+    if (!imConnector || typeof imConnector.get !== 'function') {
+      return { ok: false, status: 409, error: 'DSH 官方 IM 机器人服务不可用，请启用 @deepseek-ai/dsh-im-bundle 后再开启实时路由。' }
     }
-    if (action === 'feishu_disable') {
-      if (existing) {
-        existing.enabled = false
-        existing.updated_at = nowIso()
-        saveLiveConfig(existing, configPath)
-      }
-      feishuRuntime?.refresh()
-      return { ok: true, mode: 'legacy', runtime: feishuRuntime?.status() || null }
-    }
-    if (existing?.enabled === true && existing.target_session_id && existing.target_session_id !== sessionId) {
-      return { ok: false, status: 409, error: '飞书实时桥当前正在服务另一个会话。请先到对应公司的「飞书通信」标签关闭实时桥，再为本公司开启，避免消息投递到错误的合伙人。' }
-    }
-    const cli = findLarkCli(existing?.lark_cli || '')
-    if (!cli) return { ok: false, status: 409, error: '未找到飞书的 lark-cli。请先在 DSH「插件 → 飞书」完成用户登录，并在「插件 → 机器人」接入飞书 / Lark 机器人。' }
-    const auth = await getFeishuAuthStatus(cli)
-    if (!auth.authorized) return { ok: false, status: 409, error: '请先在 DSH「插件 → 飞书」完成用户登录授权，再点击开启实时桥。' }
-    if (!auth.botReady) return { ok: false, status: 409, error: '飞书机器人尚未就绪。请在 DSH「插件 → 机器人」添加飞书 / Lark 机器人并完成扫码创建。' }
-    if (!/^session-[\w-]+$/.test(sessionId || '')) return { ok: false, status: 409, error: '公司还没有绑定可唤醒的合伙人会话，无法开启飞书实时桥。' }
-    const baseDir = path.dirname(configPath)
-    const next = {
-      version: 1, enabled: true, lark_cli: cli, target_session_id: sessionId,
-      allowed_group_chat_ids: Array.isArray(existing?.allowed_group_chat_ids) ? existing.allowed_group_chat_ids : [],
-      allow_p2p: existing?.allow_p2p !== false, self_user_id: auth.userOpenId || existing?.self_user_id || '',
-      prompt_mode: existing?.prompt_mode || 'queue', max_text_chars: existing?.max_text_chars || 8000,
-      state_file: existing?.state_file || path.join(baseDir, 'feishu-live-state.json'),
-      log_file: existing?.log_file || path.join(baseDir, 'feishu-live.log'),
-      updated_at: nowIso(),
-    }
-    saveLiveConfig(next, configPath)
-    feishuRuntime?.refresh()
-    await new Promise(resolve => setTimeout(resolve, 1200))
-    return { ok: true, mode: 'legacy', runtime: feishuRuntime?.status() || null }
+    let bot = null
+    try { bot = await Promise.resolve(imConnector.get(record.bot.botId)) } catch { bot = null }
+    if (!bot) return { ok: false, status: 409, error: '本公司绑定的机器人在 DSH 官方 IM 服务中不存在，请重新绑定后再开启实时路由。' }
+    if (bot.enabled === false) return { ok: false, status: 409, error: '本公司绑定的官方机器人已停用，请先在 DSH 机器人页启用。' }
+    if (!/^session-[\w-]+$/.test(sessionId || '')) return { ok: false, status: 409, error: '公司还没有绑定可唤醒的合伙人会话，无法开启飞书实时路由。' }
+    const result = setBotRoute(bindings, dir, true)
+    saveBindings(result.data, bindingsPath)
+    return { ok: true, mode: 'official', binding: await feishuBindingStatus(company) }
   }
 
   function companyOwnedSchedule(item) {
@@ -2585,20 +2527,10 @@ export function apply(ctx, config) {
         const dir = (() => { try { return new URL(String(request.url || ''), 'http://localhost').searchParams.get('dir') || '' } catch { return '' } })()
         const company = dir && insideCompaniesRoot(dir) ? listCompanies().find(entry => entry.dir === path.resolve(dir)) : null
         const directory = company ? readImInfo(company.dir) : null
-        const cli = findLarkCli()
-        const auth = await getFeishuAuthStatus(cli)
-        const live = loadLiveConfig(resolveLiveConfigPath())
         sendJson(response, 200, {
-          ok: true, auth, runtime: feishuRuntime?.status() || null,
-          directory,
-          groups: Array.isArray(live?.allowed_group_chat_ids) ? live.allowed_group_chat_ids.map(id => {
-            const known = directory?.channels.find(channel => channel.chatId === id)
-            return { name: known?.name || String(id), mode: known?.mode || 'allowed', work: known?.work || '' }
-          }) : [],
+          ok: true, directory,
           docs: [
             { name: 'Plugin details', path: 'docs/DETAIL.md' },
-            { name: 'Feishu live bridge config', path: '~/.dsh/agent-company/feishu-live.json' },
-            { name: 'Feishu live bridge log', path: '~/.dsh/agent-company/feishu-live.log' },
           ],
         })
       } catch (error) { sendJson(response, 500, { ok: false, error: String(error?.message || error) }) }
@@ -2811,9 +2743,6 @@ export function apply(ctx, config) {
           if (record.route?.enabled === true) {
             return sendJson(response, 409, { ok: false, error: '本公司实时路由已开启，消息已直接唤醒当前合伙人；请先关闭实时路由，再切换到官方托管分派。' })
           }
-          if (legacyBridgeInfo().active) {
-            return sendJson(response, 409, { ok: false, error: '旧版飞书实时桥仍在运行；请先停用旧桥，再启用官方托管分派。系统不会自动迁移或修改旧记录。' })
-          }
           const bot = await Promise.resolve(imConnector.get(record.bot.botId))
           if (!bot || bot.platform !== 'lark' || bot.enabled === false) {
             return sendJson(response, 409, { ok: false, error: '本公司绑定的官方机器人不可用或已停用，请在 DSH「插件 → 机器人」确认。' })
@@ -2912,8 +2841,8 @@ export function apply(ctx, config) {
           if (action === 'feishu_enable' && (company.paused || company.needsHandoff || !company.autoContinue)) {
             return sendJson(response, 409, { ok: false, error: '公司已暂停或正在交接，请先恢复运行，再开启飞书实时桥。' })
           }
-          const result = await setFeishuBridge(action, company)
-          if (!result.ok) return sendJson(response, result.status || 409, { ok: false, error: result.error || '飞书实时桥操作失败' })
+          const result = await setCompanyFeishuRoute(action, company)
+          if (!result.ok) return sendJson(response, result.status || 409, { ok: false, error: result.error || '飞书实时路由操作失败' })
           return sendJson(response, 200, { ok: true, dir, ...result })
         } else {
           return sendJson(response, 400, { ok: false, error: 'unknown action' })
@@ -2928,67 +2857,6 @@ export function apply(ctx, config) {
       }
     },
   }), 'agent-company: POST /company/action')
-
-  registerTool({
-    name: 'company_im_setup',
-    description: '兼容旧版飞书全局实时桥（lark-cli event consume）。status/enable/disable 只维护旧的单公司长连接；新接入请用公司「飞书通信」面板绑定官方机器人并开启实时路由。',
-    parameters: { type: 'object', additionalProperties: false, required: [], properties: {
-      action: { type: 'string', enum: ['status', 'enable', 'disable'], description: 'status 查看；enable 开启；disable 关闭。默认 status。' },
-      sessionId: { type: 'string', description: '可选：事件要唤醒的 DSH 会话 ID；省略时用当前会话。' },
-      allowedGroupChatIds: { type: 'array', items: { type: 'string' }, description: '可选：允许触发实时机器人的内部群 chat_id 列表；省略保留当前配置。' },
-      larkCli: { type: 'string', description: '可选：lark-cli 可执行文件绝对路径；省略自动查找 DSH profile 中的那个。' },
-    } },
-    output: { schema: OUTPUT_SCHEMA, render: (_a, v) => [{ type: 'text', text: v.summary }] },
-    async execute(args = {}, exec) {
-      const action = ['status', 'enable', 'disable'].includes(args?.action) ? args.action : 'status'
-      const configPath = resolveLiveConfigPath()
-      let existing = null
-      try { existing = JSON.parse(fs.readFileSync(configPath, 'utf8')) } catch { /* first setup */ }
-      const cli = findLarkCli(text(args?.larkCli) || existing?.lark_cli || '')
-      if (!cli) return { summary: '未找到 lark-cli。请先启用 DSH 飞书插件，并在插件页完成一次飞书登录授权；再调用 company_im_setup。' }
-      const auth = await getFeishuAuthStatus(cli)
-      const ui = feishuRuntime?.status() || { configured: false, running: false, ready: false }
-      const authLine = auth.authorized ? `飞书用户：${auth.userName || '已授权'}（ready）` : '飞书用户：未授权或需要重新授权'
-      const botLine = auth.botReady ? `机器人：${auth.botName || '已就绪'}（ready）` : '机器人：未就绪（需要应用端开启消息事件与长连接）'
-      if (action === 'status') {
-        const lines = ['飞书 IM 接入状态：', `- ${authLine}`, `- ${botLine}`]
-        if (!auth.authorized) lines.push('- 下一步：打开 DSH 的「插件 → 飞书」完成一次登录授权（会一并申请 IM 所需权限），再调用 company_im_setup(action="enable")。')
-        if (auth.missingScopes?.length) lines.push(`- 用户授权未列出：${auth.missingScopes.join('、')}；可在「插件 → 飞书」重新授权时一并申请。`)
-        lines.push(`- 实时桥：${ui.configured ? '已配置' : '未配置'} / ${ui.running ? (ui.ready ? '长连接就绪' : '启动中') : '未运行'}${ui.pid ? ` pid=${ui.pid}` : ''}`)
-        if (ui.configPath) lines.push(`- 配置：${ui.configPath}`)
-        if (ui.targetSessionId) lines.push(`- 唤醒目标：${ui.targetSessionId}`)
-        if (ui.ready && !ui.allowP2p) lines.push('- 私聊已关闭。')
-        return { summary: lines.join('\n') }
-      }
-      if (action === 'disable') {
-        if (existing) { existing.enabled = false; existing.updated_at = new Date().toISOString(); saveLiveConfig(existing, configPath) }
-        feishuRuntime?.refresh()
-        return { summary: '飞书实时接入已关闭；已保存的授权、目标和群配置保留，可随时用 enable 重开。30 分钟群巡看仍作为兜底。' }
-      }
-      if (!auth.authorized) return { summary: `尚未完成飞书授权，不能开启实时接入。\n- ${authLine}\n请在 DSH 的「插件 → 飞书」完成一次登录授权，然后再次调用 company_im_setup(action="enable")。` }
-      const sessionId = text(args?.sessionId) || text(exec?.agent?.id)
-      if (!/^session-[\w-]+$/.test(sessionId)) return { summary: '无法确定要唤醒的会话。请在目标会话中调用 company_im_setup，或传入 sessionId。' }
-      const allowed = Array.isArray(args?.allowedGroupChatIds)
-        ? [...new Set(args.allowedGroupChatIds.map(text).filter(Boolean))]
-        : (existing?.allowed_group_chat_ids || [])
-      const baseDir = path.dirname(DEFAULT_LIVE_CONFIG_PATH)
-      const next = {
-        version: 1, enabled: true, lark_cli: cli, target_session_id: sessionId,
-        allowed_group_chat_ids: allowed, allow_p2p: true, self_user_id: auth.userOpenId || existing?.self_user_id || '',
-        prompt_mode: existing?.prompt_mode || 'queue', max_text_chars: existing?.max_text_chars || 8000,
-        state_file: path.join(baseDir, 'feishu-live-state.json'), log_file: path.join(baseDir, 'feishu-live.log'),
-        updated_at: new Date().toISOString(),
-      }
-      saveLiveConfig(next, DEFAULT_LIVE_CONFIG_PATH)
-      feishuRuntime?.refresh()
-      await new Promise(resolve => setTimeout(resolve, 1200))
-      const now = feishuRuntime?.status()
-      const lines = ['飞书实时接入已开启。', `- 目标会话：${sessionId}`, `- 接受私聊：${next.allow_p2p ? '是' : '否'}；接受群：${next.allowed_group_chat_ids.length} 个`, `- 状态：${now?.running ? (now.ready ? '长连接就绪' : '已启动，等待就绪') : '尚未运行，请再次查看 status'}${now?.pid ? ` pid=${now.pid}` : ''}`, `- 配置：${DEFAULT_LIVE_CONFIG_PATH}`]
-      if (auth.missingScopes?.length) lines.push(`- 权限提醒：授权中未列出 ${auth.missingScopes.join('、')}；若读群失败，请在「插件 → 飞书」重新授权时一并申请。`)
-      if (!allowed.length) lines.push('- 当前只接受私聊；要接受群内 @deepseek-harness，请在 enable 时传入已授权内部群 chat_id。')
-      return { summary: lines.join('\n') }
-    },
-  })
 
   registerTool({
     name: 'company_feishu_reply',
@@ -3130,11 +2998,6 @@ export function apply(ctx, config) {
     },
   })
 
-  // Event-driven Feishu delivery is part of this plugin. Its first-run config
-  // lives under ~/.dsh/agent-company; the legacy workspace file is still read
-  // so upgrades on this machine keep working without copying secrets.
-  feishuRuntime = createFeishuRuntime(ctx)
-  ctx.effect(() => () => feishuRuntime.stop(), 'agent-company: Feishu live events')
   officialImRuntime = createOfficialImRuntime(ctx, { bindingsPath, readCompanyAt })
   officialImRuntime.start()
   ctx.effect(() => () => {
