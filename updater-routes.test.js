@@ -27,7 +27,7 @@ async function indexServer(t, getIndex) {
   return `http://127.0.0.1:${server.address().port}/index.json`
 }
 
-function mountUpdaterRoutes(t, { manager, indexUrl }) {
+function mountUpdaterRoutes(t, { manager, indexUrl, config = {} }) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'company-update-route-')))
   t.after(() => fs.rmSync(root, { recursive: true }))
   const routes = {}
@@ -37,7 +37,7 @@ function mountUpdaterRoutes(t, { manager, indexUrl }) {
     get: key => key === 'pluginManager' ? manager : undefined, on: () => {},
   }, {
     companiesRoot: path.join(root, 'companies'), bootstrap: false,
-    updateIndexUrl: indexUrl, updateStatusFile: path.join(root, 'update-status.json'), contextNetworkFile: path.join(root, 'context-networks.json'),
+    updateIndexUrl: indexUrl, updateStatusFile: path.join(root, 'update-status.json'), contextNetworkFile: path.join(root, 'context-networks.json'), ...config,
   })
   async function invoke(endpoint, { method = 'GET', body, kind = 'owner' } = {}) {
     const request = body === undefined ? [] : [Buffer.from(JSON.stringify(body))]
@@ -104,6 +104,56 @@ test('update routes: check, apply through the DSH manager, persist result and re
   assert.equal(after.body.current, '9.8.7')
   assert.equal(after.body.runningVersion, manifest.version)
   assert.equal(after.body.hasUpdate, false)
+})
+
+test('update routes retry only transient GitHub preflight timeouts and report attempts', async t => {
+  let calls = 0
+  const timeout = { from: manifest.version, to: '9.8.7', step: 'check', result: {
+    changed: false, application: 'failed', stage: 'install', target: manifest.name, failedAt: 'spec-host',
+    packageResult: { kind: 'timeout', timedOut: true, output: 'dsh: connection to github.com timed out after 5000ms\n' },
+    error: { code: 'operation-error', diagnostic: 'dsh: connection to github.com timed out after 5000ms\n' },
+  } }
+  const success = { from: manifest.version, to: '9.8.7', step: 'install', result: { changed: true, application: 'applied', stage: 'install', target: manifest.name } }
+  const manager = {
+    listBundles: async () => [{ name: manifest.name, version: manifest.version, update: 'git' }],
+    updateBundle: async () => { calls += 1; return calls < 3 ? timeout : success },
+  }
+  const url = await indexServer(t, () => updateIndex('9.8.7'))
+  const h = mountUpdaterRoutes(t, { manager, indexUrl: url, config: { updateRetryDelaysMs: [0, 0] } })
+  const applied = await h.invoke('/company/update', { method: 'POST', body: { version: '9.8.7' } })
+  assert.equal(applied.status, 200)
+  assert.equal(applied.body.ok, true)
+  assert.equal(applied.body.attempts, 3)
+  assert.equal(calls, 3, 'two preflight timeouts are retried, then the same target applies')
+  const successStatus = JSON.parse(fs.readFileSync(h.statusFile, 'utf8'))
+  assert.equal(successStatus.phase, 'updated')
+  assert.equal(successStatus.attempts, 3)
+
+  calls = 0
+  manager.updateBundle = async () => { calls += 1; return timeout }
+  const exhausted = await h.invoke('/company/update', { method: 'POST', body: { version: '9.8.7' } })
+  assert.equal(exhausted.status, 200)
+  assert.equal(exhausted.body.ok, false)
+  assert.equal(exhausted.body.attempts, 3)
+  assert.equal(calls, 3, 'retry count is bounded')
+  assert.match(exhausted.body.message, /timed out after 5000ms/)
+  assert.match(exhausted.body.message, /已自动重试 2 次/)
+  const failedStatus = JSON.parse(fs.readFileSync(h.statusFile, 'utf8'))
+  assert.equal(failedStatus.phase, 'failed')
+  assert.equal(failedStatus.attempts, 3)
+
+  calls = 0
+  manager.updateBundle = async () => {
+    calls += 1
+    return { from: manifest.version, to: '9.8.7', step: 'install', result: {
+      changed: false, application: 'failed', stage: 'install', target: manifest.name,
+      error: { code: 'operation-error', diagnostic: 'compat refused' },
+    } }
+  }
+  const installFailure = await h.invoke('/company/update', { method: 'POST', body: { version: '9.8.7' } })
+  assert.equal(installFailure.body.ok, false)
+  assert.equal(installFailure.body.attempts, 1)
+  assert.equal(calls, 1, 'a failure after the update started is never replayed')
 })
 
 test('update routes: explain unavailable installs, keep profile unchanged and surface manager failures', async t => {

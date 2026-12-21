@@ -20,7 +20,7 @@ import { createOfficialImRuntime } from './im-routing.js'
 import { createSessionApprovalBridge } from './approval-bridge.js'
 import { detectAction, detectVerifiedAction, hasVerificationArtifact, autoAskFingerprint, priorAutoAsk, actionLabel, localRoute, dispatchDue, pendingFor } from './owner-action.js'
 import { scopes, fixedBoundary, policyOf, reviewTime, operatingBrief, decisionKey, linkFlow, flowFields, contextSections, sectionIndex, companyBrain, brainBrief, resourceLibrary, resourceBrief, normalizeImInfo, imInfoBrief } from './operations.js'
-import { checkForUpdate, resolveUpdateOptions, summarizeUpdateResult, writeUpdateStatus, readUpdateStatus, errorMessage } from './updater.js'
+import { checkForUpdate, resolveUpdateOptions, summarizeUpdateResult, updateBundleWithGitRetry, writeUpdateStatus, readUpdateStatus, errorMessage } from './updater.js'
 import { createContextNetwork, contextNetworkFile } from './context-network.js'
 import { fileFromConfig as feishuBindingsFile, loadBindings, saveBindings, bindingFor, bindAccount, unbindAccount, bindBot, unbindBot, setBotRoute, sharedAccountCount, companyKey, maskAppId, DEFAULT_FEISHU_ACCOUNT_REF } from './feishu-bindings.js'
 import { validateSummaryId, validateChatId, validateNotifyContent, notifyOperationId, classifySendResult, auditHash } from './im-messages.js'
@@ -2548,19 +2548,20 @@ export function apply(ctx, config) {
         if (!checked.canUpdate) return sendJson(response, 409, { ok: false, error: '当前安装方式不支持内置更新。', reasonCode: checked.reasonCode, detail: checked.detail || '' })
         if (requested && requested !== checked.latest) return sendJson(response, 409, { ok: false, error: '更新索引已变化，请重新检查更新。' })
         writeUpdateStatus(updateOptions.statusFile, { phase: 'updating', from, to: target, startedAt: nowIso() })
-        const result = await manager.updateBundle(manifest.name, target, {
+        const { result, attempts } = await updateBundleWithGitRetry(manager, manifest.name, target, {
           spec: checked.spec,
           requestId: `agent-company-update-${randomUUID()}`,
-        })
+        }, { delays: updateOptions.retryDelaysMs })
         const summary = summarizeUpdateResult(result)
+        if (attempts > 1 && !summary.ok) summary.message = `${summary.message || '更新没有完成'}（已自动重试 ${attempts - 1} 次）`
         writeUpdateStatus(updateOptions.statusFile, {
           phase: summary.ok ? (summary.restartRequired ? 'restart-required' : 'updated') : 'failed',
           from: summary.from || from, to: summary.to || target, step: summary.step, application: summary.application,
           restartRequired: summary.restartRequired, restored: summary.restored,
-          message: summary.message || '', finishedAt: nowIso(),
+          message: summary.message || '', attempts, finishedAt: nowIso(),
         })
         ctx.logger?.[summary.ok ? 'info' : 'warn']?.('agent-company: update result', summary.application, summary.message)
-        sendJson(response, 200, { ...summary, ok: summary.ok, current: from, latest: target })
+        sendJson(response, 200, { ...summary, ok: summary.ok, current: from, latest: target, attempts })
       } catch (error) {
         writeUpdateStatus(updateOptions.statusFile, { phase: 'failed', from, to: target, message: errorMessage(error), finishedAt: nowIso() })
         ctx.logger?.warn?.('agent-company: update failed', errorMessage(error))

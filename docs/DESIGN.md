@@ -1,6 +1,12 @@
-# v1.47.1 设计：团队、效率部、Agent Context Hub
+# v1.48.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 内置更新预检超时的有限重试（v1.48.0）
+
+- 根因在 DSH 的 `dsh-plugin-manager`：Git 插件更新在有 HMR 时先做 `git ls-remote` 预检，`githubConnectionTimeoutMs`/`gitTransportTimeoutMs` 默认 5000ms；偶发 GitHub 连接慢会报 `dsh: connection to github.com timed out after 5000ms`，返回 `step:'check'`、`result.changed:false`、`result.application:'failed'`、`result.failedAt:'spec-host'`、`packageResult.timedOut:true`（或超时诊断）。这不是索引错误且 profile 未改动。dsh 管理器只是全局配置可延长；插件不修改 DSH 设置/管理器源码，而是在自己的路由调用外层做有限重试。
+- `updater.js` 导出 `UPDATE_GIT_RETRY_DELAYS_MS=[1000,2000,4000,8000]`（最多5次尝试）和 `isRetryableGitHostTimeout(result)`，严格限定 `step==='check'`、`result.changed===false`、`application==='failed'`、`stage==='install'`、`failedAt==='spec-host'` 且 `packageResult.timedOut===true` 或诊断含 `timed out after Nms`。`updateBundleWithGitRetry(manager,name,version,options,{delays,wait})` 对同一已固定目标重试并用可注入 wait 便于测试；解析的 `updateRetryDelaysMs` 可配置覆盖（过滤非有限/负/过大，最多5个）。安装阶段、回滚失败、非法版本/兼容拒绝、`spec-host` 非超时错误与索引变化409都不会走重试。
+- `/company/update` 改为调用 helper，将 `attempts` 写进 `update-status.json` 并在 JSON 响应返回；若 attempts>1 且仍失败，在保留原诊断后加“已自动重试 N 次”。成功/重启状态保持不变，客户端仍等 5 分钟。测试覆盖 helper 精确形状门槛/最多重试/安装失败不重试，以及路由两次预检超时后成功、耗尽最多3次（测试延迟0）与安装失败 attempts=1。
 
 ## 委托长标题摘要与全文（v1.47.1）
 

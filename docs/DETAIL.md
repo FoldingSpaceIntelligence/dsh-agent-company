@@ -1,4 +1,4 @@
-# Agent 公司 v1.47.1
+# Agent 公司 v1.48.0
 
 把一个 DSH 公司变成一个可暂停、可交接、持续运行的并行团队：业务合伙人、效率部合伙人与三个常驻岗位各有独立会话，共用公司目录和台账。侧栏「智能公司」可查看、审批和暂停；详细组织与效率口径见 [DESIGN.md](DESIGN.md)。
 
@@ -33,6 +33,7 @@
 - 其他安装方式（例如 `link:`、npm 或本地 tarball）不能使用内置自动更新时，面板会说明原因，可改用 DSH 插件页或重新从索引安装。更新索引地址可用配置 `updateIndexUrl` 覆盖，超时用 `updateTimeoutMs`（毫秒，默认 12000）；更新结果写入 `~/.dsh/agent-company/update-status.json`（只含版本、时间和脱敏错误信息）。
 - v1.5.1 是完整更新链路的实测版本：在 DSH 0.3.0-rc.1 上从 v1.5.0 的固定提交安装点击「检查更新」→「更新到 v1.5.1」并成功重载。v1.5.0 是首个公开发行版，两版代码路径相同。
 - v1.5.2：仓库与发布索引正式迁到 **FoldingSpace Intelligence** 组织（`https://github.com/FoldingSpaceIntelligence/dsh-agent-company`），默认更新源也改为组织仓库。此前从旧个人仓库安装的 v1.5.1 包名与 Git 来源均不同，不能直接站内升级到本版，需按 README 从组织仓库的索引重新安装一次；此后继续用面板按钮更新。
+- v1.48.0：**修复内置更新遇到 DSH GitHub 预检 5 秒超时即失败的问题**。DSH `pluginManager.updateBundle` 对 Git 插件在 HMR 更新前用 `git ls-remote` 检查仓库主机，`githubConnectionTimeoutMs` 默认 5000ms，超时返回 `step:"check", result.changed:false, application:"failed", failedAt:"spec-host", packageResult.timedOut:true`，此时 profile 未变。`updater.js` 新增 `isRetryableGitHostTimeout` 与 `updateBundleWithGitRetry`，仅对上述精确形状/超时诊断重试，最多 5 次（间隔 1/2/4/8 秒，可用配置 `updateRetryDelaysMs` 覆盖用于测试），每次沿用同一固定版本与 spec；安装开始后的失败、回滚、版本/权限/兼容拒绝、索引变化 409 不重试。路由响应与更新状态记录 `attempts`，最终失败消息注明已自动重试次数。新增 updater 单测与路由集成测试覆盖两次超时后成功、重试上限、安装失败只调用一次。
 - v1.47.1：**修复公司卡片里长委托标题撑破左栏并覆盖岗位列的问题**。委托摘要此前直接输出整段标题；摘要的标题 `strong` 又被 `min-width:max-content` 撑开，导致旧版公司遗留的长标题溢出网格列。现在折叠行显示最多 42 个字符的单行预览并带省略号，剩余空间不足时用 `min-width:0` + CSS ellipsis 截断；展开委托后在详情顶部保留完整标题。不依赖数据迁移，不改写历史台账，岗位行同样受控；新增 board 回归测试，全量 146 项通过。
 - v1.47.0：**company_status 的已完成委托块压缩为单行**。`companyBrief(company, { compactDone: true })` 仅在 `company_status` 使用：`status==='done'` 的委托只输出 `- 委托 <id> [done] <标题>（负责：<owner>，完成于 <completedAt>）`，不再回显 detail/进展/来源/前置/下一步/证据；`active`/`blocked`/`paused` 等其它状态保持原完整块；`company_context` 调用 `companyBrief(company)` 不变，仍保留完整证据，台账与全部工具写入语义不变。新增回归断言覆盖：done 为单行且不含 progress/evidence/detail 等大字段、active/blocked/paused 完整字段仍在、`company_context` 仍含 done 全部证据与详情、完成时间保留。全量 146 项测试通过。
 - v1.46.0：**移除公司切换项旁的外部启停按钮**。多公司 `.ac-switcher` 恢复为纯选择芯片：每项只显示状态点、公司名、运行中/已暂停/待确认状态与待审批数，不再渲染 `.ac-chip-run` 或额外 `暂停/运行` 按钮。公司启停只能在进入（选中）具体公司后，由该公司卡片 `ac-hero-actions` 内的 `.ac-run-toggle` 操作；仍位于「导出公司包」左侧，暂停红边框、开始运行绿边框；交接公司仍走确认。同步删除 `.ac-company-tab`/`.ac-chip-run` 样式和 `run.pauseShort`/`run.resumeShort` 文案；更新 board/sidebar 测试确认切换区只有选择按钮、卡内唯一运行按钮。

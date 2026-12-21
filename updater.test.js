@@ -6,6 +6,7 @@ import path from 'node:path'
 import {
   checkForUpdate, compareVersions, fetchUpdateIndex, installSpecFor, parseVersion, readUpdateStatus,
   resolveUpdateOptions, selectUpdateTarget, summarizeUpdateResult, writeUpdateStatus,
+  UPDATE_GIT_RETRY_DELAYS_MS, isRetryableGitHostTimeout, updateBundleWithGitRetry,
 } from './updater.js'
 
 const NAME = '@foldingspaceintelligence/dsh-agent-company'
@@ -195,4 +196,45 @@ test('update options default to the published index and stay inside their bounds
   assert.equal(custom.indexUrl, 'https://example.test/index.json')
   assert.equal(custom.timeoutMs, 60000)
   assert.equal(custom.statusFile, '/tmp/custom-update-status.json')
+  assert.deepEqual(defaults.retryDelaysMs, [...UPDATE_GIT_RETRY_DELAYS_MS])
+  assert.deepEqual(custom.retryDelaysMs, [...UPDATE_GIT_RETRY_DELAYS_MS])
+  assert.deepEqual(resolveUpdateOptions({ updateRetryDelaysMs: [0, 25, -1, 'x', 999999] }).retryDelaysMs, [0, 25])
+})
+
+test('GitHub preflight timeouts retry only before any profile change, within a fixed bound', async () => {
+  const timeout = { from:'1.5.0', to:'1.6.0', step:'check', result:{
+    changed:false, application:'failed', stage:'install', target:NAME, failedAt:'spec-host',
+    packageResult:{ timedOut:true, kind:'timeout', output:'dsh: connection to github.com timed out after 5000ms\n' },
+    error:{ code:'operation-error', diagnostic:'dsh: connection to github.com timed out after 5000ms\n' },
+  } }
+  const success = { from:'1.5.0', to:'1.6.0', step:'install', result:{ changed:true, application:'applied', stage:'install', target:NAME } }
+  assert.equal(isRetryableGitHostTimeout(timeout), true)
+  assert.equal(isRetryableGitHostTimeout({ ...timeout, step:'install' }), false, 'never replay a failure after removal or install began')
+  assert.equal(isRetryableGitHostTimeout({ ...timeout, result:{ ...timeout.result, changed:true } }), false)
+  assert.equal(isRetryableGitHostTimeout({ ...timeout, result:{ ...timeout.result, stage:'remove', failedAt:'spec-host' } }), false)
+  assert.equal(isRetryableGitHostTimeout({ ...timeout, result:{ ...timeout.result, failedAt:'other' } }), false, 'unrelated failures are not retried')
+  assert.equal(isRetryableGitHostTimeout({ ...timeout, result:{ ...timeout.result, packageResult:{ kind:'timeout' }, error:{ diagnostic:'dsh: connection to github.com timed out after 5000ms\n' } } }), true)
+
+  let calls = 0
+  const waits = []
+  const flaky = { updateBundle: async () => (++calls < 3 ? timeout : success) }
+  const retried = await updateBundleWithGitRetry(flaky, NAME, '1.6.0', { spec:'git+https://github.com/example/repo.git#'+COMMIT, requestId:'same-request' }, { delays:[5, 10, 20], wait: async ms => waits.push(ms) })
+  assert.equal(retried.result.result.application, 'applied')
+  assert.equal(retried.attempts, 3)
+  assert.equal(calls, 3)
+  assert.deepEqual(waits, [5, 10], 'the same pinned request is retried with bounded backoff')
+
+  calls = 0; waits.length = 0
+  const exhausted = await updateBundleWithGitRetry({ updateBundle: async () => { calls++; return timeout } }, NAME, '1.6.0', {}, { delays:[5, 10], wait: async ms => waits.push(ms) })
+  assert.equal(exhausted.attempts, 3)
+  assert.equal(exhausted.result.step, 'check')
+  assert.equal(calls, 3)
+  assert.deepEqual(waits, [5, 10])
+
+  calls = 0; waits.length = 0
+  const installFailure = { from:'1.5.0', to:'1.6.0', step:'install', result:{ changed:false, application:'failed', stage:'install', target:NAME, error:{ code:'operation-error', diagnostic:'pnpm failed' } } }
+  const notRetried = await updateBundleWithGitRetry({ updateBundle: async () => { calls++; return installFailure } }, NAME, '1.6.0', {}, { delays:[5, 10], wait: async ms => waits.push(ms) })
+  assert.equal(notRetried.attempts, 1)
+  assert.equal(calls, 1)
+  assert.deepEqual(waits, [])
 })

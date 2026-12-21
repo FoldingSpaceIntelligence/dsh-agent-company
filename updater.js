@@ -13,6 +13,7 @@ import path from 'node:path'
 // jsDelivr's branch cache can lag for hours; the Contents API reads main immediately.
 export const DEFAULT_UPDATE_INDEX_URL = 'https://api.github.com/repos/FoldingSpaceIntelligence/dsh-agent-company/contents/index.json?ref=main'
 export const UPDATE_STATUS_SCHEMA = 1
+export const UPDATE_GIT_RETRY_DELAYS_MS = Object.freeze([1000, 2000, 4000, 8000])
 const MAX_INDEX_BYTES = 512 * 1024
 const NUMERIC = '(?:0|[1-9]\\d*)'
 const NON_NUMERIC = '\\d*[A-Za-z-][0-9A-Za-z-]*'
@@ -76,10 +77,14 @@ export function resolveUpdateOptions(config = {}) {
   const rawUrl = typeof config?.updateIndexUrl === 'string' ? config.updateIndexUrl.trim() : ''
   const requestedTimeout = Number(config?.updateTimeoutMs)
   const statusSetting = typeof config?.updateStatusFile === 'string' ? config.updateStatusFile.trim() : ''
+  const retryDelays = Array.isArray(config?.updateRetryDelaysMs)
+    ? config.updateRetryDelaysMs.slice(0, 5).map(Number).filter(value => Number.isFinite(value) && value >= 0 && value <= 60000)
+    : [...UPDATE_GIT_RETRY_DELAYS_MS]
   return {
     indexUrl: rawUrl || DEFAULT_UPDATE_INDEX_URL,
     timeoutMs: Number.isFinite(requestedTimeout) ? Math.min(60000, Math.max(1000, requestedTimeout)) : 12000,
     statusFile: statusSetting ? path.resolve(statusSetting) : path.join(os.homedir(), '.dsh', 'agent-company', 'update-status.json'),
+    retryDelaysMs: retryDelays,
   }
 }
 
@@ -245,5 +250,33 @@ export function summarizeUpdateResult(result) {
     application,
     restored: result?.restore ? result.restore.application : undefined,
     message: String(message).slice(0, 1200),
+  }
+}
+
+/**
+ * DSH's Git bundle updater performs a five-second `git ls-remote` preflight.
+ * A busy network can miss that window before anything is removed. Retry only
+ * that exact pre-install failure; installation, rollback and refusal results
+ * must never be replayed automatically.
+ */
+export function isRetryableGitHostTimeout(result) {
+  const outcome = result?.result
+  if (result?.step !== 'check' || !outcome) return false
+  if (outcome.changed !== false || outcome.application !== 'failed' || outcome.stage !== 'install' || outcome.failedAt !== 'spec-host') return false
+  if (outcome.packageResult?.timedOut === true) return true
+  return /timed out after \d+ms/i.test(String(outcome.error?.diagnostic || outcome.packageResult?.output || ''))
+}
+
+/** Retry only transient Git-host preflight results, using the same pinned target. */
+export async function updateBundleWithGitRetry(manager, name, version, options, {
+  delays = UPDATE_GIT_RETRY_DELAYS_MS,
+  wait = ms => new Promise(resolve => setTimeout(resolve, ms)),
+} = {}) {
+  let attempts = 0
+  for (;;) {
+    attempts += 1
+    const result = await manager.updateBundle(name, version, options)
+    if (attempts > delays.length || !isRetryableGitHostTimeout(result)) return { result, attempts }
+    await wait(delays[attempts - 1])
   }
 }
