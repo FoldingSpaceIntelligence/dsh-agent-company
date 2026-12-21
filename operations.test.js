@@ -969,6 +969,31 @@ test('an assignment pulls an existing periodic auto-wake forward instead of wait
   assert.equal(f4.wakes[0].timing.after_seconds, 120)
 })
 
+test('efficiency backs off when it has no own active commission even while other roles work', async t => {
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+  const eff = { name: '效率部合伙人', sessionId: 'efficiency-role' }
+  // Other roles keep working, but efficiency owns nothing active: hourly backoff.
+  const f = fixture(t, { paused: false, autoContinue: true, wakeAfterSeconds: 900, efficiencyPartner: eff, commissions: [{ id: 'other-active', title: '其他岗位在办', owner: 'pos-a', status: 'active' }] })
+  f.end('efficiency-role')
+  await settle()
+  assert.equal(f.wakes.length, 1)
+  assert.equal(f.wakes[0].timing.after_seconds, 3600)
+  assert.match(f.wakes[0].prompt, /效率部基建复盘/)
+  // A fresh assignment addressed to efficiency pulls the pending backoff wake forward to 60s.
+  const pendingId = f.wakes[0].id
+  await f.call('add_commission', { title: '效率部新任务', owner: 'efficiency' }, 'boss')
+  await settle()
+  assert.equal(f.wakes.length, 1)
+  assert.equal(f.wakes[0].id, pendingId)
+  assert.deepEqual(f.wakes[0].timing, { kind: 'after', after_seconds: 60 })
+  // With an active commission of its own, efficiency keeps the normal cadence even while others work.
+  const f2 = fixture(t, { paused: false, autoContinue: true, wakeAfterSeconds: 900, efficiencyPartner: eff, commissions: [{ id: 'other-active', title: '其他岗位在办', owner: 'pos-a', status: 'active' }, { id: 'own-active', title: '效率改进', owner: 'efficiency', status: 'active' }] })
+  f2.end('efficiency-role')
+  await settle()
+  assert.equal(f2.wakes.length, 1)
+  assert.equal(f2.wakes[0].timing.after_seconds, 900)
+})
+
 test('efficiency auto-wake backs off while the whole company waits on the owner; partner cadence unchanged', async t => {
   const settle = () => new Promise(resolve => setImmediate(resolve))
   const eff = { name: '效率部合伙人', sessionId: 'efficiency-role' }

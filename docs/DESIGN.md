@@ -1,6 +1,12 @@
-# v1.48.0 设计：团队、效率部、Agent Context Hub
+# v1.49.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 效率部无自有在办委托时的空闲退避（v1.49.0）
+
+- 背景：v1.32.3 的 `waiting` 退避只在「全公司没有任何 active 委托且存在 blocked 委托或 open ask」时触发。当其他岗位长期有 active 委托、效率部已完成自己的改进委托时，效率部仍按 `wakeAfterSeconds`（默认 15 分钟）唤醒，每次重新读取 `company_status` / `company_context`；在真实运行里出现效率部连续多次「只核对、无新动作」的高开销唤醒。效率部的职责是围绕自己的委托做效率与基建改进，不应以其他岗位的在办状态作为自己保持高频唤醒的条件。
+- 改动：`planWake()` 中新增 `efficiencyIdle = roleId === 'efficiency' && !company.commissions.some(c => c.status === 'active' && c.owner === 'efficiency')`；`waiting = efficiencyIdle || <原 v1.32.3 条件>`。退避只作用于 `floor`，显式短延迟（新委托/答复的 `options.seconds`、60 秒拉前）仍按原逻辑生效；业务合伙人与其他岗位的节奏不变。
+- 验证：新增 `efficiency backs off when it has no own active commission even while other roles work` 测试：他岗 active + 效率部无自有 active → 3600；随后给效率部新增委托 → 同一 pending wake 被拉前到 60 秒；效率部自有 active + 他岗 active → 900。旧实现该测试失败（900 ≠ 3600）、改后通过；原有「全公司等待」（3600）、「效率部自有 active」（900)、「合伙人节奏不变」等测试仍通过；全量 149 项测试通过。
 
 ## 内置更新预检超时的有限重试（v1.48.0）
 

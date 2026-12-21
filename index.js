@@ -596,7 +596,11 @@ export function apply(ctx, config) {
     // every cycle. Owner replies / assignments / completions still wake the relevant session
     // immediately (direct prompt or 60s pull-forward); the partner's own review cadence from
     // the plan is never changed here.
-    const waiting = roleId !== 'partner' && !company.commissions.some(c => c.status === 'active') && (company.commissions.some(c => c.status === 'blocked') || company.asks.some(a => a.status === 'open'))
+    // Efficiency partner: once it has no active commission of its own, back off to an
+    // hourly review even while other roles are still working. A new assignment or an
+    // owner reply still pulls its pending wake forward (explicit short delay).
+    const efficiencyIdle = roleId === EFFICIENCY_OWNER && !company.commissions.some(c => c.status === 'active' && c.owner === EFFICIENCY_OWNER)
+    const waiting = efficiencyIdle || (roleId !== 'partner' && !company.commissions.some(c => c.status === 'active') && (company.commissions.some(c => c.status === 'blocked') || company.asks.some(a => a.status === 'open')))
     const fallback = company.partner.sessionId === sessionId && !options.seconds ? (Number(company.plan?.reviewEverySeconds) || 600) : (Number(company.wakeAfterSeconds) || defaultWakeSeconds)
     const floor = options.immediate ? 1 : waiting && !options.seconds ? 3600 : 60
     const seconds = Math.max(floor, Math.round(Number.isFinite(requestedSeconds) ? requestedSeconds : fallback))
