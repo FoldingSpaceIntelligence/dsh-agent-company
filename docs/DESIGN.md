@@ -1,6 +1,12 @@
-# v1.44.0 设计：团队、效率部、Agent Context Hub
+# v1.45.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 运行按钮精简与位置调整（v1.45.0）
+
+- 删除 `.ac-runbar` 状态解释条及只给它使用的 `run.activeTitle/activeHint/pausedTitle/pausedHint/handoffTitle/handoffHint` 文案；状态继续由 `.ac-badge` 和文字「运行中 / 已暂停 / 待确认」表达。交接暂停仍由下方交接块处理。
+- `.ac-hero-top` 增加 `.ac-hero-actions` 右对齐组：非交接公司先放 `.ac-run-toggle`（「暂停运行」/「开始运行」，`aria-label` 带公司名），再放「导出公司包」。`.pause` 边框/文字用 `--dsw-alias-state-error-primary` 红色，`.start` 用 `--dsw-alias-state-success-primary` 绿色；hover 用同色浅底。窄屏 actions 换行靠左。按钮仍调用带 target 的 `runAction`，不再有说明文字。
+- 多公司 `.ac-chip-run` 同样固定加 `pause` 或 `start` 类并使用红/绿描边，保留「暂停/运行」短标签和 target 行为。新增测试检查按钮位于 export 左侧、顺序、暂停/开始状态文案及颜色样式类；验证顶部仍仅两个动作。
 
 ## 写入类工具回执减重（v1.44.0）
 

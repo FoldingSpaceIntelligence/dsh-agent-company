@@ -321,15 +321,23 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   const controlHeader = nodes(controlPage).find(node => hasClass(node, 'ac-head'))
   assert.deepEqual(nodes(controlHeader).filter(node => node.tag === 'button').map(textOf).map(value => value.trim()),
     ['新建公司', '导入公司包'], 'the top header only manages company creation and import')
-  const runBar = nodes(controlPage).find(node => hasClass(node, 'ac-runbar'))
-  assert.ok(runBar && hasClass(runBar, 'running') && runBar.props.role === 'status', 'the company card owns an explicit running status strip')
-  assert.ok(textOf(runBar).includes('运行中 · 自动续跑'))
-  assert.ok(textOf(runBar).includes('自动工作'))
-  const runButton = nodes(runBar).find(node => node.tag === 'button' && hasClass(node, 'ac-run-toggle'))
-  assert.equal(textOf(runButton).trim(), '暂停这家公司')
-  assert.match(runButton.props['aria-label'], /暂停这家公司：画板样例/)
-
   const firstEntry = state.data.companies[0]
+  assert.ok(!nodes(controlPage).some(node => hasClass(node, 'ac-runbar')), 'no extra run explanation strip')
+  const heroActions = nodes(controlPage).find(node => hasClass(node, 'ac-hero-actions'))
+  assert.ok(heroActions, 'the company card groups its action buttons at top right')
+  const heroButtons = nodes(heroActions).filter(node => node.tag === 'button')
+  assert.deepEqual(heroButtons.map(textOf).map(value => value.trim()), ['暂停运行', '导出公司包'], 'pause sits immediately left of export')
+  const runButton = heroButtons[0]
+  assert.ok(hasClass(runButton, 'ac-run-toggle') && hasClass(runButton, 'pause'))
+  assert.match(runButton.props['aria-label'], /暂停运行：画板样例/)
+  firstEntry.company.paused = true
+  const pausedPage = slots.main({ t, openSession() {}, startPosition() {} })
+  const pausedRun = nodes(pausedPage).find(node => node.tag === 'button' && hasClass(node, 'ac-run-toggle'))
+  assert.ok(hasClass(pausedRun, 'start'))
+  assert.equal(textOf(pausedRun).trim(), '开始运行')
+  assert.match(pausedRun.props['aria-label'], /开始运行：画板样例/)
+  firstEntry.company.paused = false
+
   const pausedCompany = structuredClone(firstEntry.company)
   pausedCompany.name = '第二家公司'
   pausedCompany.dir = 'second'
@@ -346,6 +354,7 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   assert.equal(chipControls.length, 2, 'every non-handoff company gets its own run control in the switcher')
   assert.equal(textOf(chipControls[0]).trim(), '暂停')
   assert.equal(textOf(chipControls[1]).trim(), '运行')
+  assert.ok(hasClass(chipControls[0], 'pause') && hasClass(chipControls[1], 'start'), 'switcher controls share red pause and green start styling')
   assert.match(chipControls[1].props['aria-label'], /第二家公司/)
   const previousFetch = globalThis.fetch
   const sent = []

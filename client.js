@@ -54,14 +54,8 @@ window.__ModuleLoader__.load({
       'status.paused': '已暂停',
       'status.idle': '未启动',
       'status.handoff': '待确认',
-      'run.activeTitle': '运行中 · 自动续跑',
-      'run.activeHint': '成员会持续按计划自动工作；任务结束或遇阻后也会安排下一次唤醒。',
-      'run.pausedTitle': '已暂停 · 不会自动续跑',
-      'run.pausedHint': '当前公司不会自动开始新工作；点击右侧按钮立即恢复运行。',
-      'run.handoffTitle': '等待你确认后运行',
-      'run.handoffHint': '请先核对下方交接内容并完成确认。',
-      'run.pause': '暂停这家公司',
-      'run.resume': '启动这家公司',
+      'run.pause': '暂停运行',
+      'run.resume': '开始运行',
       'run.pauseShort': '暂停',
       'run.resumeShort': '运行',
       'run.busy': '处理中…',
@@ -242,14 +236,8 @@ window.__ModuleLoader__.load({
       'status.paused': 'Paused',
       'status.idle': 'Not started',
       'status.handoff': 'Needs review',
-      'run.activeTitle': 'Running · automatic wake-ups',
-      'run.activeHint': 'Members keep working automatically and schedule the next wake after work ends or stalls.',
-      'run.pausedTitle': 'Paused · no automatic wake-ups',
-      'run.pausedHint': 'This company will not start new work automatically. Use the button to resume it immediately.',
-      'run.handoffTitle': 'Waiting for your confirmation',
-      'run.handoffHint': 'Review the handoff details below and confirm before running.',
-      'run.pause': 'Pause this company',
-      'run.resume': 'Start this company',
+      'run.pause': 'Pause',
+      'run.resume': 'Start',
       'run.pauseShort': 'Pause',
       'run.resumeShort': 'Run',
       'run.busy': 'Working…',
@@ -694,6 +682,9 @@ window.__ModuleLoader__.load({
 .ac-chip-run { display:inline-flex; align-items:center; justify-content:center; height:30px; padding:0 10px; border-radius:999px; border:1px solid var(--dsw-alias-border-l2); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
 .ac-chip-run:hover { background:var(--dsw-alias-bg-layer-2); }
 .ac-chip-run.start { border-color:var(--dsw-alias-state-success-primary); color:var(--dsw-alias-state-success-primary); }
+.ac-chip-run.start:hover { background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 10%,var(--dsw-alias-bg-layer-1)); }
+.ac-chip-run.pause { border-color:var(--dsw-alias-state-error-primary); color:var(--dsw-alias-state-error-primary); }
+.ac-chip-run.pause:hover { background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,var(--dsw-alias-bg-layer-1)); }
 .ac-chip-run:disabled { opacity:.55; cursor:default; }
 .ac-form { border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); border-radius: 16px; padding: 18px 20px; margin-bottom: 16px; }
 .ac-form h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
@@ -730,13 +721,12 @@ window.__ModuleLoader__.load({
 .ac-badge.running { color:var(--dsw-alias-state-success-primary); background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent); border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 26%,transparent); }
 .ac-badge.paused,.ac-badge.handoff { color:var(--dsw-alias-state-warn-primary); background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent); border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 26%,transparent); }
 .ac-name { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.3; overflow-wrap:anywhere; }
-.ac-runbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px 16px; margin-top:14px; padding:11px 13px; border-radius:12px; border:1px solid var(--dsw-alias-border-l1); }
-.ac-runbar.running { background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 9%,transparent); border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 24%,transparent); }
-.ac-runbar.paused,.ac-runbar.handoff { background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,transparent); border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 24%,transparent); }
-.ac-runbar-copy { display:flex; flex-direction:column; gap:3px; min-width:0; flex:1; }
-.ac-runbar-copy strong { font-size:13px; font-weight:650; }
-.ac-runbar-copy span { font-size:12px; line-height:1.45; color:var(--dsw-alias-label-secondary); }
+.ac-hero-actions { display:flex; align-items:center; justify-content:flex-end; gap:8px; flex-wrap:wrap; margin-left:auto; }
 .ac-run-toggle { flex:none; }
+.ac-run-toggle.start { border-color:var(--dsw-alias-state-success-primary); color:var(--dsw-alias-state-success-primary); font-weight:600; }
+.ac-run-toggle.start:hover { background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 10%,var(--dsw-alias-bg-layer-1)); }
+.ac-run-toggle.pause { border-color:var(--dsw-alias-state-error-primary); color:var(--dsw-alias-state-error-primary); font-weight:600; }
+.ac-run-toggle.pause:hover { background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,var(--dsw-alias-bg-layer-1)); }
 .ac-meta { display: flex; flex-wrap: wrap; gap: 5px 20px; margin-top: 10px; font-size: 12px; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
 .ac-meta b { color: var(--dsw-alias-label-primary); font-weight: 600; }
 .ac-warn { margin-top: 14px; padding: 9px 12px; border-radius: 10px; font-size: 13px; background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent); color: var(--dsw-alias-state-warn-primary); }
@@ -1067,7 +1057,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
 .ac-section-body { white-space:pre-wrap; max-height:24rem; overflow:auto; padding:10px; background:var(--dsw-alias-bg-layer-1); border-radius:8px; font-size:13px }
 .ac-map .ac-method { margin-top:14px }
 @container (max-width: 760px) { .ac-head { flex-direction:column } .ac-grid { grid-template-columns:minmax(0,1fr) } .ac-card h2 { flex-wrap:wrap } }
-@container (max-width: 760px) { .ac-run-toggle { width:100% } }
+@container (max-width: 760px) { .ac-hero-actions { width:100%; justify-content:flex-start } }
 @container (max-width: 760px) { .ac-update { align-items:flex-start } .ac-update-status { text-align:left } }
 @container (max-width: 590px) { .ac-card { padding:14px } }
 @media (max-width: 860px) { .ac-page { padding: 24px 18px 40px; } }
@@ -1228,7 +1218,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.44.0'
+    const clientVersion='1.45.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -3261,7 +3251,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             count > 0 && h('span', { className: 'ac-pill blocked' }, `${t('panel.pending')} ${count}`)),
             !entry.company.needsHandoff && h('button', {
               type: 'button',
-              className: 'ac-chip-run' + (paused ? ' start' : ''),
+              className: 'ac-chip-run ' + (paused ? 'start' : 'pause'),
               disabled: !!busy,
               'aria-busy': busy === actionName,
               title: paused ? t('run.resume') : t('run.pause'),
@@ -3302,18 +3292,15 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
               h('h2', { className: 'ac-name' }, company.name),
               h('span', { className: `ac-badge ${runState}`, role:'status' }, h(StatusDot, { kind: running ? 'running' : 'paused' }), runStateLabel),
               wakes.length > 1 && h('span', { className: 'ac-pill' }, `${wakes.length}`),
-              h('button', { type: 'button', className: 'ac-btn', style: { marginLeft: 'auto' }, disabled: !!busy, onClick: () => { setDownload(null); runAction('export_pack') } }, t('brain.pack')),
+              h('div', { className: 'ac-hero-actions' },
+                !company.needsHandoff && h('button', {
+                  type: 'button', className: 'ac-btn ac-run-toggle ' + (running ? 'pause' : 'start'),
+                  disabled: !!busy,
+                  'aria-label': `${running ? t('run.pause') : t('run.resume')}：${company.name}`,
+                  onClick: () => { void runAction(running ? 'pause' : 'resume') },
+                }, busy === (running ? 'pause' : 'resume') ? t('run.busy') : running ? t('run.pause') : t('run.resume')),
+                h('button', { type: 'button', className: 'ac-btn', disabled: !!busy, onClick: () => { setDownload(null); runAction('export_pack') } }, t('brain.pack'))),
             ),
-            h('div', { className: `ac-runbar ${runState}`, role: 'status', 'aria-live': 'polite' },
-              h('div', { className: 'ac-runbar-copy' },
-                h('strong', null, company.needsHandoff ? t('run.handoffTitle') : running ? t('run.activeTitle') : t('run.pausedTitle')),
-                h('span', null, company.needsHandoff ? t('run.handoffHint') : running ? t('run.activeHint') : t('run.pausedHint'))),
-              !company.needsHandoff && h('button', {
-                type: 'button', className: 'ac-btn ac-run-toggle' + (running ? '' : ' primary'),
-                disabled: !!busy,
-                'aria-label': `${running ? t('run.pause') : t('run.resume')}：${company.name}`,
-                onClick: () => { void runAction(running ? 'pause' : 'resume') },
-              }, busy === (running ? 'pause' : 'resume') ? t('run.busy') : running ? t('run.pause') : t('run.resume'))),
             h(CompanyGoal, {entry:selected, t}),
             h('div', { className: 'ac-meta' },
               h('span', null, t('meta.partner'), '：', h('b', null, (company.partner && company.partner.name) || 'AI'), company.partner?.sessionId ? '' : t('meta.noPartner')),

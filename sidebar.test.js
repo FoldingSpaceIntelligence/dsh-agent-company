@@ -27,6 +27,9 @@ test('company import uses an inline panel instead of unsupported browser prompt'
   assert.ok(source.includes("!!includeEfficiency && h('label'"), 'maintenance consent is shown only when efficiency is enabled')
   assert.ok(source.includes('disabled: busy || (!!includeEfficiency && !grantAccess)'), 'a company without efficiency can be submitted without maintenance consent')
   assert.ok(source.includes('includeEfficiency: createEfficiency, grantEfficiencyMaintenance: createEfficiency && createGrant'), 'creation sends the optional efficiency choice and only grants when enabled')
+  assert.ok(!source.includes('ac-runbar'), 'the redundant run explanation strip stays removed')
+  assert.match(source, /\.ac-run-toggle\.pause \{[^}]*--dsw-alias-state-error-primary/, 'pause uses a red outline')
+  assert.match(source, /\.ac-run-toggle\.start \{[^}]*--dsw-alias-state-success-primary/, 'start uses a green outline')
 })
 test('sidebar and company page: 24h approvals, paused teams, answers, withdrawals and stale states',async()=>{
   let module, state, zh
