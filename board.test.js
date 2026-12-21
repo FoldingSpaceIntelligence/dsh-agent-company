@@ -316,4 +316,50 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   const pulse = slots['sidebar.panellist.trailing']({ wide: true, t })
   assert.equal(pulse.children[0], '待审批 1', 'the sidebar pending badge includes native tool approvals')
   state.data.toolApprovals = []
+
+  const controlPage = slots.main({ t, openSession() {}, startPosition() {} })
+  const controlHeader = nodes(controlPage).find(node => hasClass(node, 'ac-head'))
+  assert.deepEqual(nodes(controlHeader).filter(node => node.tag === 'button').map(textOf).map(value => value.trim()),
+    ['新建公司', '导入公司包'], 'the top header only manages company creation and import')
+  const runBar = nodes(controlPage).find(node => hasClass(node, 'ac-runbar'))
+  assert.ok(runBar && hasClass(runBar, 'running') && runBar.props.role === 'status', 'the company card owns an explicit running status strip')
+  assert.ok(textOf(runBar).includes('运行中 · 自动续跑'))
+  assert.ok(textOf(runBar).includes('自动工作'))
+  const runButton = nodes(runBar).find(node => node.tag === 'button' && hasClass(node, 'ac-run-toggle'))
+  assert.equal(textOf(runButton).trim(), '暂停这家公司')
+  assert.match(runButton.props['aria-label'], /暂停这家公司：画板样例/)
+
+  const firstEntry = state.data.companies[0]
+  const pausedCompany = structuredClone(firstEntry.company)
+  pausedCompany.name = '第二家公司'
+  pausedCompany.dir = 'second'
+  pausedCompany.paused = true
+  pausedCompany.needsHandoff = false
+  state.data.companies.push({ ...structuredClone(firstEntry), dir: 'second', workspaceId: 'ws-second', company: pausedCompany })
+  const multiPage = slots.main({ t, openSession() {}, startPosition() {} })
+  const multiNodes = nodes(multiPage)
+  const chips = multiNodes.filter(node => node.tag === 'button' && hasClass(node, 'ac-chip'))
+  assert.equal(chips.length, 2)
+  assert.ok(textOf(chips[0]).includes('运行中'))
+  assert.ok(textOf(chips[1]).includes('已暂停'))
+  const chipControls = multiNodes.filter(node => node.tag === 'button' && hasClass(node, 'ac-chip-run'))
+  assert.equal(chipControls.length, 2, 'every non-handoff company gets its own run control in the switcher')
+  assert.equal(textOf(chipControls[0]).trim(), '暂停')
+  assert.equal(textOf(chipControls[1]).trim(), '运行')
+  assert.match(chipControls[1].props['aria-label'], /第二家公司/)
+  const previousFetch = globalThis.fetch
+  const sent = []
+  globalThis.fetch = async (url, options) => {
+    sent.push({ url, body: JSON.parse(options.body) })
+    return { ok: true, status: 200, json: async () => ({ ok: true }) }
+  }
+  try {
+    chipControls[1].props.onClick()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(sent.length, 1)
+    assert.deepEqual(sent[0].body, { dir: 'second', action: 'resume', workspaceId: 'ws-second' }, 'the other company can be started without switching to it first')
+  } finally {
+    globalThis.fetch = previousFetch
+    state.data.companies.pop()
+  }
 })

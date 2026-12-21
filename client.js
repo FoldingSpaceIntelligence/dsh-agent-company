@@ -53,6 +53,18 @@ window.__ModuleLoader__.load({
       'status.running': '运行中',
       'status.paused': '已暂停',
       'status.idle': '未启动',
+      'status.handoff': '待确认',
+      'run.activeTitle': '运行中 · 自动续跑',
+      'run.activeHint': '成员会持续按计划自动工作；任务结束或遇阻后也会安排下一次唤醒。',
+      'run.pausedTitle': '已暂停 · 不会自动续跑',
+      'run.pausedHint': '当前公司不会自动开始新工作；点击右侧按钮立即恢复运行。',
+      'run.handoffTitle': '等待你确认后运行',
+      'run.handoffHint': '请先核对下方交接内容并完成确认。',
+      'run.pause': '暂停这家公司',
+      'run.resume': '启动这家公司',
+      'run.pauseShort': '暂停',
+      'run.resumeShort': '运行',
+      'run.busy': '处理中…',
       'action.pause': '暂停运行',
       'action.resume': '继续运行',
       'action.openPartner': '打开合伙人会话',
@@ -229,6 +241,18 @@ window.__ModuleLoader__.load({
       'status.running': 'Running',
       'status.paused': 'Paused',
       'status.idle': 'Not started',
+      'status.handoff': 'Needs review',
+      'run.activeTitle': 'Running · automatic wake-ups',
+      'run.activeHint': 'Members keep working automatically and schedule the next wake after work ends or stalls.',
+      'run.pausedTitle': 'Paused · no automatic wake-ups',
+      'run.pausedHint': 'This company will not start new work automatically. Use the button to resume it immediately.',
+      'run.handoffTitle': 'Waiting for your confirmation',
+      'run.handoffHint': 'Review the handoff details below and confirm before running.',
+      'run.pause': 'Pause this company',
+      'run.resume': 'Start this company',
+      'run.pauseShort': 'Pause',
+      'run.resumeShort': 'Run',
+      'run.busy': 'Working…',
       'action.pause': 'Pause',
       'action.resume': 'Resume',
       'action.openPartner': 'Open partner session',
@@ -663,6 +687,14 @@ window.__ModuleLoader__.load({
 .ac-switcher-label { font-size: 12px; color: var(--dsw-alias-label-secondary); margin-right: 2px; }
 .ac-chip { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; cursor: pointer; }
 .ac-chip.selected { border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, var(--dsw-alias-bg-layer-1)); font-weight: 600; }
+.ac-company-tab { display:inline-flex; align-items:center; gap:4px; }
+.ac-chip-state { font-size:11px; font-weight:600; padding:1px 6px; border-radius:999px; white-space:nowrap; }
+.ac-chip-state.running { color:var(--dsw-alias-state-success-primary); background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent); }
+.ac-chip-state.paused,.ac-chip-state.handoff { color:var(--dsw-alias-state-warn-primary); background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent); }
+.ac-chip-run { display:inline-flex; align-items:center; justify-content:center; height:30px; padding:0 10px; border-radius:999px; border:1px solid var(--dsw-alias-border-l2); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
+.ac-chip-run:hover { background:var(--dsw-alias-bg-layer-2); }
+.ac-chip-run.start { border-color:var(--dsw-alias-state-success-primary); color:var(--dsw-alias-state-success-primary); }
+.ac-chip-run:disabled { opacity:.55; cursor:default; }
 .ac-form { border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); border-radius: 16px; padding: 18px 20px; margin-bottom: 16px; }
 .ac-form h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .ac-form p { margin: 0 0 12px; font-size: 12px; line-height: 1.6; color: var(--dsw-alias-label-secondary); }
@@ -694,8 +726,17 @@ window.__ModuleLoader__.load({
 .ac-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
 .ac-dot.running { background: var(--dsw-alias-state-success-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-state-success-primary) 18%, transparent); }
 .ac-dot.paused { background: var(--dsw-alias-state-idle-primary); }
-.ac-badge { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-secondary); }
+.ac-badge { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-secondary); padding:4px 9px; border-radius:999px; border:1px solid transparent; }
+.ac-badge.running { color:var(--dsw-alias-state-success-primary); background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent); border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 26%,transparent); }
+.ac-badge.paused,.ac-badge.handoff { color:var(--dsw-alias-state-warn-primary); background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent); border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 26%,transparent); }
 .ac-name { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.3; overflow-wrap:anywhere; }
+.ac-runbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px 16px; margin-top:14px; padding:11px 13px; border-radius:12px; border:1px solid var(--dsw-alias-border-l1); }
+.ac-runbar.running { background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 9%,transparent); border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 24%,transparent); }
+.ac-runbar.paused,.ac-runbar.handoff { background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,transparent); border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 24%,transparent); }
+.ac-runbar-copy { display:flex; flex-direction:column; gap:3px; min-width:0; flex:1; }
+.ac-runbar-copy strong { font-size:13px; font-weight:650; }
+.ac-runbar-copy span { font-size:12px; line-height:1.45; color:var(--dsw-alias-label-secondary); }
+.ac-run-toggle { flex:none; }
 .ac-meta { display: flex; flex-wrap: wrap; gap: 5px 20px; margin-top: 10px; font-size: 12px; color: var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
 .ac-meta b { color: var(--dsw-alias-label-primary); font-weight: 600; }
 .ac-warn { margin-top: 14px; padding: 9px 12px; border-radius: 10px; font-size: 13px; background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent); color: var(--dsw-alias-state-warn-primary); }
@@ -1026,6 +1067,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
 .ac-section-body { white-space:pre-wrap; max-height:24rem; overflow:auto; padding:10px; background:var(--dsw-alias-bg-layer-1); border-radius:8px; font-size:13px }
 .ac-map .ac-method { margin-top:14px }
 @container (max-width: 760px) { .ac-head { flex-direction:column } .ac-grid { grid-template-columns:minmax(0,1fr) } .ac-card h2 { flex-wrap:wrap } }
+@container (max-width: 760px) { .ac-run-toggle { width:100% } }
 @container (max-width: 760px) { .ac-update { align-items:flex-start } .ac-update-status { text-align:left } }
 @container (max-width: 590px) { .ac-card { padding:14px } }
 @media (max-width: 860px) { .ac-page { padding: 24px 18px 40px; } }
@@ -1186,7 +1228,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.42.0'
+    const clientVersion='1.43.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -2916,15 +2958,15 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const selected = companies.find(entry => entry.dir === selectedDir) || companies.find(entry => pendingAsks(entry.company).length) || companies[0] || null
       React.useEffect(() => { if (selected) setSelectedDir(selected.dir) }, [selected?.dir])
 
-      const runAction = async action => {
-        if (!selected) return
+      const runAction = async (action, target = selected) => {
+        if (!target) return
         setBusy(action)
         setActionError('')
         try {
           const response = await fetch('company/action', {
             method: 'POST',
             headers: { 'content-type': 'application/json', accept: 'application/json' },
-            body: JSON.stringify({ dir: selected.dir, action, workspaceId:selected.workspaceId, ...(action === 'resume' && selected.company.needsHandoff && review?.dir === selected.dir ? review : {}) }),
+            body: JSON.stringify({ dir: target.dir, action, workspaceId:target.workspaceId, ...(action === 'resume' && target.company.needsHandoff && review?.dir === target.dir ? review : {}) }),
           })
           const payload = await response.json().catch(() => null)
           if (!response.ok || !payload || payload.ok !== true) throw new Error((payload && payload.error) || `HTTP ${response.status}`)
@@ -2932,24 +2974,25 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             const url = URL.createObjectURL(new Blob([JSON.stringify(payload.pack)], { type:'application/json' }))
             const link = document.createElement('a')
             link.href = url
-            link.download = `${selected.company.name.replace(/[^\p{L}\p{N}_-]/gu,'_')}.company.json`
+            link.download = `${target.company.name.replace(/[^\p{L}\p{N}_-]/gu,'_')}.company.json`
             link.click()
             setTimeout(() => URL.revokeObjectURL(url), 30000)
             const packed = JSON.parse(payload.pack.files[0].content)
-            const lost = selected.company.commissions.reduce((n,j) => {
+            const lost = target.company.commissions.reduce((n,j) => {
               const out = packed.commissions.find(k => k.id === j.id)
               return n + ['progress','source','next','evidence'].filter(k => j[k] && !out?.[k]).length
             },0)
-            const retained = new Set(packed.efficiency.iterations.filter(i => i.evidence).map(i => i.id))
-            const lessons = selected.company.efficiency.iterations.filter(i => i.verdict !== 'running' && i.evidence && !retained.has(i.id)).length
-            setDownload({dir:selected.dir,name:link.download,filtered:payload.pack.inventory.redactedLines,missing:payload.pack.inventory.missing,lost,lessons})
+            const retained = new Set((packed.efficiency?.iterations || []).filter(i => i.evidence).map(i => i.id))
+            const lessons = (target.company.efficiency?.iterations || []).filter(i => i.verdict !== 'running' && i.evidence && !retained.has(i.id)).length
+            setDownload({dir:target.dir,name:link.download,filtered:payload.pack.inventory.redactedLines,missing:payload.pack.inventory.missing,lost,lessons})
             return
           }
           setReview(null)
+          if (action === 'pause' || action === 'resume') setSelectedDir(target.dir)
           reload()
         } catch (error) {
           const message = `${t('error.action')}: ${String(error && error.message ? error.message : error)}`
-          if (action === 'export_pack') setDownload({dir:selected.dir,error:message})
+          if (action === 'export_pack') setDownload({dir:target.dir,error:message})
           else setActionError(message)
         } finally {
           setBusy('')
@@ -3123,11 +3166,6 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           h('p', { className: 'ac-sub' }, t('subtitle')),
         ),
         h('div', { className: 'ac-actions' },
-          selected && !selected.company.needsHandoff && h('button', {
-            type: 'button', className: 'ac-btn',
-            disabled: Boolean(busy),
-            onClick: () => runAction(selected.company.paused ? 'resume' : 'pause'),
-          }, selected.company.paused ? t('action.resume') : t('action.pause')),
           h('button', {
             type: 'button', className: 'ac-btn' + (selected ? '' : ' primary'),
             onClick: () => { setPendingImport(null); setImportError(''); setCreating(true); setCreateError(''); setCreateGrant(false) },
@@ -3187,7 +3225,9 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const openAsks = pendingAsks(company)
       const toolApprovals = Array.isArray(data?.toolApprovals) ? data.toolApprovals : []
       const waitingCount = openAsks.length + toolApprovals.length
-      const running = !company.paused
+      const running = !company.paused && !company.needsHandoff
+      const runState = company.needsHandoff ? 'handoff' : running ? 'running' : 'paused'
+      const runStateLabel = company.needsHandoff ? t('status.handoff') : running ? t('status.running') : t('status.paused')
       const next = wakes.find(w => w.sessionId && [company.partner?.sessionId, company.efficiencyPartner?.sessionId].includes(w.sessionId))
       const nextMs = next ? new Date(next.scheduledAt).getTime() - now : NaN
       const nextLabel = next
@@ -3205,13 +3245,30 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         h('span', { className: 'ac-switcher-label' }, t('switcher.label')),
         companies.map(entry => {
           const count = pendingAsks(entry.company).length + toolApprovals.filter(approval => approval.companyDir === entry.dir).length
-          return h('button', {
-            key: entry.dir,
-            type: 'button',
-            className: 'ac-chip' + (entry.dir === selected.dir ? ' selected' : ''),
-            onClick: () => setSelectedDir(entry.dir),
-          }, h(StatusDot, { kind: entry.company.paused ? 'paused' : 'running' }), entry.company.name,
-          count > 0 && h('span', { className: 'ac-pill blocked' }, `${t('panel.pending')} ${count}`))
+          const paused = entry.company.paused || entry.company.needsHandoff
+          const stateKind = entry.company.needsHandoff ? 'handoff' : paused ? 'paused' : 'running'
+          const stateLabel = entry.company.needsHandoff ? t('status.handoff') : paused ? t('status.paused') : t('status.running')
+          const actionName = paused ? 'resume' : 'pause'
+          const actionLabel = paused ? t('run.resumeShort') : t('run.pauseShort')
+          return h('div', { key: entry.dir, className: 'ac-company-tab' },
+            h('button', {
+              type: 'button',
+              className: 'ac-chip' + (entry.dir === selected.dir ? ' selected' : ''),
+              'aria-pressed': entry.dir === selected.dir,
+              onClick: () => setSelectedDir(entry.dir),
+            }, h(StatusDot, { kind: paused ? 'paused' : 'running' }), entry.company.name,
+            h('span', { className: `ac-chip-state ${stateKind}` }, stateLabel),
+            count > 0 && h('span', { className: 'ac-pill blocked' }, `${t('panel.pending')} ${count}`)),
+            !entry.company.needsHandoff && h('button', {
+              type: 'button',
+              className: 'ac-chip-run' + (paused ? ' start' : ''),
+              disabled: !!busy,
+              'aria-busy': busy === actionName,
+              title: paused ? t('run.resume') : t('run.pause'),
+              'aria-label': `${paused ? t('run.resume') : t('run.pause')}：${entry.company.name}`,
+              onClick: () => { void runAction(actionName, entry) },
+            }, actionLabel),
+          )
         }),
       )
 
@@ -3243,10 +3300,20 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           h('section', { className: 'ac-hero', key:`overview-${selected.dir}` },
             h('div', { className: 'ac-hero-top' },
               h('h2', { className: 'ac-name' }, company.name),
-              h('span', { className: 'ac-badge' }, h(StatusDot, { kind: running ? 'running' : 'paused' }), running ? t('status.running') : t('status.paused')),
+              h('span', { className: `ac-badge ${runState}`, role:'status' }, h(StatusDot, { kind: running ? 'running' : 'paused' }), runStateLabel),
               wakes.length > 1 && h('span', { className: 'ac-pill' }, `${wakes.length}`),
               h('button', { type: 'button', className: 'ac-btn', style: { marginLeft: 'auto' }, disabled: !!busy, onClick: () => { setDownload(null); runAction('export_pack') } }, t('brain.pack')),
             ),
+            h('div', { className: `ac-runbar ${runState}`, role: 'status', 'aria-live': 'polite' },
+              h('div', { className: 'ac-runbar-copy' },
+                h('strong', null, company.needsHandoff ? t('run.handoffTitle') : running ? t('run.activeTitle') : t('run.pausedTitle')),
+                h('span', null, company.needsHandoff ? t('run.handoffHint') : running ? t('run.activeHint') : t('run.pausedHint'))),
+              !company.needsHandoff && h('button', {
+                type: 'button', className: 'ac-btn ac-run-toggle' + (running ? '' : ' primary'),
+                disabled: !!busy,
+                'aria-label': `${running ? t('run.pause') : t('run.resume')}：${company.name}`,
+                onClick: () => { void runAction(running ? 'pause' : 'resume') },
+              }, busy === (running ? 'pause' : 'resume') ? t('run.busy') : running ? t('run.pause') : t('run.resume'))),
             h(CompanyGoal, {entry:selected, t}),
             h('div', { className: 'ac-meta' },
               h('span', null, t('meta.partner'), '：', h('b', null, (company.partner && company.partner.name) || 'AI'), company.partner?.sessionId ? '' : t('meta.noPartner')),
@@ -3267,7 +3334,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
                 h('input', { type:'checkbox', checked:review?.dir === selected.dir && review.reviewedAt === company.updatedAt,
                   onChange:e => setReview(e.target.checked ? { dir:selected.dir, confirmPartner:company.partner.sessionId, reviewedAt:company.updatedAt } : null) }),t('handoff.check')),
                 h('button', { type:'button', className:'ac-btn', disabled:!!busy || review?.dir !== selected.dir || review.reviewedAt !== company.updatedAt, onClick:() => runAction('resume') },t('handoff.resume'))))
-              : company.paused && h('div', { className: 'ac-warn' }, t('hint.paused')),
+              : null,
             h(CompanyWork, { key:`work-${selected.dir}`, entry:selected, t, openSession:props.openSession, startPosition:props.startPosition, requestEfficiencyAccess: () => { setAccessError(''); setActionError(''); setAccessRequest({dir:selected.dir,name:company.name}) } }),
             h(Duty,{key:selected.dir,entry:selected,t,reload}),
           ),

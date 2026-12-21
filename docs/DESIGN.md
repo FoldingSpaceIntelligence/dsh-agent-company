@@ -1,6 +1,13 @@
-# v1.42.0 设计：团队、效率部、Agent Context Hub
+# v1.43.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 公司卡运行状态与每公司启停（v1.43.0）
+
+- 顶部 `.ac-head/.ac-actions` 只保留新建公司、导入公司包；不再渲染模棱两可的目标公司运行按钮。`runAction(action, target = selected)` 可接受切换项传入的具体 `entry`，请求体使用 `target.dir/target.workspaceId`，成功后选中目标公司并重新加载；导出仍沿用 target 的公司名、台账与 optional efficiency。这样从任何公司切换项点击启停都不会误操作当前选中的另一家。
+- `running` 定义为非暂停且非交接（`!paused && !needsHandoff`）；`runState` 区分 running / paused / handoff。公司卡片名旁 `.ac-badge` 带状态色（绿运行、橙暂停/待确认）；`.ac-runbar` 在卡片顶部、目标之前，以 `role=status aria-live=polite` 显示当前状态及说明，非 handoff 公司在右侧有 `.ac-run-toggle` 按钮「暂停这家公司/启动这家公司」，点击调用 `runAction('pause'|'resume', selected)`；handoff 不显示直接运行按钮，继续用下面的交接确认。
+- 多公司 `.ac-switcher` 将每家公司改为 `.ac-company-tab`：可切换的 `.ac-chip` 内含 StatusDot、公司名、`.ac-chip-state` 文字（运行中/已暂停/待确认）与待审批数；旁边独立的 `.ac-chip-run` 是小号「暂停/运行」按钮，`aria-label` 带公司名，调用 `runAction(paused?'resume':'pause', entry)`，不要求先切换。`busy` 时这些按钮禁用。handoff 公司不显示快捷运行。
+- 样式复用现有状态色 token；窄屏 runbar 换行且按钮占满整行。顶部创建入口在无公司时仍是主按钮；已有公司时新建和导入并排展示。
 
 ## 创建即运行、可选效率部与短委托标题（v1.42.0）
 
