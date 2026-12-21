@@ -1620,7 +1620,7 @@ export function apply(ctx, config) {
         }
       }
       const status = launched ? '已创建并启动独立岗位会话。' : position.sessionId ? `已创建独立岗位会话，但启动提示待核对：${warning}` : `未启动会话${warning ? `：${warning}` : '（公司暂停或交接中）'}。`
-      return { summary: `已新增岗位 ${position.id}「${position.name}」。${status}\n${companyBrief(readCompanyAt(entry.dir) || latest)}` }
+      return { summary: `已新增岗位 ${position.id}「${position.name}」。${status}需要完整状态时调用 company_status。` }
     },
   })
 
@@ -1822,7 +1822,7 @@ export function apply(ctx, config) {
       writeCompanyAt(entry.dir, company)
       const target=sessionIdForOwner(company, owner)
       if(target && target!==exec.agent.id && !company.needsHandoff) await armAutoWake(target,{seconds:60})
-      return { summary: `已新增委托 ${commission.id}「${commission.title}」。\n${companyBrief(company)}` }
+      return { summary: `已新增委托 ${commission.id}「${commission.title}」（负责：${owner}）。需要完整状态时调用 company_status。` }
     },
   })
 
@@ -1876,7 +1876,7 @@ export function apply(ctx, config) {
       pushHistory(company, 'task', `委托 ${commission.id} 状态更新为 ${commission.status}`)
       writeCompanyAt(entry.dir, company)
       if(role && role !== 'partner' && ['done','blocked'].includes(args.status) && company.partner.sessionId && !company.needsHandoff) await armAutoWake(company.partner.sessionId,{seconds:60})
-      return { summary: `已更新委托 ${commission.id}（${commission.status}）。\n${companyBrief(company)}` }
+      return { summary: `已更新委托 ${commission.id}（${commission.status}）。需要完整状态时调用 company_status。` }
     },
   })
 

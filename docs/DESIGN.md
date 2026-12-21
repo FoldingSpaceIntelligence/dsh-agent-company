@@ -1,6 +1,12 @@
-# v1.43.0 设计：团队、效率部、Agent Context Hub
+# v1.44.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 写入类工具回执减重（v1.44.0）
+
+- 问题：`company_add_commission`、`company_update_commission`、`company_add_position` 的返回摘要曾附带整份 `companyBrief`。该简报为每次唤醒与总览服务，列出全部委托的详情、进展、证据与全部岗位描述，长度随台账线性增长；写入类工具的回执只需要确认本次操作，整份回显会造成重复的上下文注入。
+- 改动：三处成功回执改为短确认——新增委托保留 id、标题与负责人；更新委托保留 id 与当前状态；新增岗位保留 id、名称与启动/待核对结果；并在句末提示需要完整状态时调用 `company_status`。回执不再内嵌 `companyBrief`。`company_status`、`company_context`、台账写入与校验逻辑均未改动。
+- 测试：新增 `write tool receipts stay concise instead of echoing the whole company brief` 回归测试，断言三类回执不含完整简报、长度分别低于 260 / 180 / 260 字符，且更新后的进展与证据仍可由 `company_status` 读取；该测试在旧实现上失败、在改动后通过。全量 145 项通过。
 
 ## 公司卡运行状态与每公司启停（v1.43.0）
 

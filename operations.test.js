@@ -592,6 +592,31 @@ test('parallel members only advance their own work, completion requires evidence
   await assert.rejects(f.call('add_commission', { title: '抢单', owner: 'partner' }))
 })
 
+test('write tool receipts stay concise instead of echoing the whole company brief', async t => {
+  const f = fixture(t)
+  const added = await f.call('add_commission', { title: '回执体量验证', detail: '用短回执代替全量简报', owner: 'pos-a' }, 'boss')
+  assert.match(added, /已新增委托 cm-/)
+  assert.match(added, /回执体量验证/)
+  assert.match(added, /负责：pos-a/)
+  assert.doesNotMatch(added, /统一上下文：/)
+  assert.ok(added.length < 260, `add_commission receipt too long: ${added.length}`)
+  const job = (await f.state()).commissions[0]
+  const updated = await f.call('update_commission', { id: job.id, progress: '已测回执体量', evidence: '本地基线 metrics JSON', source: 'work/efficiency/metrics-2026-12-21.json', next: '复测' }, 'role')
+  assert.match(updated, new RegExp(`已更新委托 ${job.id}`))
+  assert.doesNotMatch(updated, /统一上下文：/)
+  assert.doesNotMatch(updated, /证据：/)
+  assert.ok(updated.length < 180, `update_commission receipt too long: ${updated.length}`)
+  const positioned = await f.call('add_position', { name: '测试岗位', responsibility: '仅用于回执体量断言' }, 'boss')
+  assert.match(positioned, /已新增岗位 pos-/)
+  assert.match(positioned, /未启动会话/)
+  assert.doesNotMatch(positioned, /统一上下文：/)
+  assert.ok(positioned.length < 260, `add_position receipt too long: ${positioned.length}`)
+  // The full ledger is still available on demand through company_status.
+  const status = await f.call('status')
+  assert.match(status, /已测回执体量/)
+  assert.match(status, /本地基线 metrics JSON/)
+})
+
 test('each company has its own efficiency partner with efficiency-only authority', async t => {
   const f = fixture(t, {
     paused: false, autoContinue: true,
