@@ -42,20 +42,24 @@ export function sessionIdForOwner(c, owner) {
   return c.positions?.find(item => item.id === owner)?.sessionId || null
 }
 
-export function seed(c, initial, addCommission) {
+export function seed(c, initial, addCommission, { includeEfficiency = true } = {}) {
   c.paused = c.needsHandoff = true
   c.autoContinue = false
   c.handoff = { pendingCount: 0 }
   c.teamSetup = 'template'
-  if (!c.efficiencyPartner) c.efficiencyPartner = { name: EFFICIENCY_PARTNER_NAME, sessionId: null }
+  if (!includeEfficiency) c.efficiencyPartner = null
+  else if (!c.efficiencyPartner) c.efficiencyPartner = { name: EFFICIENCY_PARTNER_NAME, sessionId: null }
   if (initial) {
     c.initialRequest = initial
     c.initialSource = 'owner'
   }
-  const goal = addCommission(c, initial || '核实老板目标和验收标准，分工并汇总各岗证据', 'partner', '无目标时仅核对输入，先请老板明确方向，不虚构业务。')
-  const efficiencyJob = addCommission(c, '建立公司效率基线并巡检插件体验：检查协作、信息流、工具使用与智能公司插件，提出并验证首项改进', EFFICIENCY_OWNER, `只诊断和改进运行效率、协作机制、AI 基建与智能公司插件，不改业务目标、经营优先级或岗位。官方插件仓库：${PLUGIN_REPOSITORY_URL}；有已授予的维护权限时可直接改代码、测试、提交并推送，无授权时只提建议并请老板在面板一次授权。需业务决定的事项交业务合伙人。`)
-  efficiencyJob.source = '默认效率部合伙人的启动任务'
-  efficiencyJob.next = '先读 company_status、company_context 与已有证据，记录基线和一项最小可验证改进。'
+  const goal = addCommission(c, '拆解并推进公司初始目标', 'partner', initial ? `老板提出的公司目标：${initial}` : '无目标时仅核对输入，先请老板明确方向，不虚构业务。')
+  goal.source = initial ? '老板创建公司时提出的目标' : '公司创建模板'
+  const efficiencyJob = includeEfficiency ? addCommission(c, '建立公司效率基线并巡检插件体验：检查协作、信息流、工具使用与智能公司插件，提出并验证首项改进', EFFICIENCY_OWNER, `只诊断和改进运行效率、协作机制、AI 基建与智能公司插件，不改业务目标、经营优先级或岗位。官方插件仓库：${PLUGIN_REPOSITORY_URL}；有已授予的维护权限时可直接改代码、测试、提交并推送，无授权时只提建议并请老板在面板一次授权。需业务决定的事项交业务合伙人。`) : null
+  if (efficiencyJob) {
+    efficiencyJob.source = '默认效率部合伙人的启动任务'
+    efficiencyJob.next = '先读 company_status、company_context 与已有证据，记录基线和一项最小可验证改进。'
+  }
   const entries = roles.map(([name, responsibility, task]) => {
     const p = { id: `pos-${randomUUID()}`, name, responsibility, sessionId: null, createdAt: c.createdAt }
     c.positions.push(p)
@@ -77,13 +81,20 @@ export function seed(c, initial, addCommission) {
   }
   const table = h => `|${h}|\n|${h.split('|').map(()=>'---').join('|')}|\n`
   const put = (file, body) => fs.writeFileSync(path.join(c.dir, file), body, {flag:'wx',mode:0o600})
-  put('UNIFIED-CONTEXT.md', ['# 公司大脑', '## 目标与分工', `以面板最新目标为准。业务合伙人 ${goal.id} 统筹业务规划、岗位与验收；效率部合伙人 ${efficiencyJob.id} 维护本公司的运行效率、协作机制和 AI 基建并向业务合伙人提改进建议，不代替业务决策。以下是待办，不是实绩或授权。`, ...entries,
+  const teamIntro = includeEfficiency
+    ? `以面板最新目标为准。业务合伙人 ${goal.id} 统筹业务规划、岗位与验收；效率部合伙人 ${efficiencyJob.id} 维护本公司的运行效率、协作机制和 AI 基建并向业务合伙人提改进建议，不代替业务决策。以下是待办，不是实绩或授权。`
+    : `以面板最新目标为准。业务合伙人 ${goal.id} 统筹业务规划、岗位与验收。本公司创建时未开启效率部，不设该角色，也不生成效率维护委托或申请插件权限。以下是待办，不是实绩或授权。`
+  const noEfficiencyNote = '本公司创建时未开启效率部：不设效率部合伙人，不生成效率维护委托，也不申请或授予插件维护权限。业务合伙人按公司目标和运行效率自行推进。'
+  const efficiencyContext = includeEfficiency ? [
+    '## 效率部', `每个智能公司都有自己的效率部合伙人。它维护本公司的效率、协作机制与 AI 基建，记录信号、资源投入、结果反馈和下游验收，并向业务合伙人提出可验证的流程改进；一轮一个主要约束。业务规划、优先级、岗位和经营决策由业务合伙人负责，效率部不代替业务合伙人。基模、工具、数据资产、反馈闭环是能力诊断，不是经营成绩。实验记录基线、单一改变、复测与证据，有证据才能证实或证伪。\n\n### 插件维护\n官方智能公司插件 GitHub 仓库：${PLUGIN_REPOSITORY_URL}。主动改进这个插件是效率部合伙人的常驻职责：不用老板交底仓库，也不要只写建议就停；先读代码、README 和发布文档，做最小改动并测试。只有公司台账的 efficiencyPartner.maintenanceAccess 绑定当前会话且记录老板授权时，才可改源码、git commit / push 和更新发布索引；未授权时只诊断和提议，并请老板在「智能公司 → 团队 → 效率部合伙人」一次授权。授权只服务于插件维护，不延伸到经营决策、客户数据或无关文件。`,
+    '只负责运营效率、AI 基建完善度和实际能力，不重复业务复盘。观察执行、决策、信息同步和前置等待，区分没有样本与实测为零。按已证实的证据缺口先选一项基建验证：模型与 Token 路由、电脑 Harness、公司数据、真实业务反馈、IM。用 company_efficiency_update 的 audit 填写实测等级与依据。实际能力 = 基模 × 工具 × 数据资产 × 反馈保真度 × 已验证迭代次数。',
+  ] : ['## 效率部', noEfficiencyNote]
+  put('UNIFIED-CONTEXT.md', ['# 公司大脑', '## 目标与分工', `${teamIntro}`, ...entries,
     '## 运行原则', '只守两条：第一性原则——从目标、事实、约束和证据推下一步；奥卡姆剃刀——同一目标选更简单、必要且足够的做法，不要多余岗位、流程、字段、汇报或提醒。公司最重要的能力是围绕目标自主持续运转；合伙人主动找差距、拆解、派工、验收和调整，不等老板催。委托要粒度适中：一个负责人能独立完成、交付、验收并结算；过大拆，太碎合并，每条写清唯一负责人、交付物、边界、截止时间和验收标准，完成须交真实证据。',
     '## 飞书接入（由 DSH 插件提供）', '入口统一在「智能公司 → 统一上下文 → 飞书通信」。用户授权在 DSH「插件 → 飞书」完成；机器人在「插件 → 机器人 → 添加机器人 → 飞书 / Lark → 扫码创建」。本插件只管理公司实时桥，不保存账号密码或机器人凭据。',
     '## 总计划与甘特时间线', '合伙人必须用 company_plan_update 维护总计划与里程碑（负责人、到期时间、状态、依据），按 reviewEverySeconds 节奏复盘。里程碑按小时安排，建议最长3小时一个可验收检查点，3小时就是一个有效时间点，不要用自然日24小时当最小单位；到点先核对证据、卡点和下一步，及时整理计划。任一委托/阶段完成后，合伙人要检查目标差距并分派下一项；缺资源或需决定用 company_ask 申请。岗位完成本岗事项后核对总计划中的下一交接点，继续做自己负责的下一步。',
     '## 并行交接', '合伙人统筹，岗位是各领域的规划与验收者，临时子代理是执行者，对外发声必须另行审批。每岗独立工作，实质变化用委托回传。共享文件指定一名汇总者。上游交付后由下游验收，失败记录原因和复测条件。',
-    '## 效率部', `每个智能公司都有自己的效率部合伙人。它维护本公司的效率、协作机制与 AI 基建，记录信号、资源投入、结果反馈和下游验收，并向业务合伙人提出可验证的流程改进；一轮一个主要约束。业务规划、优先级、岗位和经营决策由业务合伙人负责，效率部不代替业务合伙人。基模、工具、数据资产、反馈闭环是能力诊断，不是经营成绩。实验记录基线、单一改变、复测与证据，有证据才能证实或证伪。\n\n### 插件维护\n官方智能公司插件 GitHub 仓库：${PLUGIN_REPOSITORY_URL}。主动改进这个插件是效率部合伙人的常驻职责：不用老板交底仓库，也不要只写建议就停；先读代码、README 和发布文档，做最小改动并测试。只有公司台账的 efficiencyPartner.maintenanceAccess 绑定当前会话且记录老板授权时，才可改源码、git commit / push 和更新发布索引；未授权时只诊断和提议，并请老板在「智能公司 → 团队 → 效率部合伙人」一次授权。授权只服务于插件维护，不延伸到经营决策、客户数据或无关文件。`,
-    '只负责运营效率、AI 基建完善度和实际能力，不重复业务复盘。观察执行、决策、信息同步和前置等待，区分没有样本与实测为零。按已证实的证据缺口先选一项基建验证：模型与 Token 路由、电脑 Harness、公司数据、真实业务反馈、IM。用 company_efficiency_update 的 audit 填写实测等级与依据。实际能力 = 基模 × 工具 × 数据资产 × 反馈保真度 × 已验证迭代次数。',
+    ...efficiencyContext,
     '## 经营命脉', '客户需求、产品交付、获客成交、资金与履约、组织协同。缺证据则不填成绩。按插件经营复核表填写真实委托、日期与依据。', table(reviewHeader)].join('\n\n'))
   put('RESOURCES.md', '# 本机资源库\n\n只记别名和权限状态，不记录凭据。\n\n'+table(resourceHeader))
 }
@@ -112,7 +123,7 @@ export function parallel(c, sessionId) {
     p ? `只做 owner=${p.id} 的委托。按职责自主规划、验证和交付，不等合伙人在线；产物写入 work/${p.id}/。跨岗事项交给对应 owner；优先级、资源、分工或计划取舍等日常运营事项交合伙人决定，不越级请示或代合伙人拍板。`
       : '合伙人负责 owner=partner 的统筹与验收，是老板不在时的最高运营决策者：在已确认目标、现行规则和工具权限内直接决定计划和优先级、开新岗位或启动子代理/后台进程、分派与调整分工，不必逐项请示。按结果拆分，查重后用 company_add_commission 同轮分派给不同岗位，独立工作不要串行等待。为每项指定唯一 owner、输入、交付物、边界、验收人和证据要求；亲验再合并。任何目标或验收标准的修改，以及账号权限、付款、对外发布/外联、密钥隐私、法律承诺和不可逆或风险不明事项，仍按边界请老板决定。',
     '独立委托并行推进；只让真实前置写入 dependsOn。受阻只停依赖项，立即切换独立任务。允许委派时同批启动互不冲突的 subagent，限定读写范围和验收条件，收回结果亲自复测。共享文件指定一人合并，同一账号操作、订单或外发不得并抢或重试。',
-    '实质变化用 company_update_commission 回传 source、progress、evidence、next；谁改变事实谁用 company_note 留日期与证据。实时台账优先于最新日期证据、统一摘要和旧简报，矛盾时复核。下游查证后再接手。效率部核对经营结果、运营效率和基建短板，一轮验证一个主要约束，不冻结其他岗位。外发等关键动作须逐项由人拍板。',
+    `实质变化用 company_update_commission 回传 source、progress、evidence、next；谁改变事实谁用 company_note 留日期与证据。实时台账优先于最新日期证据、统一摘要和旧简报，矛盾时复核。下游查证后再接手。外发等关键动作须逐项由人拍板。${c.efficiencyPartner ? '效率部核对经营结果、运营效率和基建短板，一轮验证一个主要约束，不冻结其他岗位。' : ''}`,
   ].join('\n')
 }
 
@@ -135,7 +146,8 @@ export async function provision(ctx, dir, read, write) {
   const ws = await registry.create(dir, current().name)
   if (!ws?.id || ws.path !== fs.realpathSync(dir)) throw new Error('工作区路径不匹配')
   // Checkpoint each allocation separately; retry even after a lost create receipt.
-  for (const key of ['partner', EFFICIENCY_OWNER, ...current().positions.map(p=>p.id)]) {
+  const seatKeys = company => ['partner', ...(company.efficiencyPartner ? [EFFICIENCY_OWNER] : []), ...company.positions.map(p=>p.id)]
+  for (const key of seatKeys(current())) {
     const role = c => key === 'partner' ? c.partner : key === EFFICIENCY_OWNER ? c.efficiencyPartner : c.positions.find(p=>p.id === key)
     let c = current(), r = role(c)
     if (r.sessionId) {
@@ -159,5 +171,5 @@ export async function provision(ctx, dir, read, write) {
   }
   const c = current()
   verifyTeam(c, await registry.resolveByPath(dir))
-  return {ok:true, dir, workspaceId:ws.id, name:c.name, partner:c.partner.sessionId, efficiencyPartner:c.efficiencyPartner?.sessionId || null, members:2+c.positions.length}
+  return {ok:true, dir, workspaceId:ws.id, name:c.name, partner:c.partner.sessionId, efficiencyPartner:c.efficiencyPartner?.sessionId || null, members:1+(c.efficiencyPartner ? 1 : 0)+c.positions.length}
 }

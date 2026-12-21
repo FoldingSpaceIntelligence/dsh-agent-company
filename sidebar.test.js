@@ -23,6 +23,10 @@ test('company import uses an inline panel instead of unsupported browser prompt'
     '!value.trim() && !images.length',
   ]) assert.ok(source.includes(signal), signal)
   assert.ok(source.indexOf('          receiptBlock,') > source.indexOf('          switcher,') && source.indexOf('          receiptBlock,') < source.indexOf("          waitingCount > 0 && h('section'"), 'approval receipts render at the top next to approvals')
+  assert.match(source, /function CreateForm\([^)]*includeEfficiency, onIncludeEfficiency/)
+  assert.ok(source.includes("!!includeEfficiency && h('label'"), 'maintenance consent is shown only when efficiency is enabled')
+  assert.ok(source.includes('disabled: busy || (!!includeEfficiency && !grantAccess)'), 'a company without efficiency can be submitted without maintenance consent')
+  assert.ok(source.includes('includeEfficiency: createEfficiency, grantEfficiencyMaintenance: createEfficiency && createGrant'), 'creation sends the optional efficiency choice and only grants when enabled')
 })
 test('sidebar and company page: 24h approvals, paused teams, answers, withdrawals and stale states',async()=>{
   let module, state, zh
@@ -32,7 +36,7 @@ test('sidebar and company page: 24h approvals, paused teams, answers, withdrawal
   const t=k=>zh[k]
   module.factory(()=>react).apply({effect:f=>f(),locale:{register:(n,d)=>{zh=d.zh},bind:()=>t},slots:{inject:(s,f)=>f(),register:(s,c)=>{slots[s.name]=c}}})
   const pulse=wide=>slots['sidebar.panellist.trailing']({wide,t})
-  const team=(name,...values)=>({dir:name,company:{name,paused:true,asks:values.map((status,i)=>({id:String(i),status})),positions:[],commissions:[],history:[],partner:{}}})
+  const team=(name,...values)=>({dir:name,company:{name,paused:true,asks:values.map((status,i)=>({id:String(i),status})),positions:[],commissions:[],history:[],partner:{},efficiencyPartner:{name:'效率部合伙人',sessionId:'eff'}}})
   state={data:{reviewTime:false,companies:[team('A','answered'),team('B','open','withdrawn'),team('C','open','open')]}}
   assert.equal(pulse(true).children[0],'待审批 3');assert.equal(pulse(false).props['aria-label'],'待审批 3')
   const page=slots.main({t}), inner=page.children[1]
@@ -72,6 +76,13 @@ test('sidebar and company page: 24h approvals, paused teams, answers, withdrawal
   state.error=null;state.data.reviewTime=true;state.data.companies[2]=team('C','withdrawn','answered')
   assert.equal(pulse(true),null);assert.equal(pulse(false),null)
   state.data.companies.push(team('new','open'));assert.equal(pulse(true).children[0],'待审批 1')
+  state.data.companies=[team('NoEff','answered')]
+  state.data.companies[0].company.efficiencyPartner=null
+  const noEff=slots.main({t}), flat=[]
+  const walk=node=>{if(!node||typeof node!=='object')return;flat.push(node);for(const child of [node.children].flat(Infinity))walk(child)}
+  walk(noEff)
+  assert.ok(!flat.some(node=>node?.tag?.name==='EfficiencyCard'), 'no efficiency card for a company created without that department')
+  assert.ok(!JSON.stringify(noEff).includes('效率部合伙人尚未授予'), 'no maintenance permission banner without an efficiency partner')
   state.data.companies=[]
   const badge=slots.main({t}).children[1].children[0].children[0].children[1].children[1]
   assert.equal(badge.tag(badge.props).children[0].children[0].children[0],`v${version}`)

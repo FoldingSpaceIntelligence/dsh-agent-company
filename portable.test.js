@@ -81,6 +81,17 @@ test('offline round trip keeps business dependencies, drops bindings, pending te
   assert.throws(() => restoreCompany(pack, target), { code: 'EEXIST' })
 })
 
+test('offline round trip preserves a deliberately disabled efficiency partner', t => {
+  const { source, target, state, data } = fixture(t)
+  data.efficiencyPartner = null
+  write(state, data)
+  const pack = packCompany(source)
+  assert.equal(JSON.parse(pack.files[0].content).efficiencyPartner, null)
+  const restored = restoreCompany(JSON.parse(JSON.stringify(pack)), target)
+  assert.equal(restored.efficiencyPartner, null, 'an exported no-efficiency company does not gain a partner on import')
+  assert.deepEqual(restored, JSON.parse(read(path.join(target, ledger))))
+})
+
 test('redacted claims cannot be presented as verified lessons', t => {
   const { data, state, source, target } = fixture(t)
   data.efficiency.iterations[0].evidence = '登录资料：hidden'

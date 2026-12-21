@@ -311,7 +311,8 @@ function project(raw, stats, schema = 1) {
     return base
   })
   checkFlow(positions, commissions)
-  const roleIds = new Set([...positions.map(item => item.id), 'efficiency'])
+  const hasEfficiency = !(raw.efficiencyPartner === null || raw.efficiencyPartner === false)
+  const roleIds = new Set([...positions.map(item => item.id), ...(hasEfficiency ? ['efficiency'] : [])])
   const factors = {}
   for (const key of ['model', 'tools', 'data', 'feedback']) {
     const item = e.factors?.[key]
@@ -334,7 +335,7 @@ function project(raw, stats, schema = 1) {
   const result = {
     version: 1, name: text(raw.name).trim() || '待复核公司', ...dates(raw), dir: null,
     paused: true, autoContinue: false, needsHandoff: true, partner: { name: 'AI 合伙人', sessionId: null },
-    efficiencyPartner: { name: '效率部合伙人', sessionId: null },
+    efficiencyPartner: hasEfficiency ? { name: '效率部合伙人', sessionId: null } : null,
     initialRequest: text(raw.initialRequest), initialSource: raw.initialSource === 'owner' ? 'owner' : 'commission',
     policy, positions, commissions, efficiency: { factors, iterations, note: text(e.note, 1200) },
     asks: [], decisions: [], history: [], handoff: { notice: NOTICE, pendingCount, omissions: [...OMISSIONS] },

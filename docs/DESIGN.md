@@ -1,6 +1,12 @@
-# v1.41.0 设计：团队、效率部、Agent Context Hub
+# v1.42.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 创建即运行、可选效率部与短委托标题（v1.42.0）
+
+- `startNewCompany(dir)` 只由 `/company/prepare` 在可选的效率部授权成功后调用（不用于导入、恢复或普通 bootstrap）。它先写 `paused=false/autoContinue=true/needsHandoff=false`，并为 `memberSessionIds` 中每个成员以 `immediate:true, seconds:1` 安排 `AUTO_TITLE_PREFIX` 首轮启动唤醒；`planWake` 在 `immediate` 时允许低于常规 60 秒下限。已有旧暂停/交接公司不会被自动启动，仍由面板确认恢复；导入导出仍 `needsHandoff:true`。唤醒通过现有 `schedule.create` 投递，自动续跑链在首轮 turn/end 后由既有逻辑接管。
+- 效率部可选：请求字段 `includeEfficiency` 默认 true，`seed` 的选项 `includeEfficiency:false` 将 `efficiencyPartner` 规范化为 `null`、跳过效率委托及效率部上下文；`provision` 只为真实存在的席位建会话，`members` 计数为 1+可选1+岗位数；`normalizeCompany` 明确保留输入 `null`，`portable.project` 也保留显式关闭状态。`grantEfficiencyMaintenance` 对未开启公司 fail closed；`company_add_commission` 不允许给不存在的 efficiency 角色建孤立委托；`parallel`、`companyBrief`、系统提示词、`CompanyPage` 的公司元信息、权限提示/按钮与 `EfficiencyCard` 均仅在效率部存在时显示或提示。UI 新建表单的权限复选框与提交门禁只在效率部开启时出现/生效，关闭时新建按钮可直接用。
+- `seed` 第一条业务合伙人委托：`title='拆解并推进公司初始目标'`，`detail='老板提出的公司目标：<initialRequest>'`（无目标时保留明确无目标说明）。初始目标仍由公司目标 `context.origin` 与 `initialRequest` 读取，委托卡不再把初始设定当作标题。
 
 ## DSH 工具权限审批镜像与双通道应答（v1.41.0）
 

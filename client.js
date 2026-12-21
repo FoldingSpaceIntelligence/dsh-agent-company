@@ -174,12 +174,14 @@ window.__ModuleLoader__.load({
       'efficiency.owner': '由本公司效率部合伙人维护',
       'history.empty': '暂无动态',
       'empty.title': '还没有公司',
-      'empty.body': '创建独立工作区、业务合伙人、效率部合伙人和三个常驻岗位。先核对目标与规则，确认后各成员独立续跑。',
+      'empty.body': '创建独立工作区、业务合伙人、三个常驻岗位和可选的效率部合伙人；创建后立即开始运行。',
       'empty.hint': '所有状态保存在公司目录的 .company/company.json 里，左侧“智能公司”随时可查看与暂停。',
       'create.title': '新建一家公司',
-      'create.hint': '创建工作区和五个独立会话（业务合伙人、效率部合伙人、三个岗位），不启动业务。已存在的同名公司不会被覆盖。',
+      'create.hint': '创建工作区、业务合伙人、三个岗位和可选效率部；创建后立即开始运行。已存在的同名公司不会被覆盖。',
       'create.placeholder': '公司名称',
-      'create.confirm': '创建并打开会话',
+      'create.confirm': '创建并开始运行',
+      'create.efficiency': '创建效率部合伙人（可选）',
+      'create.efficiencyHint': '效率部负责公司运行效率与插件维护，不是经营必需。关闭后只创建业务合伙人和三个岗位，不申请也不显示插件维护权限。',
       'create.cancel': '取消',
       'create.busy': '正在准备…',
       'create.failed': '创建失败',
@@ -203,7 +205,7 @@ window.__ModuleLoader__.load({
       'access.failed': '授权失败',
       'access.createConsent': '同时申请效率部合伙人的插件维护权限',
       'access.createHint': '创建时一次确认：允许该会话读取并修改官方 GitHub 插件、运行测试、提交并推送，在 DSH 使用「完全权限」。仅用于插件维护，不代替业务决策。',
-      'access.required': '请先确认效率部合伙人的插件维护授权',
+      'access.required': '已开启效率部：请先确认效率部合伙人的插件维护授权；关闭效率部则无需授权',
       'switcher.label': '公司',
       'hint.paused': '已暂停：不会自动续跑。点击“继续运行”恢复。',
       'footer.dir': '公司目录',
@@ -348,12 +350,14 @@ window.__ModuleLoader__.load({
       'efficiency.owner': 'Maintained by this company’s efficiency partner',
       'history.empty': 'No activity yet',
       'empty.title': 'No company yet',
-      'empty.body': 'Create a dedicated workspace with a business partner, an efficiency partner and three roles. Review the goal before starting independent wakes.',
+      'empty.body': 'Create a dedicated workspace with a business partner, three permanent roles and an optional efficiency partner. The company starts immediately.',
       'empty.hint': 'All state lives in .company/company.json inside the company directory and stays visible from this sidebar entry.',
       'create.title': 'New company',
-      'create.hint': 'Creates one workspace and five independent sessions (business partner, efficiency partner and three roles). No existing company is overwritten. Work starts only after confirmation.',
+      'create.hint': 'Creates one workspace, the business partner, three roles and an optional efficiency partner. The company starts immediately. No existing company is overwritten.',
       'create.placeholder': 'Company name',
-      'create.confirm': 'Create and open session',
+      'create.confirm': 'Create and start',
+      'create.efficiency': 'Create an efficiency partner (optional)',
+      'create.efficiencyHint': 'The efficiency partner maintains operating efficiency and the plugin, but is not required for the business. Turn it off to create only the business partner and three roles, with no plugin-maintenance permission prompt.',
       'create.cancel': 'Cancel',
       'create.busy': 'Preparing…',
       'create.failed': 'Create failed',
@@ -377,7 +381,7 @@ window.__ModuleLoader__.load({
       'access.failed': 'Grant failed',
       'access.createConsent': 'Also request the efficiency partner’s plugin maintenance access',
       'access.createHint': 'Confirm once at creation: let this session read and edit the official GitHub plugin, run tests, commit and push, using DSH Full access. Only for plugin maintenance, never business decisions.',
-      'access.required': 'Please confirm the efficiency partner’s plugin maintenance access first',
+      'access.required': 'An efficiency partner is enabled: confirm its plugin-maintenance access first. Turn off efficiency to skip this permission.',
       'switcher.label': 'Companies',
       'hint.paused': 'Paused: no automatic wake will be scheduled. Use Resume to continue.',
       'footer.dir': 'Company directory',
@@ -1182,7 +1186,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.41.0'
+    const clientVersion='1.42.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -2344,12 +2348,15 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       )
     }
 
-    function CreateForm({ t, name, onName, initial, onInitial, busy, error, onConfirm, onCancel, grantAccess, onGrantAccess }) {
+    function CreateForm({ t, name, onName, initial, onInitial, busy, error, onConfirm, onCancel, includeEfficiency, onIncludeEfficiency, grantAccess, onGrantAccess }) {
       return h('section', { className: 'ac-form' },
         h('h2', null, t('create.title')),
         h('p', null, t('create.hint')),
         h('div', { className: 'ac-fields', style: { marginBottom: 12 } }, h('textarea', { className: 'ac-input', rows: 3, value: initial, maxLength: 4000, disabled: busy, placeholder: t('map.capture'), 'aria-label': t('map.origin'), onChange: e => onInitial(e.target.value) })),
         h('label', { className: 'ac-access-consent' },
+          h('input', { type: 'checkbox', checked: !!includeEfficiency, disabled: busy, onChange: e => onIncludeEfficiency(e.target.checked) }),
+          h('span', null, h('b', null, t('create.efficiency')), h('span', null, t('create.efficiencyHint')))),
+        !!includeEfficiency && h('label', { className: 'ac-access-consent' },
           h('input', { type: 'checkbox', checked: !!grantAccess, disabled: busy, onChange: e => onGrantAccess(e.target.checked) }),
           h('span', null, h('b', null, t('access.createConsent')), h('span', null, t('access.createHint')))),
         h('div', { className: 'ac-form-row' },
@@ -2362,7 +2369,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             onChange: event => onName(event.target.value),
             onKeyDown: event => { if (event.key === 'Enter' && !busy) onConfirm() },
           }),
-          h('button', { type: 'button', className: 'ac-btn primary', disabled: busy || !grantAccess, onClick: onConfirm }, busy ? t('create.busy') : t('create.confirm')),
+          h('button', { type: 'button', className: 'ac-btn primary', disabled: busy || (!!includeEfficiency && !grantAccess), onClick: onConfirm }, busy ? t('create.busy') : t('create.confirm')),
           h('button', { type: 'button', className: 'ac-btn', disabled: busy, onClick: onCancel }, t('create.cancel')),
         ),
         error ? h('div', { className: 'ac-error', style: { marginTop: '12px', marginBottom: 0 } }, `${t('create.failed')}: ${error}`) : null,
@@ -2879,6 +2886,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const [creating, setCreating] = React.useState(false)
       const [createName, setCreateName] = React.useState('')
       const [initial, setInitial] = React.useState('')
+      const [createEfficiency, setCreateEfficiency] = React.useState(true)
       const [review, setReview] = React.useState(null)
       const [download, setDownload] = React.useState(null)
       const [creatingBusy, setCreatingBusy] = React.useState(false)
@@ -3012,14 +3020,14 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
 
       const submitCreate = async () => {
         const name = createName.trim() || '我的 AI 公司'
-        if (!createGrant) { setCreateError(t('access.required')); return }
+        if (createEfficiency && !createGrant) { setCreateError(t('access.required')); return }
         setCreatingBusy(true)
         setCreateError('')
         try {
           const response = await fetch('company/prepare', {
             method: 'POST',
             headers: { 'content-type': 'application/json', accept: 'application/json' },
-            body: JSON.stringify({ name, initialRequest: initial, grantEfficiencyMaintenance: true }),
+            body: JSON.stringify({ name, initialRequest: initial, includeEfficiency: createEfficiency, grantEfficiencyMaintenance: createEfficiency && createGrant }),
           })
           const payload = await response.json().catch(() => null)
           if (!response.ok || !payload || payload.ok !== true) throw new Error((payload && payload.error) || `HTTP ${response.status}`)
@@ -3030,6 +3038,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           setCreateName('')
           setInitial('')
           setCreateGrant(false)
+          setCreateEfficiency(true)
         } catch (error) {
           setCreateError(String(error && error.message ? error.message : error))
         } finally {
@@ -3132,7 +3141,9 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         state.error ? `${t('error.load')}: ${state.error}` : actionError)
 
       const createBlock = creating && h(CreateForm, {
-        t, name: createName, onName: setCreateName, initial, onInitial: setInitial, busy: creatingBusy, error: createError, grantAccess: createGrant, onGrantAccess: setCreateGrant,
+        t, name: createName, onName: setCreateName, initial, onInitial: setInitial, busy: creatingBusy, error: createError,
+        includeEfficiency: createEfficiency, onIncludeEfficiency: setCreateEfficiency,
+        grantAccess: createGrant, onGrantAccess: setCreateGrant,
         onConfirm: submitCreate, onCancel: () => { setCreating(false); setCreateError(''); setCreateGrant(false) },
       })
       const importBlock = pendingImport && h(ImportForm, {
@@ -3186,6 +3197,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         : t(company.paused ? 'handoff.off' : 'meta.nextWakeNone')
       const boundPositionCount = company.positions.filter(position => position.sessionId).length
       const boundPartnerCount = [company.partner, company.efficiencyPartner].filter(p => p && p.sessionId).length
+      const partnerSlots = company.efficiencyPartner ? 2 : 1
       const efficiencyAccess = efficiencyAccessGranted(company)
       const parallelCount = boundPartnerCount + boundPositionCount
 
@@ -3238,18 +3250,18 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             h(CompanyGoal, {entry:selected, t}),
             h('div', { className: 'ac-meta' },
               h('span', null, t('meta.partner'), '：', h('b', null, (company.partner && company.partner.name) || 'AI'), company.partner?.sessionId ? '' : t('meta.noPartner')),
-              h('span', null, t('meta.efficiencyPartner'), '：', h('b', null, company.efficiencyPartner?.name || t('meta.efficiencyPartner')), company.efficiencyPartner?.sessionId ? '' : t('meta.noPartner')),
+              company.efficiencyPartner && h('span', null, t('meta.efficiencyPartner'), '：', h('b', null, company.efficiencyPartner.name || t('meta.efficiencyPartner')), company.efficiencyPartner.sessionId ? '' : t('meta.noPartner')),
               h('span', null, t('board.interval'), '：', h('b', null, `${Math.round((company.wakeAfterSeconds || 0) / 60)} 分钟`)),
               h('span', null, t('board.next'), '：', h('b', null, nextLabel)),
-              h('span', null, t('meta.team'), '：', h('b', null, `${parallelCount}（合伙人 ${boundPartnerCount}/2、岗位 ${boundPositionCount}/${company.positions.length} 已绑定）`)),
+              h('span', null, t('meta.team'), '：', h('b', null, `${parallelCount}（合伙人 ${boundPartnerCount}/${partnerSlots}、岗位 ${boundPositionCount}/${company.positions.length} 已绑定）`)),
             ),
-            !efficiencyAccess && h('div', { className:'ac-warn ac-access-banner', role:'note' },
+            company.efficiencyPartner && !efficiencyAccess && h('div', { className:'ac-warn ac-access-banner', role:'note' },
               h('div', null, h('b', null, t('access.pendingTitle')), h('div', null, t('access.pendingHint')), h('div', null, `${t('access.repoLabel')}：`, h('a', {href:PLUGIN_REPOSITORY_URL,target:'_blank',rel:'noopener noreferrer'}, PLUGIN_REPOSITORY_URL))),
               h('button', {type:'button',className:'ac-btn primary',disabled:!!busy,onClick:()=>{setAccessError('');setActionError('');setAccessRequest({dir:selected.dir,name:company.name})}}, t('access.request'))),
             company.needsHandoff ? h('div', { className:'ac-warn' },
               h('b', null,t('handoff.title')), h('p', null,t('handoff.hint'),company.handoff?.pendingCount || 0),
               h('div', { className:'ac-full-text' }, selected.dir),
-              (!selected.workspaceId || !company.partner.sessionId || !company.efficiencyPartner?.sessionId || boundPositionCount !== company.positions.length)
+              (!selected.workspaceId || !company.partner.sessionId || (company.efficiencyPartner && !company.efficiencyPartner.sessionId) || boundPositionCount !== company.positions.length)
                 ? h('button',{type:'button',className:'ac-btn',disabled:!!busy,onClick:()=>runAction('prepare_team')},t('handoff.bind'))
                 : h('div', { className:'ac-brain' }, h('label', null,
                 h('input', { type:'checkbox', checked:review?.dir === selected.dir && review.reviewedAt === company.updatedAt,
@@ -3260,7 +3272,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             h(Duty,{key:selected.dir,entry:selected,t,reload}),
           ),
           h(CompanyMap, { key: `map-${selected.dir}`, entry: selected, t, openSession: props.openSession, busy, download, refresh: reload, exportPack:() => { setDownload(null); runAction('export_pack') } }),
-          h(EfficiencyCard, { key: `eff-${selected.dir}`, company, brain:selected.context?.brain, t }),
+          company.efficiencyPartner && h(EfficiencyCard, { key: `eff-${selected.dir}`, company, brain:selected.context?.brain, t }),
           h(ActivityCard, { key: `activity-${selected.dir}`, history: company.history, t }),
           h('div', { className: 'ac-foot' },
             `${t('footer.dir')}：${selected.dir}`,
