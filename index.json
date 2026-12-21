@@ -48,6 +48,18 @@
       },
       "versions": [
         {
+          "version": "1.43.0",
+          "publishTimestamp": 1797819029,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/FoldingSpaceIntelligence/dsh-agent-company",
+            "commit": "0a7fb38c3e2e01be09c9ddcdcc7d1e601772baf0"
+          },
+          "engines": {
+            "dsh": "^0.3.0-rc.1"
+          }
+        },
+        {
           "version": "1.42.0",
           "publishTimestamp": 1797818850,
           "source": {
