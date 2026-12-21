@@ -38,6 +38,7 @@ const FEEDBACK_IMAGE_LIMIT = 9
 const FEEDBACK_IMAGE_BYTES = 10 * 1024 * 1024
 const FEEDBACK_IMAGES_BYTES = 24 * 1024 * 1024
 const FEEDBACK_REQUEST_BYTES = 36 * 1024 * 1024
+const RELOAD_ROOT_KEY = Symbol.for('@foldingspaceintelligence/dsh-agent-company:loaded-roots')
 const OUTPUT_SCHEMA = {
   type: 'object',
   properties: { summary: { type: 'string' } },
@@ -262,6 +263,9 @@ function normalizeCompany(input, wakeSeconds, dir) {
 
 export function apply(ctx, config) {
   const companiesRoot = resolveCompaniesRoot(config)
+  const loadedRoots = globalThis[RELOAD_ROOT_KEY] ??= new Set()
+  const reloaded = loadedRoots.has(companiesRoot)
+  loadedRoots.add(companiesRoot)
   const defaultWakeSeconds = Math.max(60, Math.round(Number(config?.wakeMinutes ?? 15) * 60))
   const updateOptions = resolveUpdateOptions(config)
   const contextNetwork = createContextNetwork({ credentialsFile: contextNetworkFile(config) })
@@ -661,6 +665,33 @@ export function apply(ctx, config) {
         writeCompanyAt(entry.dir, fresh)
       }
     }
+  }
+
+  async function rearmMissingMemberWakes() {
+    const schedule = ctx.get('schedule')
+    if (!schedule?.list || !schedule?.create) return 0
+    let active = []
+    try {
+      active = (await schedule.list({ active: true, limit: 500 }))?.items ?? []
+    } catch (error) {
+      ctx.logger?.warn?.('agent-company: cannot inspect schedules after reload', error)
+      return 0
+    }
+    const covered = new Set(active
+      .filter(item => companyOwnedSchedule(item) && item?.target?.kind === 'session')
+      .map(item => item.target.sessionId))
+    let armed = 0
+    for (const entry of listCompanies()) {
+      const company = entry.company
+      if (company.paused || !company.autoContinue || company.needsHandoff) continue
+      for (const sessionId of memberSessionIds(company)) {
+        if (covered.has(sessionId)) continue
+        covered.add(sessionId)
+        await armAutoWake(sessionId)
+        armed += 1
+      }
+    }
+    return armed
   }
 
   function verifiedRequester(company, ask) {
@@ -3396,6 +3427,18 @@ export function apply(ctx, config) {
   })
   ctx.on('approval/request', approvalBridge.handle, { prepend: true })
   ctx.effect(() => () => approvalBridge?.dispose(), 'agent-company: session approval bridge')
+
+  if (reloaded) ctx.effect(() => {
+    let stopped = false
+    const timer = setTimeout(() => {
+      if (stopped) return
+      void rearmMissingMemberWakes().then(count => {
+        if (count) ctx.logger?.info?.(`agent-company: re-armed ${count} member wake(s) after reload`)
+      }).catch(error => ctx.logger?.warn?.('agent-company: re-arm after reload failed', error))
+    }, 0)
+    timer.unref?.()
+    return () => { stopped = true; clearTimeout(timer) }
+  }, 'agent-company: recover member wakes after reload')
 
   ctx.logger?.info?.(`agent-company ready, companies root ${companiesRoot}`)
 }

@@ -10,8 +10,14 @@ import { seed } from './team.js'
 import { createGateway } from './test-support/context-gateway-stub.mjs'
 const manifest = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
 
-function fixture(t, extra = {}, bootstrap = false) {
+function fixture(t, extra = {}, bootstrap = false, reloaded = false) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'company-fixture-')))
+  const rootsKey = Symbol.for('@foldingspaceintelligence/dsh-agent-company:loaded-roots')
+  if (reloaded) {
+    const roots = globalThis[rootsKey] ??= new Set()
+    roots.add(root)
+    t.after(() => { roots.delete(root) })
+  }
   t.after(() => {
     assert.equal(path.dirname(fs.realpathSync(root)), fs.realpathSync(os.tmpdir()))
     assert.match(path.basename(root), /^company-fixture-[a-zA-Z0-9]+$/)
@@ -705,6 +711,24 @@ test('efficiency auto wake stays on efficiency and OKR governance, not business 
   assert.match(wake.prompt, /保持静默/)
   assert.doesNotMatch(wake.prompt, /公司效率部值班/)
   assert.doesNotMatch(wake.prompt, /信息是否顺畅|委托是否粒度适中|协作是否等待/)
+})
+
+test('a plugin reload restores member wakes lost when the old plugin unloaded', async t => {
+  const f = fixture(t, {
+    paused: false, autoContinue: true,
+    efficiencyPartner: { name: '效率部合伙人', sessionId: 'efficiency-role' },
+  }, false, true)
+  await new Promise(resolve => setTimeout(resolve, 20))
+  const byTarget = new Map(f.wakes.map(wake => [wake.target.sessionId, wake]))
+  assert.deepEqual([...byTarget.keys()].sort(), ['boss', 'efficiency-role', 'role'])
+  assert.equal(byTarget.get('boss').timing.after_seconds, 600)
+  assert.equal(byTarget.get('role').timing.after_seconds, 900)
+  assert.equal(byTarget.get('efficiency-role').timing.after_seconds, 3600)
+  assert.match(byTarget.get('role').prompt, /公司自动续跑/)
+  const count = f.wakes.length
+  f.end('role'); f.end('boss'); f.end('efficiency-role')
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(f.wakes.length, count, 'recovery must reuse existing wakes instead of stacking duplicates')
 })
 
 test('unrelated schedules do not block work, concurrent hooks coalesce, waiting backs off', async t => {
