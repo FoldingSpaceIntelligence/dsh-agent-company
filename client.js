@@ -731,7 +731,7 @@ window.__ModuleLoader__.load({
 .ac-brief > summary::before { content:''; flex:none; width:5px; height:5px; margin:0 3px; border:solid var(--dsw-alias-label-secondary); border-width:1.5px 1.5px 0 0; transform:rotate(45deg) }
 .ac-brief[open] > summary::before { transform:rotate(135deg) }
 .ac-brief > summary:hover { background:var(--dsw-alias-bg-layer-2) }
-.ac-brief > summary > strong { flex:1 1 auto; min-width:max-content; font-weight:500 }
+.ac-brief > summary > strong { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500 }
 .ac-brief > summary > small { max-width:100%; text-align:end; color:var(--dsw-alias-label-secondary); font-size:12px }
 .ac-brief > summary > small.ac-access-tag { margin-left:auto; max-width:100%; white-space:normal; color:var(--dsw-alias-label-secondary) }
 .ac-brief > summary > small.ac-access-tag.pending { color:var(--dsw-alias-state-warn-primary) }
@@ -1206,7 +1206,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.47.0'
+    const clientVersion='1.47.1'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1319,10 +1319,15 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
 
     function CommissionRow({ item, t, owner }) {
       const status = item.status || 'active'
+      const fullTitle = String(item.title || item.id)
+      const titleChars = Array.from(fullTitle.replace(/\s+/g, ' ').trim())
+      const titleLimit = 42
+      const titlePreview = titleChars.length > titleLimit ? `${titleChars.slice(0, titleLimit).join('')}…` : titleChars.join('')
       return h('li', null, h('details', {className:'ac-brief'},
-        h('summary', null, h('strong', null, item.title || item.id), h('small', null, owner),
+        h('summary', null, h('strong', {title: fullTitle}, titlePreview), h('small', null, owner),
           h('span', {className:`ac-pill ${status}`}, t(`map.${status}`))),
         h('div', {className:'ac-brief-body'},
+          titlePreview !== fullTitle && h('div', {className:'ac-full-text'}, fullTitle),
           h('div', null, `${item.id} · ${t('commission.owner')} · ${item.owner || 'partner'}`),
           item.detail && h('div', null, item.detail),
           item.progress && item.progress !== item.detail && h('div', null, t('map.progress'), ' · ', item.progress),
