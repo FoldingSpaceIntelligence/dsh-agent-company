@@ -1,7 +1,14 @@
-# v1.50.0 设计：团队、效率部、Agent Context Hub
+# v1.51.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
 
+## 一家公司一个专属机器人：创建即绑定与删除重建（v1.51.0）
+
+- 用户要求流程不再“以换绑处理重置”：未绑定时直接创建并绑定专属机器人，已绑定时不允许重选、更换、单独解绑；想重置只能删除当前机器人后再创建。`client.js` 去掉 `selectedBot` 状态、已有机器人下拉、绑定/更换/解绑按钮；`newBotLabel` 默认公司名并提供名称可辨识提示。`feishu_bot_bind`/`feishu_bot_unbind` 后端保留以兼容旧调用但不再有面板入口。
+- `feishu_bot_provision_start` 加公司已绑定机器人 guard，已有专属机器人必须删除后才能重建。`feishu_bot_delete` owner-only：不接受运行中 provision 的公司；调用官方 `imConnector.get/remove`；remove 失败或不支持返回错误且不改绑定；成功后 `unbindBot` 删除 bot/route、清空本公司已完成 provision 视图记录；删除可对 route enabled 的公司执行（用户确认后删除旧机器人即断开旧路由），随后新创建流程可开始。删除只删 DSH 本地机器人记录/密钥/access，不会删飞书开发者后台应用，UI确认和文案说明。
+- 新建 provision 参数改为 `admitOwner:false`、`access.users=[]`，使后续统一运营群里其他成员也可以 @ 新机器人；owner 仍由 provision 记录为 bot.owner，可随时在 v1.50 的交流范围控件切回仅创建者。实际现有公司机器人的既有交流权限、群归属和 chat allowlist 保持；新运营群仅作为后续汇集多家公司机器人的目标，不在公开代码中保存真实群名或群ID。
+- UI新增说明：同一群可放多家公司机器人；只有被 @ 的机器人会进入对应公司流程并回复，回复使用该公司的专属机器人身份。面板建议名称包含公司名，便于在群里辨认。
+- 测试：更新 provision 默认 access 断言；新增 owned bot不能重复创建、route开启也确认删除并移除官方bot/route、删除后重建自动绑定、官方remove失败保留绑定。前端测试更新为无选择/换绑/解绑按钮，创建即绑定按钮在默认名称下可点，删除按钮在路由开启时可按确认发 `feishu_bot_delete`。
 ## 飞书机器人接入流程与群交流范围（v1.50.0）
 
 - **真实问题**：核查时已有公司的官方机器人已在飞书群且运行中，但 `access.users` 只有创建者，因此官方机器人只把创建者消息交给公司；`imConnector` 的 provision 使用 `admitOwner:true`，所以新建默认「仅我」。公司前端把 `im-bundle` 不可用和路由开启导致的禁用原因只放进 title，看起来按钮不可点击；绑定按钮还要求先手动选择下拉机器人。

@@ -958,6 +958,9 @@ export function apply(ctx, config) {
     if (bindingFor(loadBindings(bindingsPath), company.dir)?.route?.enabled === true) {
       feishuProvisionFail('请先关闭本公司实时路由，再创建或更换机器人，避免消息改投到尚未确认的新机器人。')
     }
+    if (bindingFor(loadBindings(bindingsPath), company.dir)?.bot?.botId) {
+      feishuProvisionFail('每家公司只绑定一个专属机器人。如需重建，请先删除当前机器人。')
+    }
     const label = (text(requestedLabel) || `${company.name} · 飞书`).slice(0, 80)
     if (!label) feishuProvisionFail('请填写机器人名称。', 400)
     const controller = new AbortController()
@@ -979,7 +982,7 @@ export function apply(ctx, config) {
           label,
           options: { platform: 'feishu', cardStreaming: true, callbacks: true, allowAtAll: false },
           access: { chats: [], users: [], writable: true },
-          admitOwner: true,
+          admitOwner: false,
           signal: controller.signal,
           interaction: {
             notify(notice) {
@@ -2894,6 +2897,30 @@ export function apply(ctx, config) {
           const result = unbindBot(loadBindings(bindingsPath), dir)
           if (result.changed) saveBindings(result.data, bindingsPath)
           return sendJson(response, 200, { ok: true, ...await feishuBindingStatus(company) })
+        } else if (action === 'feishu_bot_delete') {
+          if (feishuProvision?.running && path.resolve(feishuProvision.dir) === dir) {
+            return sendJson(response, 409, { ok: false, error: '机器人创建流程正在进行，请先取消或等待完成后再删除。' })
+          }
+          const imConnector = ctx.get('imConnector')
+          if (!imConnector || typeof imConnector.get !== 'function' || typeof imConnector.remove !== 'function') {
+            return sendJson(response, 409, { ok: false, error: '官方机器人插件（dsh-im-bundle）未启用或版本不支持删除，请先启用或升级。' })
+          }
+          const record = bindingFor(loadBindings(bindingsPath), dir)
+          if (!record?.bot?.botId) return sendJson(response, 409, { ok: false, error: '本公司还没有已绑定的专属机器人。' })
+          let bot = null
+          try { bot = await Promise.resolve(imConnector.get(record.bot.botId)) } catch { bot = null }
+          if (bot) {
+            try {
+              await Promise.resolve(imConnector.remove(bot.id))
+            } catch (error) {
+              return sendJson(response, 400, { ok: false, error: `删除官方机器人失败：${String(error?.message || error).slice(0, 200)}` })
+            }
+          }
+          const result = unbindBot(loadBindings(bindingsPath), dir)
+          if (result.changed) saveBindings(result.data, bindingsPath)
+          if (feishuProvision && path.resolve(feishuProvision.dir) === dir) feishuProvision = null
+          auditImRouting('bot-deleted', { company: companyKey(dir), bot: record.bot.satoriId })
+          return sendJson(response, 200, { ok: true, removed: Boolean(bot), ...await feishuBindingStatus(company) })
         } else if (action === 'feishu_bot_audience') {
           const imConnector = ctx.get('imConnector')
           if (!imConnector || typeof imConnector.get !== 'function' || typeof imConnector.update !== 'function') {

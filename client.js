@@ -45,6 +45,13 @@ window.__ModuleLoader__.load({
     }
 
     const zh = {
+      'im.bot.removeRecreate': '删除机器人并重新创建',
+      'im.bot.removeConfirm': '将从 DSH 停止并删除当前公司机器人及其凭据；本公司的实时路由绑定也会移除。飞书开发者后台里的原应用不会自动删除。之后需重新扫码创建并绑定新机器人。确认继续？',
+      'im.bot.removed': '已删除当前机器人；请重新创建并绑定。',
+      'im.bot.singleHint': '每家公司只绑定一个专属机器人：创建成功后自动绑定。无需挑选或换绑已有机器人；需要重置时删除当前机器人，再重新创建。',
+      'im.bot.routeResetNote': '实时路由当前开启。不能中途换绑；要重建机器人，请用「删除机器人并重新创建」，删除会同时停止本公司的实时路由。',
+      'im.bot.nameHint': '机器人名称会显示在飞书群成员和消息发送者上，建议包含公司名，方便在群里 @ 时辨认。',
+      'im.flow.groupRule': '一个飞书群可以放多家公司的机器人；只有被 @ 的那家公司机器人会进入对应公司流程并回复。',
       'im.flow.title': '接入顺序',
       'im.flow.hint': '共享账号 → 专属机器人 → 群内交流 → 实时路由',
       'im.flow.next': '下一步',
@@ -55,7 +62,7 @@ window.__ModuleLoader__.load({
       'im.flow.accountWait': '先完成官方账号登录 / 重新授权',
       'im.flow.bot': '公司专属机器人',
       'im.flow.botDone': '专属机器人运行中',
-      'im.flow.botNeed': '填写名称并扫码创建；一个机器人只属于一家公司',
+      'im.flow.botNeed': '填写名称并创建绑定本公司专属机器人；名称会显示在飞书群中',
       'im.flow.botUnavailable': '先启用 DSH 官方机器人插件（dsh-im-bundle）',
       'im.flow.botWait': '机器人已绑定，等待运行就绪',
       'im.flow.group': '群内交流',
@@ -103,9 +110,9 @@ window.__ModuleLoader__.load({
       'action.import': '导入公司包', 'im.title': '飞书通信', 'im.intro': '统一管理本公司的飞书通信：共享的飞书用户账号用于身份授权，每家公司的官方机器人独立创建、绑定和接收消息；实时消息由 DSH 官方 IM 服务送达本公司合伙人。', 'im.howto': '公司飞书通信', 'im.stepUser': '先在本页「飞书账号」点击登录 / 重新授权；登录由 DSH 官方飞书插件完成，同一飞书账号可共享给多家公司。', 'im.stepBot': '在本页填写名称并点击「扫码创建飞书机器人」，打开官方飞书创建页面完成扫码授权；新机器人会自动绑定到当前公司。', 'im.stepCheck': '机器人运行中后，在本页开启「实时路由」。之后只把这家公司绑定机器人收到的消息交给本公司合伙人；机器人凭据仍由 DSH 保管。', 'im.enable': '开启实时桥', 'im.disable': '关闭实时桥', 'im.inUse': '其他会话占用中', 'im.other': '由其他会话使用', 'im.bridgeOther': '实时桥目前绑定其他会话，请先到对应公司的面板关闭。', 'im.starting': '正在启动…', 'im.working': '正在处理…', 'im.bridgeOn': '飞书实时桥已开启，私聊或群内 @ 机器人会唤醒合伙人。', 'im.bridgeOff': '飞书实时桥已关闭，已有授权保留。', 'im.pausedHint': '公司暂停中，恢复运行后可开启实时桥。', 'im.refresh': '刷新状态', 'im.loading': '正在检查飞书连接…', 'im.guide': '设置机器人（插件方式）：在 DSH 插件页的「机器人」添加机器人，选「飞书 / Lark」→ 选择「扫码创建（推荐）」，用手机飞书扫码；一次申请消息、事件、回调及所需权限。也可在插件页「飞书」一次登录飞书用户。完成后刷新本页。', 'im.user': '用户账号', 'im.authorized': '已授权用户', 'im.bot': '机器人', 'im.bridge': '实时桥', 'im.chat': '已允许的群', 'im.docs': '文档资源', 'im.ready': '就绪', 'im.not': '未就绪', 'im.directory':'公司 IM 信息', 'im.boardMeta':'公司 IM 资源', 'im.boardHint':'点击节点查看明细', 'im.updated':'核对', 'im.contacts':'对接人', 'im.workgroups':'工作通道', 'im.wikis':'Wiki 空间', 'im.mailboxes':'邮箱', 'im.assistant':'助手身份', 'im.work':'对接', 'im.wikiPages':'顶层页面', 'im.mode.bot':'机器人', 'im.mode.user_branded':'助手账号', 'im.mode.observe_only':'只观察', 'im.mode.allowed':'已允许', 'im.directoryEmpty':'尚未整理该公司的 IM 信息。', 'im.prefix': '设置机器人插件：DSH「插件 → 机器人 → 添加机器人 → 飞书/Lark → 扫码创建」，一次申请权限。',
       'im.bind.title': '公司飞书绑定（共享账号 + 独立机器人）', 'im.bind.subtitle': '账号与机器人凭据仍由 DSH 官方插件保管；这里只保存本公司的引用，不写入台账或导出包。',
       'im.bind.account': '公司绑定的飞书账号（共享）', 'im.bindAccount': '绑定飞书账号', 'im.bind.bot': '公司独立机器人', 'im.bind.needLogin': '未登录或未验证，可在此面板发起官方登录', 'im.bind.sharedBy': '共享给 {count} 家公司', 'im.bind.accountSharedWarning': '共享账号：重新登录或退出会影响所有绑定公司；解绑只删除本公司的登记。', 'im.bind.hostReady': '官方默认账号已就绪',
-      'im.bind.botNone': '尚未绑定机器人', 'im.bind.botMissing': '绑定记录存在，但官方机器人列表未找到该机器人', 'im.bind.imUnavailable': '官方机器人插件（dsh-im-bundle）不可用', 'im.bind.noBots': '暂无可用机器人，可在上方直接创建', 'im.bind.botChoose': '选择要绑定的机器人', 'im.bindBot': '绑定机器人', 'im.bindBotChange': '更换机器人', 'im.bindBotOff': '解绑机器人', 'im.bindAccountOff': '解绑账号登记', 'im.bindDone': '已保存本公司的飞书绑定。', 'im.bind.loginFirst': '请先在本页点击「登录 / 重新授权飞书」并完成官方授权', 'im.bind.checkBot': '检查就绪', 'im.bind.checkReady': '就绪检查通过', 'im.bind.checkUnknown': '就绪检查未知', 'im.bind.checkIncomplete': '就绪检查发现 {count} 项待处理', 'im.bind.loginHint': '点击登录 / 重新授权只会启动 DSH 官方飞书插件的授权流程；本面板不会读取或保存密码、令牌或验证码。重新登录或退出会影响所有共享此账号的公司。', 'im.bind.botHint': '机器人由 DSH 官方 IM 服务创建与保管；一个机器人只能绑定一家公司，解绑不会删除机器人。公司实时路由直接唤醒本公司合伙人，不依赖 DSH 机器人页的托管 Agent；交流范围由下方控制。',
+      'im.bind.botNone': '尚未绑定机器人', 'im.bind.botMissing': '绑定记录存在，但官方机器人列表未找到该机器人', 'im.bind.imUnavailable': '官方机器人插件（dsh-im-bundle）不可用', 'im.bind.noBots': '暂无可用机器人，可在上方直接创建', 'im.bind.botChoose': '选择要绑定的机器人', 'im.bindBot': '绑定机器人', 'im.bindBotChange': '更换机器人', 'im.bindBotOff': '解绑机器人', 'im.bindAccountOff': '解绑账号登记', 'im.bindDone': '已保存本公司的飞书绑定。', 'im.bind.loginFirst': '请先在本页点击「登录 / 重新授权飞书」并完成官方授权', 'im.bind.checkBot': '检查就绪', 'im.bind.checkReady': '就绪检查通过', 'im.bind.checkUnknown': '就绪检查未知', 'im.bind.checkIncomplete': '就绪检查发现 {count} 项待处理', 'im.bind.loginHint': '点击登录 / 重新授权只会启动 DSH 官方飞书插件的授权流程；本面板不会读取或保存密码、令牌或验证码。重新登录或退出会影响所有共享此账号的公司。', 'im.bind.botHint': '每家公司只绑定一个专属机器人；创建成功后自动绑定，不需要挑选或换绑已有机器人。需要重置时删除当前机器人后重新创建。公司实时路由直接唤醒本公司合伙人，不依赖 DSH 机器人页的托管 Agent。',
       'im.bindLogin': '登录 / 重新授权飞书', 'im.bind.accountActionUnavailable': 'DSH 官方飞书账号服务不可用，请启用或升级 @deepseek-ai/dsh-feishu', 'im.bind.notBound': '账号已就绪，尚未登记给本公司', 'im.loginStarted': '已发起官方飞书登录；请在账号卡内点击「打开飞书授权页」完成授权，完成后本面板会自动更新。', 'im.loginReady': '飞书用户账号已就绪。', 'im.loginPending': '等待飞书授权…', 'im.loginInProgress': '等待你在飞书完成授权。请点击下方按钮打开官方授权页面；完成后本面板会自动更新账号状态。', 'im.loginWaiting': '正在向 DSH 官方飞书插件请求授权链接，请稍候…', 'im.loginOpen': '打开飞书授权页', 'im.loginOpenHint': '授权链接由 DSH 官方飞书插件生成，仅用于本次登录；请勿转发。', 'im.loginCancel': '取消登录授权', 'im.loginCancelled': '已取消本次飞书登录授权。', 'im.loginFailed': '飞书授权未完成：{message}',
-'im.provision.hint': '公司自建机器人：由 DSH 官方 IM 服务调用飞书扫码创建，凭据只保存在官方凭据存储。', 'im.provision.name': '新机器人名称', 'im.provision.start': '扫码创建飞书机器人', 'im.provision.waiting': '等待飞书扫码确认。请打开下面的官方创建页面；如页面显示二维码，用手机飞书扫码同意。', 'im.provision.open': '打开飞书创建页面', 'im.provision.scanTip': '此页面由飞书官方创建流程提供；公司插件只接收结果并保存机器人引用，不会接收 App Secret。', 'im.provision.code': '确认码', 'im.provision.cancel': '取消创建', 'im.provision.started': '已发起官方机器人创建，等待飞书扫码确认。', 'im.provision.done': '机器人创建成功，并已自动绑定到本公司。', 'im.provision.failed': '机器人创建未完成：{message}', 'im.provision.cancelled': '机器人创建已取消。', 'im.provision.disableFirst': '请先关闭本公司实时路由，再创建 / 更换机器人。',
+'im.provision.hint': '点击后打开官方飞书创建页扫码授权；成功后自动绑定到本公司。一个公司只建一个机器人，凭据只保存在官方凭据存储。', 'im.provision.name': '新机器人名称', 'im.provision.start': '创建并绑定飞书机器人', 'im.provision.waiting': '等待飞书扫码确认。请打开下面的官方创建页面；如页面显示二维码，用手机飞书扫码同意。', 'im.provision.open': '打开飞书创建页面', 'im.provision.scanTip': '此页面由飞书官方创建流程提供；公司插件只接收结果并保存机器人引用，不会接收 App Secret。', 'im.provision.code': '确认码', 'im.provision.cancel': '取消创建', 'im.provision.started': '已发起官方机器人创建，等待飞书扫码确认。', 'im.provision.done': '机器人创建成功，并已自动绑定到本公司。', 'im.provision.failed': '机器人创建未完成：{message}', 'im.provision.cancelled': '机器人创建已取消。', 'im.provision.disableFirst': '请先关闭本公司实时路由，再创建 / 更换机器人。',
       'im.route': '实时路由', 'im.routeEnable': '开启实时路由', 'im.routeDisable': '关闭实时路由', 'im.routeWaiting': '等待机器人运行', 'im.routeSharedBot': '官方长连接', 'im.routeOn': '公司实时路由已开启：只有本公司绑定机器人收到的直达消息会唤醒本公司合伙人。', 'im.routeOff': '公司实时路由已关闭；官方机器人本身仍由 DSH 管理。', 'im.routeBlocked': '需要本公司已绑定机器人并运行中、公司未暂停且合伙人会话有效，才能开启实时路由。', 'im.routeOwnership': '实时路由不需要再启动第二个飞书连接：DSH 官方机器人已经持有长连接，本插件只在消息到达时决定唤醒哪家公司的合伙人。一个机器人只能绑定一家公司；多家公司可以共享同一个飞书用户账号。',
 'im.botState.stopped': '已停用', 'im.botState.unavailable': '不可用', 'im.botState.conflict': '冲突', 'im.botState.starting': '启动中', 'im.botState.running': '运行中', 'im.botState.failed': '失败', 'im.botState.missing': '列表中缺失', 'im.botState.unknown': '未知',
       'im.bind.inboundOff': '官方托管分派：未配置（在 DSH「插件 → 机器人」设置分派目录和允许群，或由 owner 通过插件动作启用）', 'im.bind.inboundOn': '官方托管分派：已配置（允许聊天 {count} 个）', 'im.bind.inboundWrongCwd': '官方托管分派：工作目录未指向本公司，入站消息会被忽略', 'import.title':'导入公司包', 'import.hint':'确认新公司名称后导入。原公司保持不变；导入会创建新公司并保持暂停交接，等待你核对目标、规则、计划和成员后再确认运行。', 'import.file':'包文件', 'import.source':'原公司', 'import.nameLabel':'新公司名称', 'import.defaultName':'导入公司', 'import.confirm':'确认并导入', 'import.cancel':'取消', 'import.busy':'正在导入…', 'import.summary':'包内容', 'import.positions':'岗位', 'import.commissions':'委托', 'import.milestones':'里程碑', 'import.dated':'含排期委托', 'import.iterations':'已验证实验', 'import.pending':'待确认', 'import.filtered':'过滤处数', 'import.legacy':'这是旧版导出包：可以导入，但旧包不包含公司计划、里程碑、任务排期和最近复盘，导入后需要重新制定这些内容。', 'import.missing':'包内缺少文档：', 'import.nameRequired':'请输入新公司名称', 'import.invalid':'请选择本插件导出的公司包（.company.json）', 'import.unsupported':'公司包数据版本较新，请先更新智能公司插件', 'import.tooLarge':'公司包超出 12 MB 上限', 'import.failed':'导入失败',
@@ -262,6 +269,13 @@ window.__ModuleLoader__.load({
       'kind.error': '错误',
     }
     const en = {
+      'im.bot.removeRecreate': 'Delete bot and recreate',
+      'im.bot.removeConfirm': 'This stops and removes this company’s bot and its credentials from DSH, and also removes this company’s live-route binding. The original app in the Feishu developer console is not deleted. You must scan again to create and bind a new bot. Continue?',
+      'im.bot.removed': 'The current bot was removed; create and bind a new one.',
+      'im.bot.singleHint': 'Each company binds exactly one dedicated bot, automatically after creation. You cannot pick or swap existing bots; to reset, delete this bot and create a new one.',
+      'im.bot.routeResetNote': 'Live routing is on. Swapping the bot midway is not supported; to rebuild, use “Delete bot and recreate” — deleting also turns off this company’s live routing.',
+      'im.bot.nameHint': 'The bot name appears in the Feishu group and on its messages; include the company name so @mentions are unambiguous.',
+      'im.flow.groupRule': 'One Feishu group may contain several companies’ bots; only the mentioned company bot enters that company’s workflow and replies.',
       'im.flow.title': 'Setup order',
       'im.flow.hint': 'Shared account → dedicated bot → group chat → live routing',
       'im.flow.next': 'Next',
@@ -272,7 +286,7 @@ window.__ModuleLoader__.load({
       'im.flow.accountWait': 'Sign in or re-authorize the official account first',
       'im.flow.bot': 'Dedicated company bot',
       'im.flow.botDone': 'Dedicated bot is running',
-      'im.flow.botNeed': 'Name it and create it by QR scan; a bot belongs to one company only',
+      'im.flow.botNeed': 'Enter a clear name and create/bind this company’s dedicated bot; the name identifies it in Feishu groups',
       'im.flow.botUnavailable': 'Enable the official DSH bot plugin (dsh-im-bundle) first',
       'im.flow.botWait': 'Bot is bound; waiting until it is running and ready',
       'im.flow.group': 'Group conversation',
@@ -320,9 +334,9 @@ window.__ModuleLoader__.load({
       'action.import': 'Import company pack', 'im.title': 'Feishu communications', 'im.intro': 'One place for this company’s Feishu communications: a shared Feishu user account handles identity authorization, while each company creates and binds its own official bot. DSH’s official IM service delivers live messages to the right company partner.', 'im.howto': 'Company Feishu communications', 'im.stepUser': 'In Feishu account below, click Sign in / re-authorize. The official DSH Feishu plugin performs the login; one Feishu user account can be shared by several companies.', 'im.stepBot': 'Enter a name below and click Create Feishu bot by scan. Complete the official Feishu creation page; the new bot is automatically bound to this company.', 'im.stepCheck': 'When the bot is running, enable Live routing below. Only messages received by this company’s bound bot are routed to its partner; DSH keeps custody of bot credentials.', 'im.enable': 'Enable live bridge', 'im.disable': 'Disable live bridge', 'im.inUse': 'Used by another session', 'im.other': 'Used by another session', 'im.bridgeOther': 'The live bridge belongs to another session. Disable it in that company’s panel first.', 'im.starting': 'Starting…', 'im.working': 'Working…', 'im.bridgeOn': 'The Feishu live bridge is on. Private messages and group mentions will wake the partner.', 'im.bridgeOff': 'The Feishu live bridge is off. Existing authorization is kept.', 'im.pausedHint': 'Company is paused. Resume it before enabling the live bridge.', 'im.refresh': 'Refresh status', 'im.loading': 'Checking Feishu connection…', 'im.guide': 'Set up a bot (plugin route): open Plugins → Bots → Add bot → Feishu / Lark → Scan to create (recommended). Scan with the Feishu mobile app to request message, event and callback permissions once. You can also sign in with your Feishu user once from Plugins → Feishu. Then refresh this tab.', 'im.user': 'User account', 'im.authorized': 'Authorized user', 'im.bot': 'Bot', 'im.bridge': 'Live bridge', 'im.chat': 'Allowed groups', 'im.docs': 'Document resources', 'im.ready': 'ready', 'im.not': 'not ready', 'im.directory':'Company IM directory', 'im.boardMeta':'Company IM resources', 'im.boardHint':'Select a node for details', 'im.updated':'Checked', 'im.contacts':'Contacts', 'im.workgroups':'Work channels', 'im.wikis':'Wiki spaces', 'im.mailboxes':'Mailboxes', 'im.assistant':'Assistant identity', 'im.work':'Works on', 'im.wikiPages':'Top-level pages', 'im.mode.bot':'Bot', 'im.mode.user_branded':'Assistant account', 'im.mode.observe_only':'Observe only', 'im.mode.allowed':'Allowed', 'im.directoryEmpty':'No IM directory has been curated for this company yet.', 'im.prefix': 'Bot plugin setup: Plugins → Bots → Add bot → Feishu/Lark → Scan to create. Permissions are requested once.',
       'im.bind.title': 'Company Feishu bindings (shared account + independent bot)', 'im.bind.subtitle': 'Account and bot credentials stay in the official DSH plugins; this panel stores only this company’s references, never in the ledger or export pack.',
       'im.bind.account': 'Bound Feishu account (shared)', 'im.bindAccount': 'Bind Feishu account', 'im.bind.bot': 'Company-owned bot', 'im.bind.needLogin': 'Signed out or unverified — use the official sign-in action in this panel', 'im.bind.sharedBy': 'Shared by {count} company/companies', 'im.bind.accountSharedWarning': 'Shared account: signing in again or signing out affects every bound company; unbinding only removes this company’s registration.', 'im.bind.hostReady': 'Official default account is ready',
-      'im.bind.botNone': 'No bot bound yet', 'im.bind.botMissing': 'A binding exists, but the official bot list no longer contains this bot', 'im.bind.imUnavailable': 'Official bot plugin (dsh-im-bundle) is unavailable', 'im.bind.noBots': 'No available bots yet — create one above', 'im.bind.botChoose': 'Choose a bot to bind', 'im.bindBot': 'Bind bot', 'im.bindBotChange': 'Change bot', 'im.bindBotOff': 'Unbind bot', 'im.bindAccountOff': 'Unbind account', 'im.bindDone': 'Saved this company’s Feishu binding.', 'im.bind.loginFirst': 'Click Sign in / re-authorize in this panel and complete the official authorization', 'im.bind.checkBot': 'Check readiness', 'im.bind.checkReady': 'Readiness check passed', 'im.bind.checkUnknown': 'Readiness check unknown', 'im.bind.checkIncomplete': 'Readiness check found {count} item(s) to fix', 'im.bind.loginHint': 'The sign-in / re-authorize button only starts the official DSH Feishu plugin flow; this panel never reads or stores passwords, tokens or verification codes. Signing in again or out affects every company sharing this account.', 'im.bind.botHint': 'DSH’s official IM service creates and keeps bots; one bot can belong to one company and unbinding never deletes it. The official bot permissions decide which chats and senders it admits.',
+      'im.bind.botNone': 'No bot bound yet', 'im.bind.botMissing': 'A binding exists, but the official bot list no longer contains this bot', 'im.bind.imUnavailable': 'Official bot plugin (dsh-im-bundle) is unavailable', 'im.bind.noBots': 'No available bots yet — create one above', 'im.bind.botChoose': 'Choose a bot to bind', 'im.bindBot': 'Bind bot', 'im.bindBotChange': 'Change bot', 'im.bindBotOff': 'Unbind bot', 'im.bindAccountOff': 'Unbind account', 'im.bindDone': 'Saved this company’s Feishu binding.', 'im.bind.loginFirst': 'Click Sign in / re-authorize in this panel and complete the official authorization', 'im.bind.checkBot': 'Check readiness', 'im.bind.checkReady': 'Readiness check passed', 'im.bind.checkUnknown': 'Readiness check unknown', 'im.bind.checkIncomplete': 'Readiness check found {count} item(s) to fix', 'im.bind.loginHint': 'The sign-in / re-authorize button only starts the official DSH Feishu plugin flow; this panel never reads or stores passwords, tokens or verification codes. Signing in again or out affects every company sharing this account.', 'im.bind.botHint': 'Each company binds exactly one dedicated bot, automatically after creation — no picking or swapping existing bots. To reset, delete the current bot and create a new one. The company’s live route wakes its own partner directly and does not depend on a hosted Agent in the DSH bot page.',
       'im.bindLogin': 'Sign in / re-authorize Feishu', 'im.bind.accountActionUnavailable': 'Official DSH Feishu account service is unavailable; enable or upgrade @deepseek-ai/dsh-feishu', 'im.bind.notBound': 'account ready — not registered to this company', 'im.loginStarted': 'Official Feishu sign-in was started. Open the authorization page from this account card and finish sign-in; the panel updates automatically afterward.', 'im.loginReady': 'The Feishu user account is ready.', 'im.loginPending': 'Waiting for Feishu authorization…', 'im.loginInProgress': 'Waiting for you to finish authorization in Feishu. Click the button below to open the official authorization page; this panel updates automatically when done.', 'im.loginWaiting': 'Requesting the authorization link from the official DSH Feishu plugin…', 'im.loginOpen': 'Open Feishu authorization page', 'im.loginOpenHint': 'This link is generated by the official DSH Feishu plugin for this sign-in only; do not forward it.', 'im.loginCancel': 'Cancel sign-in', 'im.loginCancelled': 'Cancelled this Feishu sign-in.', 'im.loginFailed': 'Feishu authorization did not finish: {message}',
-'im.provision.hint': 'Company-owned bot: DSH’s official IM service runs Feishu scan-to-create; credentials remain in the official credential store only.', 'im.provision.name': 'New bot name', 'im.provision.start': 'Create Feishu bot by scan', 'im.provision.waiting': 'Waiting for Feishu scan confirmation. Open the official creation page below; if it shows a QR code, scan and approve it with the Feishu mobile app.', 'im.provision.open': 'Open Feishu creation page', 'im.provision.scanTip': 'Feishu’s official creation flow serves this page; the company plugin receives only the result and the bot reference, never the app secret.', 'im.provision.code': 'Confirmation code', 'im.provision.cancel': 'Cancel creation', 'im.provision.started': 'Official bot creation started; waiting for Feishu scan confirmation.', 'im.provision.done': 'Bot created and automatically bound to this company.', 'im.provision.failed': 'Bot creation did not finish: {message}', 'im.provision.cancelled': 'Bot creation was cancelled.', 'im.provision.disableFirst': 'Disable this company’s live routing before creating or replacing its bot.',
+'im.provision.hint': 'Opens the official Feishu page for scan approval; on success the bot is bound to this company automatically. One dedicated bot per company; credentials remain in the official credential store only.', 'im.provision.name': 'New bot name', 'im.provision.start': 'Create and bind Feishu bot', 'im.provision.waiting': 'Waiting for Feishu scan confirmation. Open the official creation page below; if it shows a QR code, scan and approve it with the Feishu mobile app.', 'im.provision.open': 'Open Feishu creation page', 'im.provision.scanTip': 'Feishu’s official creation flow serves this page; the company plugin receives only the result and the bot reference, never the app secret.', 'im.provision.code': 'Confirmation code', 'im.provision.cancel': 'Cancel creation', 'im.provision.started': 'Official bot creation started; waiting for Feishu scan confirmation.', 'im.provision.done': 'Bot created and automatically bound to this company.', 'im.provision.failed': 'Bot creation did not finish: {message}', 'im.provision.cancelled': 'Bot creation was cancelled.', 'im.provision.disableFirst': 'Disable this company’s live routing before creating or replacing its bot.',
       'im.route': 'Live routing', 'im.routeEnable': 'Enable live routing', 'im.routeDisable': 'Disable live routing', 'im.routeWaiting': 'waiting for the bot to run', 'im.routeSharedBot': 'official long connection', 'im.routeOn': 'Company live routing is on: only addressed messages received by this company’s bound bot wake its partner.', 'im.routeOff': 'Company live routing is off; DSH still manages the official bot itself.', 'im.routeBlocked': 'Bind a running official bot to this company, with the company unpaused and a valid partner session, before enabling live routing.', 'im.routeOwnership': 'Live routing does not start a second Feishu connection. The official DSH bot already owns the long connection; this plugin only decides which company partner to wake when a message arrives. One bot belongs to one company; several companies may share one Feishu user account.',
 'im.botState.stopped': 'stopped', 'im.botState.unavailable': 'unavailable', 'im.botState.conflict': 'conflict', 'im.botState.starting': 'starting', 'im.botState.running': 'running', 'im.botState.failed': 'failed', 'im.botState.missing': 'missing from list', 'im.botState.unknown': 'unknown',
       'im.bind.inboundOff': 'Official hosted dispatch: not configured (set its dispatcher directory and allowed chats in DSH Plugins → Bots, or enable it through the owner action)', 'im.bind.inboundOn': 'Official hosted dispatch: configured ({count} allowed chats)', 'im.bind.inboundWrongCwd': 'Official hosted dispatch: working directory is not this company — inbound messages are ignored', 'import.title':'Import company pack', 'import.hint':'Confirm the new company name to import. The original stays unchanged. The new company keeps its goals, rules, plan and tasks, and waits paused in handoff until you review members and confirm.', 'import.file':'Pack file', 'import.source':'Original company', 'import.nameLabel':'New company name', 'import.defaultName':'Imported company', 'import.confirm':'Confirm and import', 'import.cancel':'Cancel', 'import.busy':'Importing…', 'import.summary':'Pack contents', 'import.positions':'Positions', 'import.commissions':'Tasks', 'import.milestones':'Milestones', 'import.dated':'Dated tasks', 'import.iterations':'Supported experiments', 'import.pending':'Pending decisions', 'import.filtered':'Filtered occurrences', 'import.legacy':'This is an older export: it can be imported, but it does not contain the company plan, milestones, task dates or latest review. Those must be recreated after import.', 'import.missing':'Documents missing from pack: ', 'import.nameRequired':'Enter a new company name', 'import.invalid':'Choose a company pack exported by this plugin (.company.json)', 'import.unsupported':'This pack has a newer data version. Update the Agent Company plugin first.', 'import.tooLarge':'Company pack exceeds the 12 MB limit', 'import.failed':'Import failed',
@@ -741,6 +755,8 @@ window.__ModuleLoader__.load({
 .ac-btn:hover { background: var(--dsw-alias-bg-layer-2); }
 .ac-btn:disabled { opacity: 0.5; cursor: default; }
 .ac-btn.primary { background: color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,var(--dsw-alias-bg-layer-1)); border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight:600; }
+.ac-btn-danger { border-color:var(--dsw-alias-state-error-primary); color:var(--dsw-alias-state-error-primary); }
+.ac-btn-danger:hover { background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,var(--dsw-alias-bg-layer-1)); }
 .ac-switcher { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
 .ac-switcher-label { font-size: 12px; color: var(--dsw-alias-label-secondary); margin-right: 2px; }
 .ac-chip { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; cursor: pointer; }
@@ -1299,7 +1315,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.50.0'
+    const clientVersion='1.51.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -1815,7 +1831,6 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const [bindings, setBindings] = React.useState(null)
       const [bindError, setBindError] = React.useState('')
       const [bindingBusy, setBindingBusy] = React.useState('')
-      const [selectedBot, setSelectedBot] = React.useState('')
       const [newBotLabel, setNewBotLabel] = React.useState(company?.name || '')
       const [awaitingLogin, setAwaitingLogin] = React.useState(false)
       const seenLoginOperation = React.useRef(false)
@@ -1873,7 +1888,6 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           if (!response.ok || !result?.ok) throw new Error(result?.error || `HTTP ${response.status}`)
           const next = result.binding || result
           if (next?.account || next?.capabilities) setBindings(next)
-          if (payload.action === 'feishu_bot_bind') setSelectedBot('')
           if (payload.action === 'feishu_account_login') {
             if (result.pending) setAwaitingLogin(true)
             else setAwaitingLogin(false)
@@ -1883,6 +1897,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           else if (payload.action === 'feishu_bot_provision_start') setNotice(t('im.provision.started'))
           else if (payload.action === 'feishu_bot_provision_cancel') setNotice(t('im.provision.cancelled'))
           else if (payload.action === 'feishu_bot_audience') setNotice(t(payload.mode === 'everyone' ? 'im.audience.updatedEveryone' : 'im.audience.updatedOwner'))
+          else if (payload.action === 'feishu_bot_delete') { setNewBotLabel(company?.name || ''); setNotice(t('im.bot.removed')) }
           else setNotice(t('im.bindDone'))
         } catch (e) { setBindError(String(e?.message || e)) } finally { setBindingBusy('') }
       }
@@ -1933,13 +1948,6 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           setNotice(t(action === 'feishu_disable' ? 'im.routeJustDisabled' : 'im.routeOn'))
         } catch (e) { setError(String(e?.message || e)) } finally { setBusy('') }
       }
-      const availableBots = Array.isArray(b.availableBots) ? b.availableBots : []
-      const selectableBots = availableBots.filter(bot => !bot.boundCompany || bot.boundCompany.self)
-      const autoSelectedBot = !boundBot.bound && selectableBots.length === 1 ? selectableBots[0].id : ''
-      const bindCandidate = selectedBot || autoSelectedBot
-      const bindBlockedReason = routeEnabled ? t('im.block.routeEnabled')
-        : imUnavailable ? t('im.block.imUnavailable')
-          : !bindCandidate ? (selectableBots.length ? t('im.block.pickBot') : t('im.block.noBot')) : ''
       const botStateLabel = kind => t(`im.botState.${['stopped', 'unavailable', 'conflict', 'starting', 'running', 'failed', 'missing', 'unknown'].includes(kind) ? kind : 'unknown'}`)
       const accountLine = account.bound
         ? `${account.userName || account.accountRef || t('im.user')} · ${account.userReady ? mark(true) : t('im.bind.needLogin')} · ${t('im.bind.sharedBy').replace('{count}', String(account.sharedBy || 0))}`
@@ -1983,10 +1991,8 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             h('span', { className: 'ac-im-flow-mark', 'aria-hidden': 'true' }, step.done ? '✓' : String(index + 1)),
             h('b', null, step.title)),
           h('div', { className: 'ac-row-sub' }, step.detail))))),
+          h('div', { className: 'ac-row-sub' }, t('im.flow.groupRule')),
         imUnavailable && h('div', { className: 'ac-im-notice ac-im-blocker', role: 'alert' }, t('im.block.imUnavailable')),
-        routeEnabled && !imUnavailable && h('div', { className: 'ac-im-notice ac-im-blocker', role: 'status' },
-          h('span', null, t('im.block.routeEnabled')),
-          h('button', { type: 'button', className: 'ac-btn', disabled: !!busy || !!bindingBusy, onClick: toggleOfficialRoute }, t('im.routeDisable'))),
         h('div', { className: 'ac-im-status' },
           h('div', { className: 'ac-im-status-card ac-feishu-bind-card' },
             h('b', null, t('im.bind.account')),
@@ -2030,14 +2036,15 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
                 bindingBusy === 'feishu_bot_audience' ? t('im.working') : t('im.audience.ownerOnly')))),
             inboundLine && h('div', { className: 'ac-row-sub' }, inboundLine),
             h('div', { className: 'ac-row-sub' }, t('im.bind.botHint')),
-            h('div', { className: 'ac-feishu-provision' },
+            !boundBot.bound && h('div', { className: 'ac-feishu-provision' },
               h('div', { className: 'ac-row-sub' }, t('im.provision.hint')),
+              h('div', { className: 'ac-row-sub' }, t('im.bot.nameHint')),
               h('div', { className: 'ac-im-actions' },
                 h('input', { className: 'ac-input', 'aria-label': t('im.provision.name'), value: newBotLabel, maxLength: 80,
                   placeholder: t('im.provision.name'), disabled: !!bindingBusy || !!provision?.running || routeEnabled,
                   onChange: event => setNewBotLabel(event?.target?.value || '') }),
-                h('button', { type: 'button', className: 'ac-btn primary', disabled: !!bindingBusy || !!provision?.running || routeEnabled || b.capabilities?.imBundle === false || !String(newBotLabel || '').trim(),
-                  title: routeEnabled ? t('im.provision.disableFirst') : undefined,
+                h('button', { type: 'button', className: 'ac-btn primary', disabled: !!bindingBusy || !!provision?.running || routeEnabled || imUnavailable || !String(newBotLabel || '').trim(),
+                  title: routeEnabled ? t('im.bot.routeResetNote') : undefined,
                   onClick: () => { void actBinding({ action: 'feishu_bot_provision_start', label: newBotLabel }) } },
                   bindingBusy === 'feishu_bot_provision_start' ? t('im.working') : t('im.provision.start'))),
               provision && h('div', { className: 'ac-row-sub', role: 'status' },
@@ -2050,19 +2057,16 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
                   h('button', { type: 'button', className: 'ac-btn', disabled: !!bindingBusy, onClick: () => { void actBinding({ action: 'feishu_bot_provision_cancel' }) } }, t('im.provision.cancel'))),
                 provision.running && provisionNotice.code && h('div', { className: 'ac-row-sub' }, `${t('im.provision.code')}：${provisionNotice.code}`),
                 provision.running && provisionNotice.url && h('div', { className: 'ac-row-sub' }, t('im.provision.scanTip')))),
-            h('div', { className: 'ac-im-actions' },
-              h('select', { className: 'ac-input', 'aria-label': t('im.bind.botChoose'), value: bindCandidate, disabled: !!bindingBusy || routeEnabled || selectableBots.length === 0,
-                onChange: event => setSelectedBot(event?.target?.value || '') },
-                h('option', { value: '' }, selectableBots.length ? t('im.bind.botChoose') : (b.capabilities?.imBundle === false ? t('im.bind.imUnavailable') : t('im.bind.noBots'))),
-                selectableBots.map(bot => h('option', { key: bot.id, value: bot.id }, `${bot.label || bot.id}${bot.appDisplay ? ` · ${bot.appDisplay}` : ''}`))),
-              h('button', { type: 'button', className: 'ac-btn primary', disabled: !!bindingBusy || routeEnabled || imUnavailable || !bindCandidate || (boundBot.bound && bindCandidate === boundBot.botId), title: routeEnabled ? t('im.provision.disableFirst') : undefined,
-                onClick: () => { void actBinding({ action: 'feishu_bot_bind', botId: bindCandidate }) } },
-                bindingBusy === 'feishu_bot_bind' ? t('im.working') : (boundBot.bound ? t('im.bindBotChange') : t('im.bindBot'))),
-              boundBot.bound && h('button', { type: 'button', className: 'ac-btn', disabled: !!bindingBusy,
-                onClick: () => { void actBinding({ action: 'feishu_bot_unbind' }) } }, bindingBusy === 'feishu_bot_unbind' ? t('im.working') : t('im.bindBotOff')),
-              boundBot.bound && h('button', { type: 'button', className: 'ac-btn', disabled: !!bindingBusy,
-                onClick: () => { void loadBindings(true) } }, t('im.bind.checkBot'))),
-            !routeEnabled && !imUnavailable && bindBlockedReason && h('div', { className: 'ac-row-sub', role: 'status' }, bindBlockedReason))),
+            boundBot.bound && routeEnabled && h('div', { className: 'ac-im-notice', role: 'note' }, t('im.bot.routeResetNote')),
+            boundBot.bound && h('div', { className: 'ac-im-actions', style: { marginTop: '10px' } },
+              h('button', { type: 'button', className: 'ac-btn', disabled: !!bindingBusy,
+                onClick: () => { void loadBindings(true) } }, t('im.bind.checkBot')),
+              h('button', { type: 'button', className: 'ac-btn ac-btn-danger', disabled: !!bindingBusy || !!provision?.running,
+                onClick: () => {
+                  if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(t('im.bot.removeConfirm'))) return
+                  void actBinding({ action: 'feishu_bot_delete' })
+                } }, bindingBusy === 'feishu_bot_delete' ? t('im.working') : t('im.bot.removeRecreate')))
+          )),
         bindError && h('div', { role: 'alert', className: 'ac-error', style: { marginTop: '10px' } }, bindError))
       return h('div', { className: 'ac-im-panel' },
         h('div', { className: 'ac-im-brand' },

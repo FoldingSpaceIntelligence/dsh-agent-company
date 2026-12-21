@@ -1718,7 +1718,8 @@ test('Feishu bot scan creation uses official IM provisioning, sanitizes notices 
   assert.equal(request.label, 'sample 的飞书')
   assert.deepEqual(request.options, { platform: 'feishu', cardStreaming: true, callbacks: true, allowAtAll: false })
   assert.equal(request.access.writable, true)
-  assert.equal(request.admitOwner, true)
+  assert.equal(request.admitOwner, false)
+  assert.deepEqual(request.access.users, [], 'new company bots admit group members immediately')
   assert.ok(request.signal instanceof AbortSignal)
   assert.equal((await f.api({ action: 'feishu_bot_provision_start' })).status, 409)
   const inFlight = await f.api(null, 'owner', `/company/feishu-bindings?dir=${encodeURIComponent(f.dir)}`)
@@ -1736,6 +1737,60 @@ test('Feishu bot scan creation uses official IM provisioning, sanitizes notices 
   assert.equal(saved.includes('cli_newsecretapp'), false)
   assert.equal(saved.includes('never-return-this'), false)
   assert.equal((await f.api({ action: 'feishu_bot_provision_cancel' })).data.provision.running, false)
+})
+
+
+test('each company keeps one dedicated bot: no swap, delete stops the bot and route, recreate starts fresh', async t => {
+  const f = fixture(t)
+  let activeBot = { id: 'bot-owned1', platform: 'lark', label: 'sample 专属机器人', appId: 'cli_owned', satoriId: 'lark:cli_owned', enabled: true, owner: 'ou_creator', access: { chats: [], users: ['ou_creator'], writable: true } }
+  const removed = []
+  let provisioning = false
+  f.services.imConnector = {
+    list: async () => activeBot ? [activeBot] : [], get: async id => activeBot?.id === id ? activeBot : null, state: async () => ({ kind: 'running' }),
+    remove: async id => { removed.push(id); activeBot = null },
+    provision: async request => {
+      provisioning = true
+      activeBot = { ...activeBot, id: 'bot-new2', label: request.label, satoriId: 'lark:cli_new2', access: request.access }
+      return activeBot
+    },
+  }
+  await f.api({ action: 'feishu_bot_bind', botId: 'bot-owned1' })
+  await f.api({ action: 'feishu_enable' })
+  const whileRunning = await f.api({ action: 'feishu_bot_provision_start', label: '新机器人' })
+  assert.equal(whileRunning.status, 409, 'a bound company bot cannot be replaced by creating another')
+  await f.api({ action: 'feishu_disable' })
+  const whileBound = await f.api({ action: 'feishu_bot_provision_start', label: '新机器人' })
+  assert.equal(whileBound.status, 409)
+  assert.match(whileBound.data.error, /先删除当前机器人/)
+  assert.equal(provisioning, false)
+  await f.api({ action: 'feishu_disable' })
+  await f.api({ action: 'feishu_enable' })
+  const deleted = await f.api({ action: 'feishu_bot_delete' })
+  assert.equal(deleted.status, 200)
+  assert.equal(deleted.data.removed, true)
+  assert.deepEqual(removed, ['bot-owned1'])
+  assert.equal(deleted.data.bot.bound, false)
+  assert.equal(deleted.data.route.enabled, false, 'deleting the bot also drops this company route')
+  const saved = JSON.parse(fs.readFileSync(path.join(f.root, 'feishu-bindings.json'), 'utf8'))
+  assert.equal(JSON.stringify(saved).includes('bot-owned1'), false)
+  const fresh = await f.api({ action: 'feishu_bot_provision_start', label: 'sample 专属机器人' })
+  assert.equal(fresh.status, 200)
+  await new Promise(resolve => setImmediate(resolve))
+  const after = await f.api(null, 'owner', `/company/feishu-bindings?dir=${encodeURIComponent(f.dir)}`)
+  assert.equal(after.data.bot.bound, true)
+  assert.equal(after.data.bot.botId, 'bot-new2', 'the next created bot is bound automatically')
+})
+
+test('a failed official bot removal leaves the company binding and route untouched', async t => {
+  const f = fixture(t)
+  const bot = { id: 'bot-fail', platform: 'lark', label: 'sample 专属机器人', appId: 'cli_fail', satoriId: 'lark:cli_fail', enabled: true, access: { chats: [], users: [], writable: true } }
+  f.services.imConnector = { list: async () => [bot], get: async () => bot, state: async () => ({ kind: 'running' }), remove: async () => { throw new Error('official remove failed') } }
+  await f.api({ action: 'feishu_bot_bind', botId: bot.id })
+  const failed = await f.api({ action: 'feishu_bot_delete' })
+  assert.equal(failed.status, 400)
+  assert.match(failed.data.error, /official remove failed/)
+  const after = await f.api(null, 'owner', `/company/feishu-bindings?dir=${encodeURIComponent(f.dir)}`)
+  assert.equal(after.data.bot.bound, true, 'binding survives when the official removal fails')
 })
 
 test('cancelling bot creation aborts the official flow without binding a bot', async t => {
