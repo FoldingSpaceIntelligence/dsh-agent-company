@@ -237,6 +237,74 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
     if (savedFetch === undefined) delete globalThis.fetch
     else globalThis.fetch = savedFetch
   }
+  const savedUseState = react.useState
+  const renderFeishu = binding => {
+    let index = 0
+    react.useState = initial => {
+      const position = index++
+      if (position === 4) return [binding, () => {}]
+      return [typeof initial === 'function' ? initial() : initial, () => {}]
+    }
+    try { return nodes(feishuPanel.tag(feishuPanel.props)) } finally { react.useState = savedUseState }
+  }
+  const runningBot = { id: 'bot-ui', label: 'MuningRing', platform: 'lark', enabled: true, state: { kind: 'running' }, boundCompany: { self: true } }
+  const lockedBindings = {
+    capabilities: { imBundle: true, accountActions: true },
+    account: { bound: true, userReady: true, userName: 'MuningRing', sharedBy: 2 },
+    bot: { bound: true, botId: 'bot-ui', label: 'MuningRing', state: { kind: 'running' }, check: { kind: 'ready' } },
+    access: { audience: 'owner', usersCount: 1, chatsCount: 0, writable: true, canRestrictOwner: true },
+    route: { enabled: true }, availableBots: [runningBot], provision: null, connector: {},
+  }
+  let locked = renderFeishu(lockedBindings), lockedText = textOf(locked)
+  for (const phrase of ['接入顺序', '共享飞书账号', '公司专属机器人', '群内交流', '实时路由', '下一步：群内交流', '仅创建者：只有扫码创建它的人可以对话', '实时路由已开启', '允许群成员对话']) assert.ok(lockedText.includes(phrase), phrase)
+  const block = locked.find(node => node.props?.role === 'alert' || node.props?.role === 'status')
+  assert.ok(block, 'a visible blocker explains why bot controls are locked')
+  const confirmSaved = globalThis.window.confirm
+  globalThis.window.confirm = () => true
+  const calls = []
+  const fetchSaved = globalThis.fetch
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, body: options?.body ? JSON.parse(options.body) : null })
+    return { ok: true, status: 200, json: async () => ({ ok: true }) }
+  }
+  try {
+    const allow = locked.find(node => node.tag === 'button' && textOf(node).trim() === '允许群成员对话')
+    assert.ok(allow && allow.props.disabled === false, 'owner can open group-member access directly from the company panel')
+    allow.props.onClick()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(calls.at(-1).body, { action: 'feishu_bot_audience', mode: 'everyone', dir: company.dir })
+    const closeRoute = locked.find(node => node.tag === 'button' && textOf(node).trim() === '关闭实时路由')
+    assert.ok(closeRoute, 'the reason for disabled bot controls includes an inline way to clear it')
+    closeRoute.props.onClick()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(calls.at(-1).body, { action: 'feishu_disable', dir: company.dir })
+  } finally {
+    globalThis.fetch = fetchSaved
+    if (confirmSaved === undefined) delete globalThis.window.confirm
+    else globalThis.window.confirm = confirmSaved
+  }
+
+  const reusableBindings = {
+    ...lockedBindings, route: { enabled: false }, bot: { bound: false }, access: null,
+    availableBots: [{ ...runningBot, id: 'bot-reusable', label: '可复用机器人', boundCompany: null }],
+  }
+  const reusable = renderFeishu(reusableBindings)
+  const createButton = reusable.find(node => node.tag === 'button' && textOf(node).trim() === '扫码创建飞书机器人')
+  const bindButton = reusable.find(node => node.tag === 'button' && textOf(node).trim() === '绑定机器人')
+  assert.equal(createButton.props.disabled, false, 'creation becomes actionable after the live route is off')
+  assert.equal(bindButton.props.disabled, false, 'the single available official bot is selected automatically so Bind is actionable')
+  assert.equal(reusable.find(node => node.tag === 'select')?.props.value, 'bot-reusable')
+
+  const unavailable = renderFeishu({
+    capabilities: { imBundle: false, accountActions: true }, account: { bound: false, userReady: true, userName: 'MuningRing', sharedBy: 0, canBind: true },
+    bot: { bound: false }, access: null, route: { enabled: false }, availableBots: [], provision: null, connector: {},
+  })
+  const unavailableText = textOf(unavailable)
+  assert.ok(unavailableText.includes('当前运行没有官方机器人服务') && unavailableText.includes('@deepseek-ai/dsh-im-bundle') && unavailableText.includes('刷新状态'))
+  for (const label of ['扫码创建飞书机器人', '绑定机器人']) {
+    const button = unavailable.find(node => node.tag === 'button' && textOf(node).trim() === label)
+    assert.equal(button.props.disabled, true)
+  }
   const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   const store = new Map()
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)) } })

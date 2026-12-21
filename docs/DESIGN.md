@@ -1,7 +1,13 @@
-# v1.49.0 设计：团队、效率部、Agent Context Hub
+# v1.50.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
 
+## 飞书机器人接入流程与群交流范围（v1.50.0）
+
+- **真实问题**：核查时已有公司的官方机器人已在飞书群且运行中，但 `access.users` 只有创建者，因此官方机器人只把创建者消息交给公司；`imConnector` 的 provision 使用 `admitOwner:true`，所以新建默认「仅我」。公司前端把 `im-bundle` 不可用和路由开启导致的禁用原因只放进 title，看起来按钮不可点击；绑定按钮还要求先手动选择下拉机器人。
+- 后端 `feishuBindingStatus().access` 只返回派生 audience（everyone/owner/custom）、usersCount、chatsCount、writable、canRestrictOwner；owner ID 不泄露。`feishu_bot_audience` 仅 owner，mode 限 owner/everyone；校验绑定、平台与启用状态；everyone 设 access.users=[]；owner 用 bot.owner 并拒绝没有创建者身份的机器人。仅替换 users 并原样保留 chats/dispatch/writable，再走官方 `imConnector.update`，不写凭据不直接访问飞书 API。
+- 前端 `flowSteps` 根据 bindings 推导四步状态和下一步；`bindBlock` 顶部显示流程清单。`imUnavailable` 与 `routeEnabled` 产生内联 blocker，route blocker 带 `toggleOfficialRoute` 关闭动作。`autoSelectedBot` 只对未绑定且只有一个可绑定机器人自动选中；`bindCandidate` 用于 select 与绑定按钮。观众范围卡展示官方 bot access 的派生状态；扩大为所有人前 `confirm`。顶部/底部按钮与路由逻辑不变。
+- 注意：官方 `dsh-im-bundle` 安装启用状态是本机 profile 级，无法从一个云端插件包改变另一台电脑的 profile；如果其他机器 `imConnector` 不存在，需要在该机 DSH「插件」启用官方 bundle，然后刷新公司面板。该公司的直接路由由 `im-routing.js` 接管，官方机器人页的“尚无 Agent 回复”不是本链路故障。
 ## 效率部无自有在办委托时的空闲退避（v1.49.0）
 
 - 背景：v1.32.3 的 `waiting` 退避只在「全公司没有任何 active 委托且存在 blocked 委托或 open ask」时触发。当其他岗位长期有 active 委托、效率部已完成自己的改进委托时，效率部仍按 `wakeAfterSeconds`（默认 15 分钟）唤醒，每次重新读取 `company_status` / `company_context`；在真实运行里出现效率部连续多次「只核对、无新动作」的高开销唤醒。效率部的职责是围绕自己的委托做效率与基建改进，不应以其他岗位的在办状态作为自己保持高频唤醒的条件。

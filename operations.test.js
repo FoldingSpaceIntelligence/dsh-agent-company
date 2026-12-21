@@ -1559,6 +1559,48 @@ test('Feishu account and bot bindings are per-company, sharable, conflict-safe a
   assert.equal(JSON.stringify(companyFile).includes('bot-bbbb2222'), false, 'bindings never enter company.json')
 })
 
+test('owner can open a bound bot to group members and restrict it back without dropping chat or dispatch settings', async t => {
+  const f = fixture(t)
+  const dispatch = { agentPreset: 'standard', provider: 'test', model: 'test', cwd: f.dir, output: 'none' }
+  const bot = {
+    id: 'bot-audience1', platform: 'lark', label: 'sample 的飞书', appId: 'cli_audience', satoriId: 'lark:cli_audience', enabled: true,
+    owner: 'ou_creator', access: { chats: ['oc_existing'], users: ['ou_creator'], writable: true, dispatch },
+  }
+  const updates = []
+  f.services.imConnector = {
+    list: async () => [bot], get: async id => id === bot.id ? bot : null, state: async () => ({ kind: 'running' }),
+    update: async (id, patch) => { updates.push({ id, patch }); bot.access = patch.access; return bot },
+  }
+  const statusPath = `/company/feishu-bindings?dir=${encodeURIComponent(f.dir)}`
+  assert.equal((await f.api({ action: 'feishu_bot_audience', mode: 'everyone' })).status, 409, 'binding comes before changing access')
+  assert.equal((await f.api({ action: 'feishu_bot_bind', botId: bot.id })).status, 200)
+  const before = await f.api(null, 'owner', statusPath)
+  assert.equal(before.data.access.audience, 'owner')
+  assert.equal(before.data.access.usersCount, 1)
+  assert.equal(before.data.access.chatsCount, 1)
+  assert.equal(before.data.access.writable, true)
+  assert.equal(before.data.access.canRestrictOwner, true)
+  assert.equal(JSON.stringify(before.data).includes('ou_creator'), false, 'no raw owner id is exposed')
+  assert.equal((await f.api({ action: 'feishu_bot_audience', mode: 'everyone' }, 'guest')).status, 403)
+  assert.equal((await f.api({ action: 'feishu_bot_audience', mode: 'everyone' })).status, 200)
+  assert.equal(bot.access.users.length, 0, 'empty user allowlist admits group members reaching the bot')
+  assert.deepEqual(bot.access.chats, ['oc_existing'])
+  assert.deepEqual(bot.access.dispatch, dispatch)
+  assert.equal(bot.access.writable, true)
+  assert.equal((await f.api(null, 'owner', statusPath)).data.access.audience, 'everyone')
+  const ownerOnly = await f.api({ action: 'feishu_bot_audience', mode: 'owner' })
+  assert.equal(ownerOnly.status, 200)
+  assert.equal(ownerOnly.data.access.audience, 'owner')
+  assert.deepEqual(bot.access.users, ['ou_creator'])
+  assert.deepEqual(bot.access.chats, ['oc_existing'])
+  assert.equal(bot.access.dispatch.agentPreset, 'standard')
+  assert.equal(updates.length, 2)
+  assert.equal((await f.api({ action: 'feishu_bot_audience', mode: 'invalid' })).status, 400)
+  bot.owner = ''
+  bot.access.users = ['ou_other']
+  assert.equal((await f.api({ action: 'feishu_bot_audience', mode: 'owner' })).status, 409, 'an existing-credential bot has no creator identity to restore')
+})
+
 test('Feishu bindings degrade clearly when the official IM bundle is unavailable', async t => {
   const f = fixture(t)
   f.services.feishuAuthStatus = { available: true, authorized: true, verified: true, userReady: true, userName: '测试用户', scopeCount: 11, missingScopes: [] }

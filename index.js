@@ -1166,6 +1166,10 @@ export function apply(ctx, config) {
     const current = availableBots.find(bot => bot.id === boundBot?.botId)
     const boundAccess = boundOfficial?.access || null
     const boundDispatch = boundAccess?.dispatch || null
+    const accessUsers = Array.isArray(boundAccess?.users) ? boundAccess.users.map(String).filter(Boolean) : []
+    const audience = !boundOfficial ? null
+      : accessUsers.length === 0 ? 'everyone'
+        : boundOfficial.owner && accessUsers.length === 1 && accessUsers[0] === String(boundOfficial.owner) ? 'owner' : 'custom'
     return {
       dir,
       capabilities: { imBundle: Boolean(imConnector), imError, accountActions: typeof ctx.get('connectorAccounts')?.start === 'function' },
@@ -1192,6 +1196,13 @@ export function apply(ctx, config) {
         writable: boundAccess?.writable === true,
         cwdMatches: Boolean(boundDispatch?.cwd && path.resolve(String(boundDispatch.cwd)) === dir),
       } : { configured: false, allowedChatCount: 0, writable: false, cwdMatches: false },
+      access: boundOfficial ? {
+        audience,
+        usersCount: accessUsers.length,
+        chatsCount: Array.isArray(boundAccess?.chats) ? boundAccess.chats.length : 0,
+        writable: boundAccess?.writable === true,
+        canRestrictOwner: Boolean(text(boundOfficial.owner)),
+      } : null,
       availableBots,
       route: {
         enabled: record?.route?.enabled === true,
@@ -2882,6 +2893,34 @@ export function apply(ctx, config) {
         } else if (action === 'feishu_bot_unbind') {
           const result = unbindBot(loadBindings(bindingsPath), dir)
           if (result.changed) saveBindings(result.data, bindingsPath)
+          return sendJson(response, 200, { ok: true, ...await feishuBindingStatus(company) })
+        } else if (action === 'feishu_bot_audience') {
+          const imConnector = ctx.get('imConnector')
+          if (!imConnector || typeof imConnector.get !== 'function' || typeof imConnector.update !== 'function') {
+            return sendJson(response, 409, { ok: false, error: '官方机器人插件（dsh-im-bundle）未启用或不可用。' })
+          }
+          const record = bindingFor(loadBindings(bindingsPath), dir)
+          if (!record?.bot?.botId) return sendJson(response, 409, { ok: false, error: '请先为本公司绑定官方机器人，再设置交流范围。' })
+          const mode = text(body.mode)
+          if (!['owner', 'everyone'].includes(mode)) return sendJson(response, 400, { ok: false, error: '交流范围只能是 owner（仅创建者）或 everyone（能联系到机器人的所有人）。' })
+          const bot = await Promise.resolve(imConnector.get(record.bot.botId))
+          if (!bot || bot.platform !== 'lark' || bot.enabled === false) {
+            return sendJson(response, 409, { ok: false, error: '本公司绑定的飞书机器人不可用或已停用，请先在 DSH「机器人」页检查。' })
+          }
+          let users
+          if (mode === 'everyone') users = []
+          else {
+            const owner = text(bot.owner)
+            if (!owner) return sendJson(response, 409, { ok: false, error: '该机器人不是扫码创建，没有可验证的创建者身份；不能切换为仅创建者对话。' })
+            users = [owner]
+          }
+          const access = { ...(bot.access || {}), users }
+          try {
+            await Promise.resolve(imConnector.update(bot.id, { access }))
+          } catch (error) {
+            return sendJson(response, 400, { ok: false, error: `更新官方机器人交流范围失败：${String(error?.message || error).slice(0, 200)}` })
+          }
+          auditImRouting(`audience-${mode}`, { company: companyKey(dir), bot: bot.satoriId })
           return sendJson(response, 200, { ok: true, ...await feishuBindingStatus(company) })
         } else if (action === 'feishu_inbound_enable') {
           const imConnector = ctx.get('imConnector')
