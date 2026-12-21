@@ -1,13 +1,13 @@
-# v1.52.1 设计：团队、效率部、Agent Context Hub
+# v1.52.2 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
 
-## 热重载丢失成员续跑的恢复（v1.52.1）
+## 热重载丢失成员续跑的恢复（v1.52.2）
 
 - 问题：插件更新期间旧实例卸载、新实例尚未完全就绪时启动的一轮，工具表从 59 个缩至 37 个，缺少 20 个 `company_*` 与 2 个 workspace 工具，system prompt 的 `company-operating` 随即 `retired`。该轮若在插件重新加载前完成，`turn/end` 监听不在，未调用 `armAutoWake`，之后也没有待触发任务，形成卡死的休息态。
-- 改动：在模块级使用 `Symbol.for('@foldingspaceintelligence/dsh-agent-company:loaded-roots')` 的进程内集合适配 HMR 重载，但不改变重启语义。`apply` 发现自身公司根目录已加载过时，在插件重新就绪后用 0 ms 定时任务调用 `rearmMissingMemberWakes()`：读取活跃 schedule，对每个 `autoContinue && !paused && !needsHandoff` 公司中没有本插件公司任务覆盖的成员，按 `planWake` 正常节奏补排；已有待触发项跳过，暂停/交接公司跳过。
-- 边界：仅补排缺少唤醒的成员，不改写会话、不改工具/模型、不重建岗位、不暂停公司，也不影响其他公司；已有任务不会叠重复。重载只发生在插件自身加载时，不把改版号/发版当作恢复动作。
-- 验证：新测试 `a plugin reload restores member wakes lost when the old plugin unloaded` 标记同一根目录重载，断言 boss/role/efficiency 三个成员分别恢复 600/900/3600 秒唤醒、普通成员提示为自动续跑；随后各自 turn/end 不新增重复任务。旧实现断言失败（wakes=[]），修复后通过；全量 158 项。
+- 改动：v1.52.1 的进程内标记在 HMR 隔离上下文里不保留，所以未生效；v1.52.2 改为在每次插件就绪后的 0 ms 对账调用 `rearmMissingMemberWakes()`：读取活跃 schedule，只处理已有本插件续跑/唤醒任务的 `autoContinue && !paused && !needsHandoff` 公司；计算各成员是否被本公司的任务覆盖，为缺失者按 `planWake` 正常节奏补排；已有待触发项跳过，暂停/交接公司及尚无任何公司任务的未启动公司跳过。不写标记文件，不依赖内存跨重载保留。
+- 边界：仅补排缺少唤醒的成员，不改写会话、不改工具/模型、不重建岗位、不暂停公司，也不影响其他公司；已有任务不会叠重复。它只发生在插件就绪时，不把改版号/发版当作恢复动作，也不自动升级插件。
+- 验证：回归测试 `startup reconciliation restores member wakes missing from an already-running company` 预置已运行公司的 boss 现有任务，断言缺失的 role/efficiency 分别补排 900/3600 秒、普通成员提示为自动续跑，boss 原任务保持 600 秒；随后各自 turn/end 不新增重复任务。旧实现只会留下 boss 一条、断言失败；修复后通过；全量 158 项。
 
 ## 角色专属机器人与共享群协作（v1.52.0）
 

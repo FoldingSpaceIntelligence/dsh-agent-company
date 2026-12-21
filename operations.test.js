@@ -12,12 +12,6 @@ const manifest = JSON.parse(fs.readFileSync(new URL('./package.json', import.met
 
 function fixture(t, extra = {}, bootstrap = false, reloaded = false) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'company-fixture-')))
-  const rootsKey = Symbol.for('@foldingspaceintelligence/dsh-agent-company:loaded-roots')
-  if (reloaded) {
-    const roots = globalThis[rootsKey] ??= new Set()
-    roots.add(root)
-    t.after(() => { roots.delete(root) })
-  }
   t.after(() => {
     assert.equal(path.dirname(fs.realpathSync(root)), fs.realpathSync(os.tmpdir()))
     assert.match(path.basename(root), /^company-fixture-[a-zA-Z0-9]+$/)
@@ -50,6 +44,7 @@ function fixture(t, extra = {}, bootstrap = false, reloaded = false) {
     schedule, sessionController, systemPrompt: { section: s => { hooks.prompt = s.text } },
     feishuAuthStatus: { available: false, authorized: false, verified: false, userReady: false, missingScopes: [] },
   }
+  if (reloaded) wakes.push({ id: 'wake-existing', title: '[公司续跑] sample', target: { kind: 'session', sessionId: 'boss' }, timing: { kind: 'after', after_seconds: 600 } })
   apply({ tools: { register: tool => { tools[tool.name] = tool } }, effect: fn => fn(),
     webServer: { register: route => { routes[route.path] = route.handler } },
     get: key => services[key], on: (name, fn) => {
@@ -62,6 +57,7 @@ function fixture(t, extra = {}, bootstrap = false, reloaded = false) {
     feishuLegacyConfigFile: path.join(root, 'feishu-live.json'),
     feishuRoutingAuditFile: path.join(root, 'feishu-routing-audit.jsonl'),
     feishuAuthStatus: async () => services.feishuAuthStatus,
+    reconcileWakesOnLoad: reloaded,
   })
   const call = async (name, args = {}, id = 'role', cwd) => (await tools[`company_${name}`].execute(args, { agent: { id, session:{ header:{ cwd } } } })).summary
   async function api(body, kind = 'owner', endpoint = body ? '/company/action' : '/company/state', targetDir = dir) {
@@ -713,7 +709,7 @@ test('efficiency auto wake stays on efficiency and OKR governance, not business 
   assert.doesNotMatch(wake.prompt, /信息是否顺畅|委托是否粒度适中|协作是否等待/)
 })
 
-test('a plugin reload restores member wakes lost when the old plugin unloaded', async t => {
+test('startup reconciliation restores member wakes missing from an already-running company', async t => {
   const f = fixture(t, {
     paused: false, autoContinue: true,
     efficiencyPartner: { name: '效率部合伙人', sessionId: 'efficiency-role' },
