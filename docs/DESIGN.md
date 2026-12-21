@@ -1,6 +1,12 @@
-# v1.46.0 设计：团队、效率部、Agent Context Hub
+# v1.47.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 已完成委托块按需摘要（v1.47.0）
+
+- 背景：`company_status` 每次输出 `companyBrief`，为所有委托逐条打印 detail/进展/来源/前置/下一步/证据；已完成委托的 evidence 也永久重复出现在每次状态读取中，随 done 数量线性增长。`company_context` 也内嵌 `companyBrief`，两者同轮调用时还叠加重复。
+- 改动：`companyBrief(company, options)` 增加只读选项 `compactDone`；只有 `company_status` 传入 `{ compactDone: true }`。当 `status === 'done'` 时只输出一行摘要：`- 委托 <id> [done] <标题>（负责：<owner>，完成于 <completedAt>）`；其它状态（active/blocked/paused 等）保持原有完整块。`company_context` 仍调用不带选项的 `companyBrief(company)`，保留 done 的完整 detail/进展/证据。台账与所有写路径不变。
+- 验证：用冻结快照比较改动前后同一 `company_status` 输出（38,581 → 22,568 字符，-16,013 / -41.5%），全部委托 id/标题/负责人/状态仍在，active/blocked/paused 的进展/下一步/证据仍完整，待拍板/岗位/计划/历史/能力行仍在；`company_context` 输出长度不变（35,322）且仍包含 done 的完整证据。新增 `company_status compacts done commissions to one line while context keeps full evidence` 回归测试，旧实现失败、改后通过；全量 146 项测试通过。
 
 ## 运行操作收敛到公司卡（v1.46.0）
 

@@ -617,6 +617,39 @@ test('write tool receipts stay concise instead of echoing the whole company brie
   assert.match(status, /本地基线 metrics JSON/)
 })
 
+test('company_status compacts done commissions to one line while context keeps full evidence', async t => {
+  const f = fixture(t)
+  await f.call('add_commission', { title: '已完成块压缩验证', owner: 'pos-a', detail: 'DETAIL_SHOULD_NOT_BE_IN_COMPACT_STATUS' }, 'boss')
+  const doneJob = (await f.state()).commissions[0]
+  await f.call('update_commission', { id: doneJob.id, status: 'done', progress: 'DONE_PROGRESS_SENTINEL', evidence: 'DONE_EVIDENCE_SENTINEL', source: 'DONE_SOURCE_SENTINEL', next: 'DONE_NEXT_SENTINEL' }, 'role')
+  const savedDone = (await f.state()).commissions.find(item => item.id === doneJob.id)
+  const status = await f.call('status', {}, 'boss')
+  assert.match(status, new RegExp(`- 委托 ${doneJob.id} \\[done\\] 已完成块压缩验证（负责：pos-a，完成于 .+）`))
+  assert.doesNotMatch(status, /DONE_PROGRESS_SENTINEL/)
+  assert.doesNotMatch(status, /DONE_EVIDENCE_SENTINEL/)
+  assert.doesNotMatch(status, /DONE_SOURCE_SENTINEL/)
+  assert.doesNotMatch(status, /DONE_NEXT_SENTINEL/)
+  assert.doesNotMatch(status, /DETAIL_SHOULD_NOT_BE_IN_COMPACT_STATUS/)
+  assert.match(status, new RegExp(savedDone.completedAt.replace(/[.]/g, '\\.')))
+  // Active, blocked and paused commissions keep their full blocks.
+  for (const [title, state] of [['在办完整块', 'active'], ['受阻完整块', 'blocked'], ['暂停完整块', 'paused']]) {
+    await f.call('add_commission', { title, owner: 'pos-a' }, 'boss')
+    const job = (await f.state()).commissions.find(item => item.title === title)
+    await f.call('update_commission', { id: job.id, status: state, progress: `${title}-PROGRESS`, next: `${title}-NEXT`, evidence: `${title}-EVIDENCE` }, 'boss')
+    const out = await f.call('status', {}, 'boss')
+    assert.match(out, new RegExp(`- 委托 ${job.id} \\[${state}\\] ${title}（负责：pos-a）`))
+    assert.match(out, new RegExp(`${title}-PROGRESS`))
+    assert.match(out, new RegExp(`${title}-NEXT`))
+    assert.match(out, new RegExp(`${title}-EVIDENCE`))
+  }
+  // company_context keeps the full done block and evidence.
+  const context = await f.call('context', {}, 'boss')
+  assert.match(context, /DONE_EVIDENCE_SENTINEL/)
+  assert.match(context, /DONE_PROGRESS_SENTINEL/)
+  assert.match(context, /DONE_NEXT_SENTINEL/)
+  assert.match(context, new RegExp(`- 委托 ${doneJob.id} \\[done\\] 已完成块压缩验证（负责：pos-a） — DETAIL_SHOULD_NOT_BE_IN_COMPACT_STATUS`))
+})
+
 test('each company has its own efficiency partner with efficiency-only authority', async t => {
   const f = fixture(t, {
     paused: false, autoContinue: true,

@@ -427,7 +427,7 @@ export function apply(ctx, config) {
     return date.toLocaleString('zh-CN', { hour12: false })
   }
 
-  function companyBrief(company) {
+  function companyBrief(company, options = {}) {
     const active = activeCommissions(company)
     const openAsks = (company.asks || []).filter(ask => ask.status === 'open')
     const network = company.dir ? contextNetwork.status(company.dir) : null
@@ -453,6 +453,11 @@ export function apply(ctx, config) {
       lines.push(`- 岗位 ${position.id} ${position.name}${position.sessionId ? `（会话 ${position.sessionId}）` : '（未绑定会话）'}：${position.responsibility || '（无描述）'}`)
     }
     for (const commission of company.commissions) {
+      if (options.compactDone && commission.status === 'done') {
+        const completed = commission.completedAt ? `，完成于 ${commission.completedAt}` : ''
+        lines.push(`- 委托 ${commission.id} [done] ${commission.title}（负责：${commission.owner}${completed}）`)
+        continue
+      }
       lines.push(`- 委托 ${commission.id} [${commission.status}] ${commission.title}（负责：${commission.owner}）${commission.detail ? ` — ${commission.detail}` : ''}`)
       if (commission.progress) lines.push(`  进展：${commission.progress}`)
       if (commission.source) lines.push(`  信息源：${commission.source}`)
@@ -1489,7 +1494,7 @@ export function apply(ctx, config) {
       if (!entry) return { summary: '当前会话还没有绑定公司。请先调用 company_open 创建或打开公司。' }
       const company = entry.company
       const wakes = await activeWakes(company)
-      const lines = [brainBrief(brainOf(entry)), companyBrief(company), planBrief(company)]
+      const lines = [brainBrief(brainOf(entry)), companyBrief(company, { compactDone: true }), planBrief(company)]
       for (const d of company.decisions.slice(-3)) lines.push(`自主记录 ${d.owner}：${d.reason} → ${d.evidence}`)
       if (wakes.length > 0) {
         lines.push(`待触发的唤醒 ${wakes.length} 个：`)
