@@ -1,6 +1,12 @@
-# v1.45.0 设计：团队、效率部、Agent Context Hub
+# v1.46.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 运行操作收敛到公司卡（v1.46.0）
+
+- v1.45 的多公司切换项曾额外放 `.ac-chip-run` 小按钮。按用户反馈，外部按钮不符合“先进入具体公司再操作”的心智模型：v1.46 删除 `.ac-company-tab` 包装、`.ac-chip-run` 节点与样式、`run.pauseShort/run.resumeShort` 文案；每个 switcher 项是单个 `.ac-chip` 选择按钮，只携带 StatusDot、公司名、`.ac-chip-state` 状态文字和待审批数。
+- 唯一启停入口是选中公司的 `.ac-hero` 内 `.ac-hero-actions` 的 `.ac-run-toggle`（在「导出公司包」左侧）。保持暂停红边框/开始运行绿边框、按钮文字 `run.pause/run.resume`、非交接公司才显示；点击只对当前选中公司 `runAction`，API/权限/状态逻辑不变。交接公司仍需下方确认。
+- board 测试现在断言 switcher 两个项都是 ac-chip 且没有任何 ac-chip-run/ac-run-toggle 位于外部；卡内仅一个运行控制；保留顶部只创建/导入、无说明条、红绿样式与按钮顺序断言。
 
 ## 运行按钮精简与位置调整（v1.45.0）
 

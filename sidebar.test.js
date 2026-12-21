@@ -28,6 +28,8 @@ test('company import uses an inline panel instead of unsupported browser prompt'
   assert.ok(source.includes('disabled: busy || (!!includeEfficiency && !grantAccess)'), 'a company without efficiency can be submitted without maintenance consent')
   assert.ok(source.includes('includeEfficiency: createEfficiency, grantEfficiencyMaintenance: createEfficiency && createGrant'), 'creation sends the optional efficiency choice and only grants when enabled')
   assert.ok(!source.includes('ac-runbar'), 'the redundant run explanation strip stays removed')
+  assert.ok(!source.includes('ac-chip-run'), 'the company switcher has no external pause/run buttons')
+  assert.ok(!source.includes('ac-company-tab'), 'company switcher entries are plain selection chips')
   assert.match(source, /\.ac-run-toggle\.pause \{[^}]*--dsw-alias-state-error-primary/, 'pause uses a red outline')
   assert.match(source, /\.ac-run-toggle\.start \{[^}]*--dsw-alias-state-success-primary/, 'start uses a green outline')
 })

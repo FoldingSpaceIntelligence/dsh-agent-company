@@ -1,4 +1,4 @@
-# Agent 公司 v1.45.0
+# Agent 公司 v1.46.0
 
 把一个 DSH 公司变成一个可暂停、可交接、持续运行的并行团队：业务合伙人、效率部合伙人与三个常驻岗位各有独立会话，共用公司目录和台账。侧栏「智能公司」可查看、审批和暂停；详细组织与效率口径见 [DESIGN.md](DESIGN.md)。
 
@@ -33,6 +33,7 @@
 - 其他安装方式（例如 `link:`、npm 或本地 tarball）不能使用内置自动更新时，面板会说明原因，可改用 DSH 插件页或重新从索引安装。更新索引地址可用配置 `updateIndexUrl` 覆盖，超时用 `updateTimeoutMs`（毫秒，默认 12000）；更新结果写入 `~/.dsh/agent-company/update-status.json`（只含版本、时间和脱敏错误信息）。
 - v1.5.1 是完整更新链路的实测版本：在 DSH 0.3.0-rc.1 上从 v1.5.0 的固定提交安装点击「检查更新」→「更新到 v1.5.1」并成功重载。v1.5.0 是首个公开发行版，两版代码路径相同。
 - v1.5.2：仓库与发布索引正式迁到 **FoldingSpace Intelligence** 组织（`https://github.com/FoldingSpaceIntelligence/dsh-agent-company`），默认更新源也改为组织仓库。此前从旧个人仓库安装的 v1.5.1 包名与 Git 来源均不同，不能直接站内升级到本版，需按 README 从组织仓库的索引重新安装一次；此后继续用面板按钮更新。
+- v1.46.0：**移除公司切换项旁的外部启停按钮**。多公司 `.ac-switcher` 恢复为纯选择芯片：每项只显示状态点、公司名、运行中/已暂停/待确认状态与待审批数，不再渲染 `.ac-chip-run` 或额外 `暂停/运行` 按钮。公司启停只能在进入（选中）具体公司后，由该公司卡片 `ac-hero-actions` 内的 `.ac-run-toggle` 操作；仍位于「导出公司包」左侧，暂停红边框、开始运行绿边框；交接公司仍走确认。同步删除 `.ac-company-tab`/`.ac-chip-run` 样式和 `run.pauseShort`/`run.resumeShort` 文案；更新 board/sidebar 测试确认切换区只有选择按钮、卡内唯一运行按钮。
 - v1.45.0：**精简运行控制布局**。移除公司卡 `.ac-runbar` 整条解释栏及其文案；`ac-hero-actions` 将非交接公司的「暂停运行 / 开始运行」按钮放在「导出公司包」左侧，用 `.ac-run-toggle.pause` 红色边框和 `.ac-run-toggle.start` 绿色边框区分操作，保留名称旁的状态徽章。多公司切换项的小按钮也使用 `.ac-chip-run.pause` 红框 / `.ac-chip-run.start` 绿框。顶部仍仅创建/导入，一键启停目标逻辑不变。新增/更新 board 断言确认无解释条、按钮顺序为暂停→导出、文字/无障碍标签和红绿样式，sidebar 静态检查样式与移除说明条。
 - v1.44.0：**写入类工具回执减重**。`company_add_commission`、`company_update_commission`、`company_add_position` 的成功回执不再回显整份 `companyBrief`（该简报包含全部委托详情/证据与岗位描述，体量随台账线性增长），改为只保留本次操作结果的短回执（委托 id、标题/负责人、状态或岗位启动结果），并提示需要完整状态时调用 `company_status`。台账写入、校验、唤醒与返回值语义不变；`company_status` / `company_context` 仍按需返回完整台账。新增回归断言：三类回执不含完整简报，且短回执分别小于 260 / 180 / 260 字符，更新后的进展与证据仍可由 `company_status` 读回。全量 145 项测试通过。
 - v1.43.0：**运行状态与启停控制移入公司卡**。顶部 `.ac-actions` 移除 `pause/resume`，只保留新建、导入；每家公司卡片新增带颜色的 `ac-badge`（运行中/已暂停/待确认）和醒目的 `ac-runbar` 状态条，说明自动续跑或暂停不会自动工作，右侧直接提供「暂停这家公司 / 启动这家公司」按钮。多公司切换项保留状态点并增加文字状态及每家公司独立的「暂停 / 运行」按钮；`runAction(action,target)` 接受具体公司，按钮请求的 dir/workspaceId 始终指向那家公司，点击后选中该公司。交接中公司仍必须走原确认流程，不提供绕过确认的快捷运行。新增 board 断言覆盖顶部按钮集合、运行状态条和两家公司各自一键暂停/启动请求。

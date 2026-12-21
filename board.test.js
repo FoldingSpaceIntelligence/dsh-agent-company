@@ -350,25 +350,13 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   assert.equal(chips.length, 2)
   assert.ok(textOf(chips[0]).includes('运行中'))
   assert.ok(textOf(chips[1]).includes('已暂停'))
-  const chipControls = multiNodes.filter(node => node.tag === 'button' && hasClass(node, 'ac-chip-run'))
-  assert.equal(chipControls.length, 2, 'every non-handoff company gets its own run control in the switcher')
-  assert.equal(textOf(chipControls[0]).trim(), '暂停')
-  assert.equal(textOf(chipControls[1]).trim(), '运行')
-  assert.ok(hasClass(chipControls[0], 'pause') && hasClass(chipControls[1], 'start'), 'switcher controls share red pause and green start styling')
-  assert.match(chipControls[1].props['aria-label'], /第二家公司/)
-  const previousFetch = globalThis.fetch
-  const sent = []
-  globalThis.fetch = async (url, options) => {
-    sent.push({ url, body: JSON.parse(options.body) })
-    return { ok: true, status: 200, json: async () => ({ ok: true }) }
-  }
-  try {
-    chipControls[1].props.onClick()
-    await new Promise(resolve => setImmediate(resolve))
-    assert.equal(sent.length, 1)
-    assert.deepEqual(sent[0].body, { dir: 'second', action: 'resume', workspaceId: 'ws-second' }, 'the other company can be started without switching to it first')
-  } finally {
-    globalThis.fetch = previousFetch
-    state.data.companies.pop()
-  }
+  const outerSwitcher = multiNodes.find(node => hasClass(node, 'ac-switcher'))
+  const outerButtons = nodes(outerSwitcher).filter(node => node.tag === 'button')
+  assert.equal(outerButtons.length, 2)
+  assert.ok(outerButtons.every(node => hasClass(node, 'ac-chip')), 'company tabs only select a company')
+  assert.ok(!multiNodes.some(node => hasClass(node, 'ac-chip-run')), 'no run or pause action lives outside the selected company card')
+  const interiorRun = nodes(multiNodes.find(node => hasClass(node, 'ac-hero'))).filter(node => node.tag === 'button' && hasClass(node, 'ac-run-toggle'))
+  assert.equal(interiorRun.length, 1, 'the only run control is inside the selected company card')
+  assert.equal(textOf(interiorRun[0]).trim(), '暂停运行')
+  state.data.companies.pop()
 })

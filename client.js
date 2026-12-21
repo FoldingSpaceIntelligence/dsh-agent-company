@@ -56,8 +56,6 @@ window.__ModuleLoader__.load({
       'status.handoff': '待确认',
       'run.pause': '暂停运行',
       'run.resume': '开始运行',
-      'run.pauseShort': '暂停',
-      'run.resumeShort': '运行',
       'run.busy': '处理中…',
       'action.pause': '暂停运行',
       'action.resume': '继续运行',
@@ -238,8 +236,6 @@ window.__ModuleLoader__.load({
       'status.handoff': 'Needs review',
       'run.pause': 'Pause',
       'run.resume': 'Start',
-      'run.pauseShort': 'Pause',
-      'run.resumeShort': 'Run',
       'run.busy': 'Working…',
       'action.pause': 'Pause',
       'action.resume': 'Resume',
@@ -675,17 +671,9 @@ window.__ModuleLoader__.load({
 .ac-switcher-label { font-size: 12px; color: var(--dsw-alias-label-secondary); margin-right: 2px; }
 .ac-chip { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; cursor: pointer; }
 .ac-chip.selected { border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, var(--dsw-alias-bg-layer-1)); font-weight: 600; }
-.ac-company-tab { display:inline-flex; align-items:center; gap:4px; }
 .ac-chip-state { font-size:11px; font-weight:600; padding:1px 6px; border-radius:999px; white-space:nowrap; }
 .ac-chip-state.running { color:var(--dsw-alias-state-success-primary); background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent); }
 .ac-chip-state.paused,.ac-chip-state.handoff { color:var(--dsw-alias-state-warn-primary); background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent); }
-.ac-chip-run { display:inline-flex; align-items:center; justify-content:center; height:30px; padding:0 10px; border-radius:999px; border:1px solid var(--dsw-alias-border-l2); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
-.ac-chip-run:hover { background:var(--dsw-alias-bg-layer-2); }
-.ac-chip-run.start { border-color:var(--dsw-alias-state-success-primary); color:var(--dsw-alias-state-success-primary); }
-.ac-chip-run.start:hover { background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 10%,var(--dsw-alias-bg-layer-1)); }
-.ac-chip-run.pause { border-color:var(--dsw-alias-state-error-primary); color:var(--dsw-alias-state-error-primary); }
-.ac-chip-run.pause:hover { background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,var(--dsw-alias-bg-layer-1)); }
-.ac-chip-run:disabled { opacity:.55; cursor:default; }
 .ac-form { border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); border-radius: 16px; padding: 18px 20px; margin-bottom: 16px; }
 .ac-form h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .ac-form p { margin: 0 0 12px; font-size: 12px; line-height: 1.6; color: var(--dsw-alias-label-secondary); }
@@ -1218,7 +1206,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.45.0'
+    const clientVersion='1.46.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -3238,27 +3226,15 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           const paused = entry.company.paused || entry.company.needsHandoff
           const stateKind = entry.company.needsHandoff ? 'handoff' : paused ? 'paused' : 'running'
           const stateLabel = entry.company.needsHandoff ? t('status.handoff') : paused ? t('status.paused') : t('status.running')
-          const actionName = paused ? 'resume' : 'pause'
-          const actionLabel = paused ? t('run.resumeShort') : t('run.pauseShort')
-          return h('div', { key: entry.dir, className: 'ac-company-tab' },
-            h('button', {
-              type: 'button',
-              className: 'ac-chip' + (entry.dir === selected.dir ? ' selected' : ''),
-              'aria-pressed': entry.dir === selected.dir,
-              onClick: () => setSelectedDir(entry.dir),
-            }, h(StatusDot, { kind: paused ? 'paused' : 'running' }), entry.company.name,
+          return h('button', {
+            key: entry.dir,
+            type: 'button',
+            className: 'ac-chip' + (entry.dir === selected.dir ? ' selected' : ''),
+            'aria-pressed': entry.dir === selected.dir,
+            onClick: () => setSelectedDir(entry.dir),
+          }, h(StatusDot, { kind: paused ? 'paused' : 'running' }), entry.company.name,
             h('span', { className: `ac-chip-state ${stateKind}` }, stateLabel),
-            count > 0 && h('span', { className: 'ac-pill blocked' }, `${t('panel.pending')} ${count}`)),
-            !entry.company.needsHandoff && h('button', {
-              type: 'button',
-              className: 'ac-chip-run ' + (paused ? 'start' : 'pause'),
-              disabled: !!busy,
-              'aria-busy': busy === actionName,
-              title: paused ? t('run.resume') : t('run.pause'),
-              'aria-label': `${paused ? t('run.resume') : t('run.pause')}：${entry.company.name}`,
-              onClick: () => { void runAction(actionName, entry) },
-            }, actionLabel),
-          )
+            count > 0 && h('span', { className: 'ac-pill blocked' }, `${t('panel.pending')} ${count}`))
         }),
       )
 
