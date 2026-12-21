@@ -219,11 +219,11 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   const feishuPanel = find(contextRoot, 'FeishuPanel')
   assert.ok(feishuPanel, 'Feishu communications tab is the default visible panel')
   const feishuText = textOf(feishuPanel.tag(feishuPanel.props))
-  assert.ok(feishuText.includes('公司飞书通信') && feishuText.includes('登录 / 重新授权飞书') && feishuText.includes('创建并绑定飞书机器人') && feishuText.includes('刷新状态') && feishuText.includes('开启实时路由'), 'Feishu tab contains in-panel sign-in, scan-to-create, refresh and per-company routing controls')
-  assert.ok(feishuText.includes('统一管理本公司的飞书通信') && feishuText.includes('每家公司的官方机器人独立创建'), 'Feishu tab explains shared account and independent bots')
+  assert.ok(feishuText.includes('公司飞书通信') && feishuText.includes('登录 / 重新授权飞书') && feishuText.includes('刷新状态') && feishuText.includes('开启实时路由'), 'Feishu tab contains in-panel sign-in, refresh and per-company routing controls')
+  assert.ok(feishuText.includes('统一管理本公司的飞书通信') && feishuText.includes('角色专属机器人') && feishuText.includes('每个角色一个机器人'), 'Feishu tab explains shared account and role-specific bots')
   assert.equal(feishuText.includes('旧版全局实时桥'), false, 'the removed legacy global bridge no longer appears in the panel')
   assert.equal(feishuText.includes('im.route'), false, 'status cards show translated labels, never raw locale keys')
-  assert.ok(feishuText.includes('公司飞书绑定') && feishuText.includes('绑定飞书账号') && feishuText.includes('创建并绑定飞书机器人'), 'Feishu tab exposes the per-company account binding and create-and-bind action inside the unified context')
+  assert.ok(feishuText.includes('公司飞书绑定') && feishuText.includes('绑定飞书账号'), 'Feishu tab exposes the per-company account binding inside the unified context')
   assert.equal(feishuText.includes('更换机器人'), false)
   const inertEffect = react.useEffect, savedFetch = globalThis.fetch
   try {
@@ -249,15 +249,19 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
     try { return nodes(feishuPanel.tag(feishuPanel.props)) } finally { react.useState = savedUseState }
   }
   const runningBot = { id: 'bot-ui', label: 'MuningRing', platform: 'lark', enabled: true, state: { kind: 'running' }, boundCompany: { self: true } }
+  const partnerRole = { id: 'partner', kind: 'partner', name: '业务合伙人', sessionId: 'session-p', bound: true, botId: 'bot-ui', label: 'MuningRing', state: { kind: 'running' }, check: { kind: 'ready' }, access: { audience: 'owner', usersCount: 1, chatsCount: 0, writable: true, canRestrictOwner: true } }
+  const marketingRole = { id: 'pos-marketing', kind: 'position', name: '营销获客', sessionId: 'session-m', bound: false, botId: null, label: '', state: null, check: null, access: null }
   const lockedBindings = {
     capabilities: { imBundle: true, accountActions: true },
     account: { bound: true, userReady: true, userName: 'MuningRing', sharedBy: 2 },
     bot: { bound: true, botId: 'bot-ui', label: 'MuningRing', state: { kind: 'running' }, check: { kind: 'ready' } },
+    roles: [partnerRole, marketingRole],
     access: { audience: 'owner', usersCount: 1, chatsCount: 0, writable: true, canRestrictOwner: true },
     route: { enabled: true }, availableBots: [runningBot], provision: null, connector: {},
   }
   let locked = renderFeishu(lockedBindings), lockedText = textOf(locked)
-  for (const phrase of ['接入顺序', '共享飞书账号', '公司专属机器人', '群内交流', '实时路由', '下一步：群内交流', '仅创建者：只有扫码创建它的人可以对话', '实时路由当前开启', '不能中途换绑', '允许群成员对话', '删除机器人并重新创建']) assert.ok(lockedText.includes(phrase), phrase)
+  for (const phrase of ['接入顺序', '共享飞书账号', '角色专属机器人', '群内交流', '实时路由', '下一步：角色专属机器人', '1/2 个角色机器人', '角色专属机器人', '业务合伙人', '营销获客', '仅创建者可对话', '允许群成员对话', '删除并重建', '创建机器人']) assert.ok(lockedText.includes(phrase), phrase)
+  assert.ok(lockedText.includes('MuningRing · •••• · 仅创建者可对话') || lockedText.includes('MuningRing'), 'role card shows the bot identity')
   assert.ok(!locked.some(node => node.tag === 'button' && ['绑定机器人', '更换机器人', '解绑机器人'].includes(textOf(node).trim())), 'no manual bind, swap, or unbind controls remain')
   const confirmSaved = globalThis.window.confirm
   let flowConfirmCalls = 0
@@ -273,13 +277,18 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
     assert.ok(allow && allow.props.disabled === false, 'owner can open group-member access directly from the company panel')
     allow.props.onClick()
     await new Promise(resolve => setImmediate(resolve))
-    assert.deepEqual(calls.at(-1).body, { action: 'feishu_bot_audience', mode: 'everyone', dir: company.dir })
-    const remove = locked.find(node => node.tag === 'button' && textOf(node).trim() === '删除机器人并重新创建')
-    assert.ok(remove && remove.props.disabled === false, 'replacement means delete and recreate, even while routing is on')
+    assert.deepEqual(calls.at(-1).body, { action: 'feishu_bot_audience', mode: 'everyone', roleId: 'partner', dir: company.dir })
+    const createRole = locked.find(node => node.tag === 'button' && textOf(node).trim() === '创建机器人')
+    assert.ok(createRole && createRole.props.disabled === false, 'a missing role can be created even while routing is already on for other roles')
+    createRole.props.onClick()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(calls.at(-1).body, { action: 'feishu_bot_provision_start', roleId: 'pos-marketing', label: '画板样例 · 营销获客', dir: company.dir })
+    const remove = locked.find(node => node.tag === 'button' && textOf(node).trim() === '删除并重建')
+    assert.ok(remove && remove.props.disabled === false, 'each role bot can be reset by delete and recreate')
     remove.props.onClick()
     await new Promise(resolve => setImmediate(resolve))
-    assert.deepEqual(calls.at(-1).body, { action: 'feishu_bot_delete', dir: company.dir })
-    assert.equal(flowConfirmCalls, 2, 'broadening access and deleting a bot both require confirmation')
+    assert.deepEqual(calls.at(-1).body, { action: 'feishu_bot_delete', roleId: 'partner', dir: company.dir })
+    assert.equal(flowConfirmCalls, 2, 'broadening access and deleting a role bot both require confirmation')
   } finally {
     globalThis.fetch = fetchSaved
     if (confirmSaved === undefined) delete globalThis.window.confirm
@@ -288,22 +297,25 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
 
   const reusableBindings = {
     ...lockedBindings, route: { enabled: false }, bot: { bound: false }, access: null,
+    roles: [{ ...partnerRole, bound: false, botId: null, label: '', state: null, check: null, access: null }, { ...marketingRole }],
     availableBots: [{ ...runningBot, id: 'bot-reusable', label: '可复用机器人', boundCompany: null }],
   }
   const reusable = renderFeishu(reusableBindings)
-  const createButton = reusable.find(node => node.tag === 'button' && textOf(node).trim() === '创建并绑定飞书机器人')
-  assert.equal(createButton.props.disabled, false, 'create-and-bind is immediately actionable with a default name')
+  const createButtons = reusable.filter(node => node.tag === 'button' && textOf(node).trim() === '创建机器人')
+  assert.equal(createButtons.length, 2, 'every missing role has its own create control')
+  assert.ok(createButtons.every(button => button.props.disabled === false), 'create is actionable with automatic role-specific names')
   assert.equal(reusable.some(node => node.tag === 'select'), false, 'existing bots are never offered for selection or rebinding')
   assert.equal(reusable.some(node => node.tag === 'button' && ['绑定机器人', '更换机器人'].includes(textOf(node).trim())), false)
 
   const unavailable = renderFeishu({
     capabilities: { imBundle: false, accountActions: true }, account: { bound: false, userReady: true, userName: 'MuningRing', sharedBy: 0, canBind: true },
-    bot: { bound: false }, access: null, route: { enabled: false }, availableBots: [], provision: null, connector: {},
+    bot: { bound: false }, roles: [{ ...partnerRole, bound: false, botId: null, label: '', state: null, check: null, access: null }, { ...marketingRole }], access: null, route: { enabled: false }, availableBots: [], provision: null, connector: {},
   })
   const unavailableText = textOf(unavailable)
   assert.ok(unavailableText.includes('当前运行没有官方机器人服务') && unavailableText.includes('@deepseek-ai/dsh-im-bundle') && unavailableText.includes('刷新状态'))
-  const unavailableCreate = unavailable.find(node => node.tag === 'button' && textOf(node).trim() === '创建并绑定飞书机器人')
-  assert.equal(unavailableCreate.props.disabled, true)
+  const unavailableCreates = unavailable.filter(node => node.tag === 'button' && textOf(node).trim() === '创建机器人')
+  assert.equal(unavailableCreates.length, 2)
+  assert.ok(unavailableCreates.every(button => button.props.disabled === true))
   assert.ok(!unavailable.some(node => node.tag === 'button' && ['绑定机器人', '更换机器人', '解绑机器人'].includes(textOf(node).trim())))
   const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   const store = new Map()

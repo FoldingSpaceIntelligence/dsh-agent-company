@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {
   emptyBindings, companyKey, loadBindings, saveBindings, bindingFor,
-  bindAccount, unbindAccount, bindBot, unbindBot, setBotRoute, sharedAccountCount, maskAppId,
+  bindAccount, unbindAccount, bindBot, unbindBot, bindRoleBot, unbindRoleBot, roleBotEntries, roleBotFor, botOwner, setBotRoute, sharedAccountCount, maskAppId,
 } from './feishu-bindings.js'
 
 function tempFile(t) {
@@ -86,7 +86,7 @@ test('malformed files and invalid bot records degrade to empty/safe state', t =>
 
 test('live routing is per company, requires a bot, and resets when that bot changes', () => {
   const a = '/tmp/company-route-a', b = '/tmp/company-route-b'
-  assert.throws(() => setBotRoute(emptyBindings(), a, true), /先为本公司绑定/)
+  assert.throws(() => setBotRoute(emptyBindings(), a, true), /至少一个角色绑定/)
   let data = bindBot(emptyBindings(), a, { botId: 'bot-route1', satoriId: 'lark:cli_a', label: 'A bot' }).data
   data = bindBot(data, b, { botId: 'bot-route2', satoriId: 'lark:cli_b', label: 'B bot' }).data
   data = setBotRoute(data, a, true, '2026-12-20T06:00:00.000Z').data
@@ -109,5 +109,47 @@ test('routing fields stay local and whitelist-only when saving the binding file'
   saveBindings(data, file)
   const loaded = loadBindings(file)
   assert.deepEqual(Object.keys(loaded.companies[companyKey(dir)].route).sort(), ['enabled', 'updatedAt'])
+  assert.equal(fs.readFileSync(file, 'utf8').includes('must-not-be-saved'), false)
+})
+
+test('role bots bind one company role each; deleting one role keeps other bots and the company route', () => {
+  const a = '/tmp/company-roles-a', b = '/tmp/company-roles-b'
+  let data = bindAccount(emptyBindings(), a).data
+  data = bindBot(data, a, { botId: 'bot-partner', satoriId: 'lark:cli_p', label: 'A · 业务合伙人' }).data
+  data = bindRoleBot(data, a, 'pos-marketing', { botId: 'bot-marketing', satoriId: 'lark:cli_m', label: 'A · 营销获客' }).data
+  data = bindRoleBot(data, a, 'efficiency', { botId: 'bot-eff', satoriId: 'lark:cli_e', label: 'A · 效率部' }).data
+  assert.equal(roleBotEntries(bindingFor(data, a)).partner.botId, 'bot-partner')
+  assert.equal(roleBotFor(bindingFor(data, a), 'pos-marketing').botId, 'bot-marketing')
+  assert.equal(botOwner(data, 'bot-marketing').roleId, 'pos-marketing')
+  assert.throws(() => bindRoleBot(data, a, 'efficiency', { botId: 'bot-marketing', satoriId: 'lark:cli_m', label: 'dup' }), error => error.code === 'BOT_CONFLICT')
+  assert.throws(() => bindRoleBot(data, b, 'partner', { botId: 'bot-marketing', satoriId: 'lark:cli_m', label: 'dup' }), error => error.code === 'BOT_CONFLICT')
+  data = setBotRoute(data, a, true).data
+  const removed = unbindRoleBot(data, a, 'pos-marketing')
+  assert.equal(removed.changed, true)
+  assert.equal(roleBotFor(bindingFor(removed.data, a), 'pos-marketing'), null)
+  assert.equal(bindingFor(removed.data, a).route.enabled, true, 'other role bots keep routing on')
+  const noBots = unbindRoleBot(unbindRoleBot(removed.data, a, 'efficiency'), a, 'partner')
+  assert.equal(bindingFor(noBots.data, a), null)
+})
+
+test('role binding storage ignores invalid role ids and strips extra secret fields', t => {
+  const file = tempFile(t)
+  const dir = '/tmp/company-role-secret'
+  const data = {
+    version: 1, companies: { [companyKey(dir)]: {
+      companyDir: dir,
+      roleBots: {
+        'pos-ok': { botId: 'bot-ok1', satoriId: 'lark:cli_ok', label: '岗位 A', secret: 'must-not-be-saved' },
+        '../../bad': { botId: 'bot-bad1', satoriId: 'lark:cli_bad', label: 'bad' },
+        'pos-bad': { botId: 'not-a-bot', satoriId: 'lark:cli_bad', label: 'bad' },
+      },
+      token: 'must-not-be-saved',
+    } },
+  }
+  saveBindings(data, file)
+  const loaded = loadBindings(file)
+  const record = bindingFor(loaded, dir)
+  assert.deepEqual(Object.keys(record.roleBots), ['pos-ok'])
+  assert.equal(record.roleBots['pos-ok'].secret, undefined)
   assert.equal(fs.readFileSync(file, 'utf8').includes('must-not-be-saved'), false)
 })

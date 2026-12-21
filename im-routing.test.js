@@ -4,7 +4,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { buildImTriggerPrompt, createOfficialImRuntime } from './im-routing.js'
-import { bindAccount, bindBot, emptyBindings, saveBindings, setBotRoute } from './feishu-bindings.js'
+import { bindAccount, bindBot, bindRoleBot, emptyBindings, saveBindings, setBotRoute } from './feishu-bindings.js'
+import { groupLogBrief, recentGroupMessages } from './im-group-log.js'
 
 function temp(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'company-im-routing-'))
@@ -79,7 +80,7 @@ test('official IM routing wakes only the company owning the addressed bot', asyn
   assert.equal(handler, undefined)
 })
 
-test('unaddressed, self, command, ungated and paused-company messages fall through untouched', async t => {
+test('unaddressed human messages wake only the partner; self, command, bot, ungated and paused messages fall through', async t => {
   const root = temp(t)
   const a = path.join(root, 'a')
   const bindingsPath = path.join(root, 'bindings.json')
@@ -102,7 +103,11 @@ test('unaddressed, self, command, ungated and paused-company messages fall throu
   runtime.start()
   let nextCalls = 0
   const next = async () => { nextCalls++; return { kind: 'ignored' } }
-  await handler({ message: message({ addressed: false }) }, next)
+  const humanUnaddressed = await handler({ message: message({ addressed: false }) }, next)
+  assert.deepEqual(humanUnaddressed, { kind: 'handled', by: 'agent-company', sessions: ['session-a'] })
+  assert.equal(prompts.length, 1)
+  assert.match(prompts[0].content[0].text, /未 @ 你的讨论/)
+  await handler({ message: message({ key: 'lark:cli_a|om_bot', addressed: false, sender: { id: 'ou_other_bot', name: '另一个机器人', self: false, isBot: true } }) }, next)
   await handler({ message: message({ via: 'self', sender: { id: 'bot', self: true } }) }, next)
   await handler({ message: message({ sender: { id: 'x', self: undefined } }) }, next)
   await handler({ message: message({ command: { name: 'stop' } }) }, next)
@@ -112,7 +117,7 @@ test('unaddressed, self, command, ungated and paused-company messages fall throu
   company.autoContinue = true
   company.paused = true
   await handler({ message: message({ key: 'lark:cli_a|om_p3' }) }, next)
-  assert.equal(prompts.length, 0)
+  assert.equal(prompts.length, 1, 'other bots and inactive company messages never auto-wake a partner')
   assert.equal(nextCalls, 7)
 })
 
@@ -143,4 +148,76 @@ test('router waits for the optional im service when official plugins load later'
   runtime.stop()
   assert.equal(runtime.status().listening, false)
   assert.equal(listener, undefined)
+})
+
+test('each role bot wakes its own session, partner judges unaddressed humans, and shared group observations are deduplicated', async t => {
+  const root = temp(t)
+  const dir = path.join(root, 'role-company')
+  const bindingsPath = path.join(root, 'bindings.json')
+  let data = bindBot(emptyBindings(), dir, { botId: 'bot-partner', satoriId: 'lark:cli_p', label: '公司 · 业务合伙人' }).data
+  data = bindRoleBot(data, dir, 'pos-marketing', { botId: 'bot-marketing', satoriId: 'lark:cli_m', label: '公司 · 营销获客' }).data
+  data = setBotRoute(data, dir, true).data
+  saveBindings(data, bindingsPath)
+  const company = { name: '公司 A', autoContinue: true, partner: { sessionId: 'session-p' }, positions: [{ id: 'pos-marketing', name: '营销获客', sessionId: 'session-m' }] }
+  const bots = {
+    'bot-partner': { id: 'bot-partner', satoriId: 'lark:cli_p', label: '公司 · 业务合伙人' },
+    'bot-marketing': { id: 'bot-marketing', satoriId: 'lark:cli_m', label: '公司 · 营销获客' },
+  }
+  const prompts = []
+  let handler
+  const ctx = {
+    get(key) {
+      if (key === 'im') return {}
+      if (key === 'imConnector') return { get: id => bots[id] }
+      if (key === 'sessionController') return { prompt: async request => { prompts.push(request); return { accepted: true } } }
+      return undefined
+    },
+    on(name, fn) { assert.equal(name, 'im/message'); handler = fn; return () => {} },
+    logger: { info() {}, warn() {} },
+  }
+  const runtime = createOfficialImRuntime(ctx, { bindingsPath, readCompanyAt: () => company })
+  runtime.start()
+  let nextCalls = 0
+  const next = async () => { nextCalls++; return { kind: 'ignored' } }
+  const roleMessage = message({
+    key: 'lark:cli_m|om_role1', addressed: true, text: '营销获客请看一下投放数据',
+    chat: { key: 'lark:cli_m|oc_team', bot: 'lark:cli_m', ref: { id: 'oc_team', type: 'group' } },
+  })
+  const routed = await handler({ message: roleMessage }, next)
+  assert.deepEqual(routed, { kind: 'handled', by: 'agent-company', sessions: ['session-m'] })
+  assert.equal(prompts.at(-1).sessionId, 'session-m')
+  assert.match(prompts.at(-1).content[0].text, /营销获客/)
+  assert.match(prompts.at(-1).content[0].text, /明确 @ 了/)
+
+  const positionSaw = message({
+    key: 'lark:cli_m|om_shared', addressed: false, text: '这个页面转化哪里出问题了？',
+    chat: { key: 'lark:cli_m|oc_team', bot: 'lark:cli_m', ref: { id: 'oc_team', type: 'group' } },
+  })
+  await handler({ message: positionSaw }, next)
+  assert.equal(prompts.length, 1, 'unaddressed position bot only records, never replies')
+  const partnerSaw = message({
+    key: 'lark:cli_p|om_shared', addressed: false, text: '这个页面转化哪里出问题了？',
+    chat: { key: 'lark:cli_p|oc_team', bot: 'lark:cli_p', ref: { id: 'oc_team', type: 'group' } },
+  })
+  const partnerRouted = await handler({ message: partnerSaw }, next)
+  assert.deepEqual(partnerRouted, { kind: 'handled', by: 'agent-company', sessions: ['session-p'] })
+  assert.equal(prompts.length, 2)
+  const partnerPrompt = prompts.at(-1).content[0].text
+  assert.match(partnerPrompt, /未 @ 你的讨论/)
+  assert.match(partnerPrompt, /mentionRoles/)
+  assert.match(partnerPrompt, /这个页面转化哪里出问题了/)
+  assert.match(partnerPrompt, /最近飞书群记录/)
+  const otherBot = message({
+    key: 'lark:cli_p|om_botreply', addressed: false, sender: { id: 'ou_other_bot', name: '另一个机器人', self: false, isBot: true },
+    text: '这是另一个机器人的回复',
+    chat: { key: 'lark:cli_p|oc_team', bot: 'lark:cli_p', ref: { id: 'oc_team', type: 'group' } },
+  })
+  await handler({ message: otherBot }, next)
+  assert.equal(prompts.length, 2, 'bot-authored observations never auto-wake the partner')
+  const log = recentGroupMessages(dir, { chatId: 'oc_team', limit: 20 })
+  assert.equal(log.filter(item => item.id === 'om_shared').length, 1, 'the same human message delivered to several bots is recorded once')
+  assert.equal(log.find(item => item.id === 'om_shared').text, '这个页面转化哪里出问题了？')
+  assert.match(groupLogBrief(dir, { chatId: 'oc_team' }), /这个页面转化哪里出问题了/)
+  assert.equal(runtime.status().lastRoute.roleId, 'partner')
+  runtime.stop()
 })

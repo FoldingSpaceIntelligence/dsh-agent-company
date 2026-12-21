@@ -1,7 +1,14 @@
-# v1.51.0 设计：团队、效率部、Agent Context Hub
+# v1.52.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
 
+## 角色专属机器人与共享群协作（v1.52.0）
+
+- 单公司单机器人无法表达组织内多个岗位。保留 record.bot 作为业务合伙人兼容槽，为新角色在 record.roleBots[roleId] 存各自 bot；load/save 白名单校验 roleId，冲突检测遍历所有公司的全部角色。companyRoleEntries 统一定义 partner/efficiency/positions，机器人名称默认公司名+角色名。
+- startFeishuBotProvision 接收 roleId，仅当该角色未绑定时创建，扫码完成后 bindRoleBot；允许其他角色已在实时路由时新增缺失机器人，因为新 bot 身份不会改投旧消息。删除接口 feishu_bot_delete 按 roleId 调官方 remove 并 unbindRoleBot，只有最后一个 bot 删除才撤销 route。状态返回 roles[]（派生状态/检查/access/会话），旧 bot 字段保留给历史接口与已有测试。
+- im-routing 根据 message.chat.bot 在 roleBotEntries 中定位 roleId；被 @ 时唤醒 sessionIdForOwner(company, roleId)。未 @ 人类消息每个角色只记录；仅 partner bot 有资格唤醒合伙人判断，系统提示要求不确定时 @ 对应岗位。其他岗位读取共享 groupLog。sender.isBot 的未 @ 消息不再触发合伙人，避免 bot 互回。每条记录按平台 message id 去重，保存在公司 .state/im-group-messages.json（不进公司台账/统一上下文文件/导出）。
+- 合伙人 company_feishu_reply 可传 mentionRoles，服务端读 im.members 群成员中对应 bot 名称生成 <at user_id>；解析失败不发送。岗位机器人发送与通知都根据 roleIdForSession 选择本角色绑定。公司系统提示与上下文加入群协作和人话格式约束；提示中说明当前官方 connector 仅请求 @ 群消息权限，完整未@监听需飞书开发者后台额外授权全量群消息。
+- 运营清理：Context Hub 的独立飞书应用被从统一运营群与旧群移出，既有的公司机器人仍保留原群；插件不修改其他独立机器人或群配置。
 ## 一家公司一个专属机器人：创建即绑定与删除重建（v1.51.0）
 
 - 用户要求流程不再“以换绑处理重置”：未绑定时直接创建并绑定专属机器人，已绑定时不允许重选、更换、单独解绑；想重置只能删除当前机器人后再创建。`client.js` 去掉 `selectedBot` 状态、已有机器人下拉、绑定/更换/解绑按钮；`newBotLabel` 默认公司名并提供名称可辨识提示。`feishu_bot_bind`/`feishu_bot_unbind` 后端保留以兼容旧调用但不再有面板入口。

@@ -1,4 +1,4 @@
-# Agent 公司 v1.51.0
+# Agent 公司 v1.52.0
 
 把一个 DSH 公司变成一个可暂停、可交接、持续运行的并行团队：业务合伙人、效率部合伙人与三个常驻岗位各有独立会话，共用公司目录和台账。侧栏「智能公司」可查看、审批和暂停；详细组织与效率口径见 [DESIGN.md](DESIGN.md)。
 
@@ -33,6 +33,7 @@
 - 其他安装方式（例如 `link:`、npm 或本地 tarball）不能使用内置自动更新时，面板会说明原因，可改用 DSH 插件页或重新从索引安装。更新索引地址可用配置 `updateIndexUrl` 覆盖，超时用 `updateTimeoutMs`（毫秒，默认 12000）；更新结果写入 `~/.dsh/agent-company/update-status.json`（只含版本、时间和脱敏错误信息）。
 - v1.5.1 是完整更新链路的实测版本：在 DSH 0.3.0-rc.1 上从 v1.5.0 的固定提交安装点击「检查更新」→「更新到 v1.5.1」并成功重载。v1.5.0 是首个公开发行版，两版代码路径相同。
 - v1.5.2：仓库与发布索引正式迁到 **FoldingSpace Intelligence** 组织（`https://github.com/FoldingSpaceIntelligence/dsh-agent-company`），默认更新源也改为组织仓库。此前从旧个人仓库安装的 v1.5.1 包名与 Git 来源均不同，不能直接站内升级到本版，需按 README 从组织仓库的索引重新安装一次；此后继续用面板按钮更新。
+- v1.52.0：**角色专属机器人、共享群记录、合伙人未@判断**。`feishu-bindings.js` 新增 roleBots 与 bindRoleBot/unbindRoleBot/roleBotFor/botOwner 并保持 legacy partner bot 兼容；同一机器人跨公司/跨角色冲突。`im-routing.js` 按消息 chat.bot 映射到具体角色会话（sessionIdForOwner），其他岗位只读群记录且仅 @ 回复；未 @ 的人类群消息只交业务合伙人判断，机器人消息不自动唤醒；共享 `im-group-log.js` 去重保存最近消息并汇入 company_context。合伙人 `company_feishu_reply` 支持 mentionRoles，通过官方群成员与角色机器人名称解析真实 @ 提及；岗位回复用自己机器人。面板改为逐角色创建并扫码授权、开通范围、检查就绪与删除重建。provision 可传 roleId、按角色自动命名并自动绑定，默认允许群成员对话。文档说明全量群消息权限限制；Context Hub 从两个运营群移除。新增 roleBots、role routing、ledger dedupe、role reply/mention 与 UI 测试。
 - v1.51.0：**一家公司一个专属机器人；创建即绑定；重置只能删除重建**。前端移除 `selectedBot`、绑定/更换已有机器人下拉、单独解绑等入口；未绑定只显示名称输入与「创建并绑定飞书机器人」，已绑定只显示「检查就绪」和「删除机器人并重新创建」。后端 `feishu_bot_provision_start` 拒绝已有绑定的公司再创建第二个机器人；`feishu_bot_delete` 仅在身份与绑定校验后调用官方 `imConnector.remove`，成功后清绑并清除本公司实时路由，删除失败保留绑定和路由；删除运行中的路由先经用户确认，自动停止旧机器人，之后可重新扫码创建并自动绑定。新建机器人默认 `admitOwner:false`、`access.users=[]`、`writable:true`，创建即允许群成员与它对话，随后可开启实时路由；一个公司只对应一个专属 bot。界面说明同一群多家公司机器人：仅被 @ 的机器人会进入自己公司的流程并用自己的机器人身份回复。
 - v1.50.0：**飞书独立机器人接入向导与群成员交流范围**。`feishuBindingStatus` 增加安全的 access 摘要（audience/usersCount/chatsCount/writable/canRestrictOwner，不返回发送者 ID）；新增 owner-only `feishu_bot_audience` 动作，通过官方 `imConnector.update(id,{access})` 将 `access.users` 设为 []（所有人）或 [bot.owner]（仅创建者），保留 chats/dispatch/writable。前端新增四步接入顺序（共享飞书账号→公司专属机器人→群内交流→实时路由）并高亮下一步；直接显示禁用原因：实时路由开启时就地提供关闭、官方 dsh-im-bundle 不可用给启用和刷新指引；单个可用机器人自动选中；新增交流范围卡与「允许群成员对话 / 改回仅创建者」按钮（扩大到所有人前确认），说明公司直接路由不依赖官方机器人页的 Agent。新增后台权限范围切换/保留其他 access 测试及前端流程、按钮可用性测试。
 - v1.49.0：**效率部无自有在办委托时的空闲退避**。`planWake()` 对 `efficiency` 角色单独判断：若没有任何 `status==='active' && owner==='efficiency'` 的委托，其自动唤醒退避到 3600 秒（即使其他岗位仍在办且公司没有 blocked/open ask）；业务合伙人、其他岗位以及旧的「全公司无 active 且等待老板/外部」退避条件保持不变。给效率部新派委托时仍以 60 秒提前唤醒，并复用/拉前已有的 pending 退避唤醒，不重复创建；岗位完成回报给合伙人的 60 秒拉前也不变。新增回归测试覆盖：他岗在办、效率无自有在办→3600；效率自有在办→900；新委托给效率→60 秒且复用同一 pending wake。全量 149 项测试通过。

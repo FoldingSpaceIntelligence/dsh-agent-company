@@ -246,8 +246,8 @@ test('export/import HTTP round trip keeps the plan, milestones and task dates in
 test('unified context carries Feishu access instructions and keeps login and bot ownership in DSH plugins', async t => {
   const f = fixture(t)
   const output = await f.call('context')
-  for (const phrase of ['飞书接入（统一上下文 → 飞书通信）', 'DSH 官方飞书插件的共享用户授权', '每家公司独立创建和绑定',
-    '扫码创建并自动绑定', '旧全局桥已移除', '官方托管分派', 'company_im_notify(summaryId, chatId, content)']) assert.ok(output.includes(phrase), phrase)
+  for (const phrase of ['飞书接入（统一上下文 → 飞书通信）', 'DSH 官方飞书插件的共享用户授权', '每个岗位各有一个专属',
+    '创建机器人', '飞书全量群消息权限', '旧全局桥已移除', '官方托管分派', 'company_feishu_reply', 'company_im_notify(summaryId, chatId, content)']) assert.ok(output.includes(phrase), phrase)
   assert.equal(output.includes('company_im_setup'), false, 'the removed legacy bridge tool is no longer suggested')
 })
 
@@ -1466,7 +1466,7 @@ test('Feishu route control requires a bound official bot and the removed legacy 
   const f = fixture(t)
   const refused = await f.api({ action: 'feishu_enable' })
   assert.equal(refused.status, 409)
-  assert.match(refused.data.error, /请先为本公司绑定或创建官方机器人/)
+  assert.match(refused.data.error, /至少一个角色绑定或创建官方机器人/)
   assert.equal((await f.api({ action: 'feishu_disable' }, 'guest')).status, 403)
   const paused = fixture(t, { paused: true, autoContinue: true })
   const denied = await paused.api({ action: 'feishu_enable' })
@@ -1781,6 +1781,68 @@ test('each company keeps one dedicated bot: no swap, delete stops the bot and ro
   assert.equal(after.data.bot.botId, 'bot-new2', 'the next created bot is bound automatically')
 })
 
+
+test('role bots are created for one role at a time and auto-bind without touching other role bots', async t => {
+  const f = fixture(t, { positions: [{ id: 'pos-a', sessionId: 'session-role', name: '质检', responsibility: '测评' }] })
+  const file = JSON.parse(fs.readFileSync(f.file, 'utf8'))
+  file.partner.sessionId = 'session-boss1111'
+  fs.writeFileSync(f.file, JSON.stringify(file))
+  const partner = { id: 'bot-partner1', platform: 'lark', label: 'sample', appId: 'cli_partner', satoriId: 'lark:cli_partner', enabled: true, state: { kind: 'running' }, access: { users: [], writable: true } }
+  const roles = new Map([[partner.id, partner]])
+  let request
+  let finish
+  const pending = new Promise(resolve => { finish = resolve })
+  const removed = []
+  f.services.imConnector = {
+    list: async () => [...roles.values()], get: async id => roles.get(id) || null, state: async () => ({ kind: 'running' }),
+    provision: async req => {
+      request = req
+      req.interaction.notify({ message: '扫码授权岗位机器人', url: 'https://open.feishu.cn/page?role=pos-a', code: 'ROLE-CODE', secret: 'never-return' })
+      return pending
+    },
+    remove: async id => { removed.push(id); roles.delete(id) },
+  }
+  await f.api({ action: 'feishu_bot_bind', botId: partner.id })
+  await f.api({ action: 'feishu_enable' })
+  const start = await f.api({ action: 'feishu_bot_provision_start', roleId: 'pos-a' })
+  assert.equal(start.status, 200)
+  assert.equal(start.data.provision.roleId, 'pos-a')
+  assert.equal(start.data.provision.roleName, '质检')
+  assert.equal(start.data.provision.notice.url, 'https://open.feishu.cn/page?role=pos-a')
+  assert.equal(JSON.stringify(start.data).includes('never-return'), false)
+  assert.equal(request.label, 'sample · 质检')
+  assert.equal(request.admitOwner, false)
+  assert.deepEqual(request.access.users, [])
+  assert.equal(start.data.binding.bot.botId, partner.id, 'adding a position bot keeps the partner bot in its own slot')
+  assert.equal(start.data.binding.roles.find(r => r.id === 'pos-a').bound, false, 'pending scan is not bound yet')
+  const positionBot = { id: 'bot-quality1', platform: 'lark', label: 'sample · 质检', appId: 'cli_quality', satoriId: 'lark:cli_quality', enabled: true, state: { kind: 'running' }, access: { users: [], writable: true } }
+  roles.set(positionBot.id, positionBot)
+  finish(positionBot)
+  await new Promise(resolve => setImmediate(resolve))
+  const after = await f.api(null, 'owner', `/company/feishu-bindings?dir=${encodeURIComponent(f.dir)}`)
+  assert.equal(after.data.provision.roleId, 'pos-a')
+  assert.equal(after.data.provision.status, 'done')
+  assert.equal(after.data.bot.botId, partner.id)
+  const quality = after.data.roles.find(r => r.id === 'pos-a')
+  assert.equal(quality.bound, true)
+  assert.equal(quality.botId, positionBot.id)
+  assert.equal(quality.label, 'sample · 质检')
+  assert.equal(after.data.route.enabled, true, 'adding a missing role bot does not interrupt an existing route')
+  const saved = JSON.parse(fs.readFileSync(path.join(f.root, 'feishu-bindings.json'), 'utf8'))
+  const record = Object.values(saved.companies)[0]
+  assert.equal(record.bot.botId, partner.id)
+  assert.equal(record.roleBots['pos-a'].botId, positionBot.id)
+  const duplicate = await f.api({ action: 'feishu_bot_provision_start', roleId: 'pos-a' })
+  assert.equal(duplicate.status, 409)
+  assert.match(duplicate.data.error, /已经有机器人/)
+  const deleted = await f.api({ action: 'feishu_bot_delete', roleId: 'pos-a' })
+  assert.equal(deleted.status, 200)
+  assert.equal(deleted.data.roles.find(r => r.id === 'pos-a').bound, false)
+  assert.equal(deleted.data.bot.botId, partner.id, 'deleting one role leaves the partner bot bound')
+  assert.equal(deleted.data.route.enabled, true, 'other role bots keep routing on')
+  assert.deepEqual(removed, [positionBot.id])
+})
+
 test('a failed official bot removal leaves the company binding and route untouched', async t => {
   const f = fixture(t)
   const bot = { id: 'bot-fail', platform: 'lark', label: 'sample 专属机器人', appId: 'cli_fail', satoriId: 'lark:cli_fail', enabled: true, access: { chats: [], users: [], writable: true } }
@@ -1894,6 +1956,43 @@ test('company_feishu_reply sends only through the enabled company bot and quotes
   f.services.im.chat = async key => ({ bot: bot.satoriId, key })
   f.services.im.send = async () => ({ status: 'failed', error: 'permission denied' })
   await assert.rejects(f.call('feishu_reply', { chat: 'lark:cli_replyapp|oc_allowed', text: '不应声称成功' }, 'session-boss', f.dir), /未确认/)
+})
+
+test('role replies use their own bot and the partner can truly mention a role bot in a group reply', async t => {
+  const f = fixture(t, { positions: [{ id: 'pos-a', sessionId: 'session-role', name: '质检', responsibility: '测评' }] })
+  const initial = JSON.parse(fs.readFileSync(f.file, 'utf8'))
+  initial.partner.sessionId = 'session-boss'
+  fs.writeFileSync(f.file, JSON.stringify(initial))
+  const partnerBot = { id: 'bot-partnerreply', platform: 'lark', label: 'sample', appId: 'cli_partnerreply', satoriId: 'lark:cli_partnerreply', enabled: true }
+  const roleBot = { id: 'bot-rolereply', platform: 'lark', label: 'sample · 质检', appId: 'cli_rolereply', satoriId: 'lark:cli_rolereply', enabled: true }
+  const bots = new Map([[partnerBot.id, partnerBot]])
+  let finish
+  const pending = new Promise(resolve => { finish = resolve })
+  f.services.imConnector = {
+    list: async () => [...bots.values()], get: async id => bots.get(id) || null, state: async () => ({ kind: 'running' }),
+    provision: async () => pending,
+  }
+  await f.api({ action: 'feishu_bot_bind', botId: partnerBot.id })
+  assert.equal((await f.api({ action: 'feishu_bot_provision_start', roleId: 'pos-a' })).status, 200)
+  bots.set(roleBot.id, roleBot)
+  finish(roleBot)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal((await f.api({ action: 'feishu_enable' })).status, 200)
+  const sent = []
+  f.services.im = {
+    chat: async key => ({ bot: key.split('|')[0], key }),
+    send: async (chat, content, options) => { sent.push({ chat, content, options }); return { status: 'confirmed' } },
+    members: async () => ({ data: [{ id: 'ou_quality_bot', name: 'sample · 质检' }, { id: 'ou_person', name: '同事' }] }),
+  }
+  const roleReply = await f.call('feishu_reply', { chat: `${roleBot.satoriId}|oc_group`, message: `${roleBot.satoriId}|om_1`, text: '投放数据我已看到，正在核查来源。' }, 'session-role', f.dir)
+  assert.match(roleReply, /sample · 质检.*confirmed/)
+  assert.equal(sent.at(-1).chat, `${roleBot.satoriId}|oc_group`, 'a position replies through its own bot, not the partner bot')
+  assert.equal(sent.at(-1).content.attrs.content, '投放数据我已看到，正在核查来源。')
+  const partnerReply = await f.call('feishu_reply', { chat: `${partnerBot.satoriId}|oc_group`, text: '这个投放问题请质检回复；其他岗位先不动。', mentionRoles: ['pos-a'] }, 'session-boss', f.dir)
+  assert.match(partnerReply, /sample.*confirmed.*@/)
+  assert.equal(sent.at(-1).chat, `${partnerBot.satoriId}|oc_group`)
+  assert.match(sent.at(-1).content.attrs.content, /^<at user_id="ou_quality_bot">sample · 质检<\/at>\n这个投放问题请质检回复/)
+  await assert.rejects(f.call('feishu_reply', { chat: `${roleBot.satoriId}|oc_group`, text: '岗位不能 @ 别的岗位。', mentionRoles: ['partner'] }, 'session-role', f.dir), /只有业务合伙人可以 @/)
 })
 
 function twoCompanyFeishuFixture(t, authReady = true) {
