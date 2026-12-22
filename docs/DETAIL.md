@@ -1,4 +1,4 @@
-# Agent 公司 v1.55.1
+# Agent 公司 v1.55.2
 
 把一个 DSH 公司变成一个可暂停、可交接、持续运行的并行团队：业务合伙人、效率部合伙人与三个常驻岗位各有独立会话，共用公司目录和台账。侧栏「智能公司」可查看、审批和暂停；详细组织与效率口径见 [DESIGN.md](DESIGN.md)。
 
@@ -35,6 +35,7 @@
 - v1.5.2：仓库与发布索引正式迁到 **FoldingSpace Intelligence** 组织（`https://github.com/FoldingSpaceIntelligence/dsh-agent-company`），默认更新源也改为组织仓库。此前从旧个人仓库安装的 v1.5.1 包名与 Git 来源均不同，不能直接站内升级到本版，需按 README 从组织仓库的索引重新安装一次；此后继续用面板按钮更新。
 - v1.52.2：**修正 v1.52.1 的启动恢复检测**。HMR 会为插件模块创建隔离上下文，进程内 Set 标记不能跨重载保留；现改为插件加载后核对活跃公司任务：若某自动运行公司已有至少一个由本插件管理的续跑/唤醒任务，则为缺任务的成员调用正常 `armAutoWake` 补排。已有任务不重复、暂停/交接或尚无任何公司任务的未启动公司不改动。新增回归测试旧代码失败、新代码通过；全量 158 项通过、发布到官方索引并实测恢复成员调度。
 - v1.52.1：**修复插件热重载窗口造成的成员会话工具与续跑同时丢失（已被 v1.52.2 替代）**。DSH 更新插件短暂卸载旧插件时启动的轮次可能只有 37 个通用工具（无 20 个 `company_*` 与 2 个 workspace 工具），`company-operating` 被标记 retired；若该轮在插件重新加载前结束，旧 `turn/end` 监听已卸载，不补排下一轮，会话就停在无工具且无唤醒。v1.52.1 尝试用进程内加载标记识别重载，但 HMR 隔离上下文使标记不保留，因此未能补排；保留为历史记录。
+- v1.55.2：修正左上角logo偏小：恢复完整横版FoldingSpace logo，以最小侧栏宽度264px可用品牌区约204px为约束设置188px安全宽度（max-width:100%），展开态隐藏重复的独立图形标；收起态仍显示图形标。
 - v1.55.1：优化全局左上角品牌：FoldingSpace 使用独立图形符号 + 空间折叠/FOLDINGSPACE 字标，避免横版 logo 中的图形与 brand.mark 槽重复；保留自定义上传主题的完整 logo 与派生色块。
 - v1.55.0：**全 DeepSeek Harness 全局主题与左上角品牌替换**。接入官方 ctx.get('theme').overrideTokens 全局层，由调色板派生 light/dark 两套 14 个 alias tokens；设置弹窗选择默认释放 token layer，主题选择应用/切换；支持系统/手动浅深模式。通过 ctx.slots.inject/register priority -1 替换 sidebar.brand.mark 与 sidebar.brand.name 为裁出的 FoldingSpace mark / 横版 logo（自定义上传用 dataURL），useTheme revision 订阅使主题切换即刷新；默认时 dispose 两层自动回原厂品牌。删除仅作用于 .ac-page 的局部品牌皮肤与 header 内 logo，修订全局说明文案；新增/更新全局 token、品牌 slot、恢复默认、本地持久化测试，158/158通过。
 - v1.54.1：修正设置弹窗右上角关闭按钮的可见文案为「关闭设置」，与无障碍标签保持一致；其余同 v1.54.0。

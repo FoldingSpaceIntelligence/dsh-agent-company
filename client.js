@@ -104,12 +104,12 @@ window.__ModuleLoader__.load({
       if (typeof useTheme === 'function') useTheme(snapshot => snapshot.revision)
       const theme = readBrandTheme()
       if (!theme.logo) return null
+      const edge = Math.max(16, Number(size) || 24)
       if (theme.id === 'foldingspace') {
-        return h('span', { className: 'ac-global-brand-mark', style: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: `${Math.max(16, Number(size) || 24)}px`, height: `${Math.max(16, Number(size) || 24)}px`, flex: 'none' } },
+        return h('span', { className: 'ac-global-brand-mark', style: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: `${edge}px`, height: `${edge}px`, flex: 'none' } },
           h('img', { src: FOLDINGSPACE_MARK, alt: '', draggable: false, style: { display: 'block', width: '100%', height: '100%', objectFit: 'contain' } }))
       }
       const palette = theme.palette || BRAND_THEME_PRESETS.foldingspace.palette
-      const edge = Math.max(16, Number(size) || 24)
       return h('span', { className: 'ac-global-brand-mark', 'aria-hidden': 'true', style: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: `${edge}px`, height: `${edge}px`, flex: 'none', borderRadius: '7px', background: `linear-gradient(135deg, ${palette.brand}, ${palette.mint})`, boxShadow: 'inset 0 0 0 1px rgba(0,0,0,.08)' } },
         h('span', { style: { width: '8px', height: '8px', borderRadius: '50%', background: '#fff', opacity: '.9' } }))
     }
@@ -117,14 +117,16 @@ window.__ModuleLoader__.load({
       if (typeof useTheme === 'function') useTheme(snapshot => snapshot.revision)
       const theme = readBrandTheme()
       if (!theme.logo) return null
-      if (theme.id === 'foldingspace') {
-        return h('span', { className: 'ac-global-brand-name', 'aria-label': 'FoldingSpace 空间折叠', style: { display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', minWidth: 0, maxWidth: '100%', height: '24px', lineHeight: 1, color: 'var(--dsw-alias-label-primary)' } },
-          h('b', { style: { fontSize: '17px', fontWeight: 800, letterSpacing: '.14em', whiteSpace: 'nowrap' } }, '空间折叠'),
-          h('span', { style: { marginTop: '2px', fontSize: '7px', fontWeight: 600, letterSpacing: '.24em', whiteSpace: 'nowrap', opacity: '.78' } }, 'FOLDINGSPACE'))
-      }
-      return h('span', { className: 'ac-global-brand-name', style: { display: 'inline-flex', alignItems: 'center', maxWidth: '100%', minWidth: 0 } },
-        h('img', { className: 'ac-global-brand-logo', src: theme.logo, alt: theme.name || 'Brand theme', draggable: false,
-          style: { display: 'block', width: 'auto', height: '24px', maxWidth: '165px', boxSizing: 'border-box', padding: '2px 5px', borderRadius: '6px', background: '#fff', objectFit: 'contain' } }))
+      // DSH allows 264px as the minimum expanded sidebar width. Its brand row
+      // keeps about 204px after paddings and the sidebar toggle; 188px leaves
+      // room for the row gap and renders the full horizontal logo at its ratio.
+      const maxLogoWidth = '188px'
+      return h('span', { className: 'ac-global-brand-name', style: { display: 'inline-flex', alignItems: 'center', width: maxLogoWidth, maxWidth: '100%', minWidth: 0 } },
+        // The mark slot is also used inside the expanded brand row. Hide only
+        // that duplicate while this name is mounted; the collapsed rail keeps it.
+        h('style', null, '[class*="brandIdentity"] .ac-global-brand-mark { display:none !important; }'),
+        h('img', { className: 'ac-global-brand-logo', src: theme.logo, alt: theme.id === 'foldingspace' ? 'FoldingSpace 空间折叠' : theme.name || 'Brand theme', draggable: false,
+          style: { display: 'block', width: '100%', height: 'auto', maxWidth: maxLogoWidth, maxHeight: '44px', boxSizing: 'border-box', padding: theme.id === 'foldingspace' ? '0' : '3px 5px', borderRadius: theme.id === 'foldingspace' ? '0' : '7px', background: theme.id === 'foldingspace' ? 'transparent' : '#fff', objectFit: 'contain' } }))
     }
     function rgbHue(r, g, b) {
       const max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min
@@ -1701,7 +1703,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.55.1'
+    const clientVersion='1.55.2'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'

@@ -64,9 +64,14 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   const globalMarkTree = nodes(slots['sidebar.brand.mark']({ size: 24, useTheme: selector => selector({ revision: themeOverride ? 1 : 0 }) }))
   assert.ok(globalMarkTree.some(node => node.tag === 'img' && /^data:image\/png;base64,/.test(node.props.src)), 'collapsed global rail uses the embedded FoldingSpace symbol')
   const globalNameTree = nodes(slots['sidebar.brand.name']({ useTheme: selector => selector({ revision: 1 }) }))
-  const globalBrandWords = textOf(globalNameTree)
-  assert.ok(globalBrandWords.includes('空间折叠') && globalBrandWords.includes('FOLDINGSPACE'), 'expanded global sidebar pairs the symbol with the FoldingSpace wordmark without duplicating the logo art')
-  assert.equal(globalNameTree.some(node => node.tag === 'img'), false, 'FoldingSpace top-left uses symbol slot plus typeset wordmark, not a second embedded logo')
+  const globalBrandLogo = globalNameTree.find(node => node.tag === 'img' && hasClass(node, 'ac-global-brand-logo'))
+  assert.ok(globalBrandLogo && /^data:image\/png;base64,/.test(globalBrandLogo.props.src), 'expanded global sidebar shows the complete embedded horizontal FoldingSpace logo')
+  assert.equal(globalBrandLogo.props.style.width, '100%', 'the full logo scales to its available container width')
+  const nameWrapper = globalNameTree.find(node => node.tag === 'span' && hasClass(node, 'ac-global-brand-name'))
+  assert.equal(nameWrapper.props.style.width, '188px', 'logo uses the max safe width for the 264px minimum sidebar')
+  assert.equal(nameWrapper.props.style.maxWidth, '100%')
+  const duplicateMarkStyle = globalNameTree.find(node => node.tag === 'style')
+  assert.ok(duplicateMarkStyle && duplicateMarkStyle.children.join('').includes('brandIdentity') && duplicateMarkStyle.children.join('').includes('display:none'), 'expanded row hides the separate collapsed-rail mark so the logo art is not duplicated')
   const board = mode => {
     view = mode
     const page = slots.main({ t, openSession() {}, startPosition() {} })
