@@ -64,9 +64,9 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   const globalMarkTree = nodes(slots['sidebar.brand.mark']({ size: 24, useTheme: selector => selector({ revision: themeOverride ? 1 : 0 }) }))
   assert.ok(globalMarkTree.some(node => node.tag === 'img' && /^data:image\/png;base64,/.test(node.props.src)), 'collapsed global rail uses the embedded FoldingSpace symbol')
   const globalNameTree = nodes(slots['sidebar.brand.name']({ useTheme: selector => selector({ revision: 1 }) }))
-  const globalBrandLogo = globalNameTree.find(node => node.tag === 'img' && hasClass(node, 'ac-global-brand-logo'))
-  assert.ok(globalBrandLogo && /^data:image\/png;base64,/.test(globalBrandLogo.props.src), 'expanded global sidebar uses the embedded FoldingSpace horizontal logo')
-  assert.match(globalBrandLogo.props.alt, /FoldingSpace/)
+  const globalBrandWords = textOf(globalNameTree)
+  assert.ok(globalBrandWords.includes('空间折叠') && globalBrandWords.includes('FOLDINGSPACE'), 'expanded global sidebar pairs the symbol with the FoldingSpace wordmark without duplicating the logo art')
+  assert.equal(globalNameTree.some(node => node.tag === 'img'), false, 'FoldingSpace top-left uses symbol slot plus typeset wordmark, not a second embedded logo')
   const board = mode => {
     view = mode
     const page = slots.main({ t, openSession() {}, startPosition() {} })
