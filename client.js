@@ -116,17 +116,61 @@ window.__ModuleLoader__.load({
     function GlobalBrandName({ useTheme }) {
       if (typeof useTheme === 'function') useTheme(snapshot => snapshot.revision)
       const theme = readBrandTheme()
+      const initialAspect = theme.id === 'foldingspace' ? 772 / 142 : 0
+      const [logoAspect, setLogoAspect] = React.useState(initialAspect)
+      const [fitWidth, setFitWidth] = React.useState(188)
+      const logoRef = React.useRef(null)
+      React.useEffect(() => {
+        const node = logoRef.current
+        if (!node || typeof node.parentElement === 'undefined') return undefined
+        let identity = node
+        while (identity && !(typeof identity.className === 'string' && identity.className.includes('brandIdentity'))) identity = identity.parentElement
+        const container = identity?.parentElement || node.parentElement
+        if (!container) return undefined
+        const measure = () => {
+          const styles = typeof getComputedStyle === 'function' ? getComputedStyle(container) : null
+          const horizontalChrome = (parseFloat(styles?.paddingLeft) || 0) + (parseFloat(styles?.paddingRight) || 0)
+          const availableWidth = Math.max(48, Number(container.clientWidth || 0) - horizontalChrome - 2)
+          const maxLogoHeight = 38
+          const maxWidth = Math.min(188, availableWidth)
+          const aspect = logoAspect > 0 ? logoAspect : 1
+          let width = maxWidth
+          let height = width / aspect
+          if (height > maxLogoHeight) { height = maxLogoHeight; width = height * aspect }
+          const next = Math.max(32, Math.floor(width))
+          setFitWidth(previous => previous === next ? previous : next)
+        }
+        measure()
+        let observer = null
+        if (typeof globalThis.ResizeObserver === 'function') {
+          observer = new globalThis.ResizeObserver(measure)
+          observer.observe(container)
+        } else if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+          window.addEventListener('resize', measure)
+        }
+        return () => {
+          observer?.disconnect()
+          if (!observer && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') window.removeEventListener('resize', measure)
+        }
+      }, [theme.id, theme.logo, logoAspect])
       if (!theme.logo) return null
-      // DSH allows 264px as the minimum expanded sidebar width. Its brand row
-      // keeps about 204px after paddings and the sidebar toggle; 188px leaves
-      // room for the row gap and renders the full horizontal logo at its ratio.
-      const maxLogoWidth = '188px'
-      return h('span', { className: 'ac-global-brand-name', style: { display: 'inline-flex', alignItems: 'center', width: maxLogoWidth, maxWidth: '100%', minWidth: 0 } },
+      const aspect = logoAspect > 0 ? logoAspect : initialAspect || 1
+      const fitHeight = Math.min(38, Math.floor(fitWidth / aspect))
+      // DSH allows 264px as the minimum expanded sidebar width. The resize
+      // observer measures the real brand slot instead of assuming its width:
+      // choose the largest box that fits both available width and height while
+      // preserving the logo's native aspect ratio (never crop).
+      return h('span', { className: 'ac-global-brand-name', style: { display: 'inline-flex', alignItems: 'center', width: `${fitWidth}px`, maxWidth: '100%', minWidth: 0, flex: 'none' } },
         // The mark slot is also used inside the expanded brand row. Hide only
         // that duplicate while this name is mounted; the collapsed rail keeps it.
         h('style', null, '[class*="brandIdentity"] .ac-global-brand-mark { display:none !important; }'),
-        h('img', { className: 'ac-global-brand-logo', src: theme.logo, alt: theme.id === 'foldingspace' ? 'FoldingSpace 空间折叠' : theme.name || 'Brand theme', draggable: false,
-          style: { display: 'block', width: '100%', height: 'auto', maxWidth: maxLogoWidth, maxHeight: '44px', boxSizing: 'border-box', padding: theme.id === 'foldingspace' ? '0' : '3px 5px', borderRadius: theme.id === 'foldingspace' ? '0' : '7px', background: theme.id === 'foldingspace' ? 'transparent' : '#fff', objectFit: 'contain' } }))
+        h('img', { ref: logoRef, className: 'ac-global-brand-logo', src: theme.logo, alt: theme.id === 'foldingspace' ? 'FoldingSpace 空间折叠' : theme.name || 'Brand theme', draggable: false,
+          onLoad: event => {
+            const image = event?.currentTarget
+            const width = Number(image?.naturalWidth) || 0, height = Number(image?.naturalHeight) || 0
+            if (width > 0 && height > 0) setLogoAspect(width / height)
+          },
+          style: { display: 'block', width: `${fitWidth}px`, height: `${fitHeight}px`, maxWidth: '100%', boxSizing: 'border-box', padding: theme.id === 'foldingspace' ? '0' : '3px 5px', borderRadius: theme.id === 'foldingspace' ? '0' : '7px', background: theme.id === 'foldingspace' ? 'transparent' : '#fff', objectFit: 'contain', objectPosition: 'left center' } }))
     }
     function rgbHue(r, g, b) {
       const max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min
@@ -1703,7 +1747,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.55.2'
+    const clientVersion='1.55.3'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'

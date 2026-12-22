@@ -1,4 +1,4 @@
-# v1.55.2 设计：团队、效率部、Agent Context Hub
+# v1.55.3 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
 
@@ -9,7 +9,11 @@
 - 边界：仅补排缺少唤醒的成员，不改写会话、不改工具/模型、不重建岗位、不暂停公司，也不影响其他公司；已有任务不会叠重复。它只发生在插件就绪时，不把改版号/发版当作恢复动作，也不自动升级插件。
 - 验证：回归测试 `startup reconciliation restores member wakes missing from an already-running company` 预置已运行公司的 boss 现有任务，断言缺失的 role/efficiency 分别补排 900/3600 秒、普通成员提示为自动续跑，boss 原任务保持 600 秒；随后各自 turn/end 不新增重复任务。旧实现只会留下 boss 一条、断言失败；修复后通过；全量 158 项。
 
-## 左上角完整横版logo适配最小侧栏（v1.55.2）
+## 左上角logo按实际宽高自动contain（v1.55.3）
+
+- 固定188px在真正最小容器仍被父级overflow hidden裁一点。GlobalBrandName改用useRef+useEffect+ResizeObserver读取最近brandIdentity的父容器clientWidth和padding，同时根据img naturalWidth/naturalHeight计算宽高比，尺寸为同时满足可用宽度188px上限和38px高度上限的最大等比框；图片width/height由测量值驱动、objectFit contain、objectPosition left center；容器变化触发重算，窗口展开再放大回188px。
+- 测试模拟150px父宽，测后宽148px、高27px且objectFit contain，不再靠猜测；158/158通过。
+
 
 - 用户指出v1.55.1小图形标+手排字标使logo偏小。DSH布局常量 SIDEBAR_MIN=264px，侧栏根左右各8px -> 内容248；logoRow左padding8、gap8、toggle28，得到品牌flex可用约204px（Windows标题栏再扣8仍约196px）。取logo最大安全宽188px并配 max-width:100%，高度auto，完整772x142横版logo等比显示约34.6px高；<style>仅在展开态GlobalBrandName挂载时隐藏重复的brand.mark（注意不要影响收起rail的mark），收起态继续显示图形符号。custom主题完整上传logo同样使用该188px响应式宽度；品牌行无白色背景plate for foldingspace。
 - 测试更新为完整img data URL、width100%、wrapper188px/maxWidth100%、重复mark隐藏；158/158通过。
