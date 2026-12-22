@@ -314,7 +314,8 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   const feishuPanel = find(contextRoot, 'FeishuPanel')
   assert.ok(feishuPanel, 'Feishu communications tab is the default visible panel')
   const feishuText = textOf(feishuPanel.tag(feishuPanel.props))
-  assert.ok(feishuText.includes('公司飞书通信') && feishuText.includes('登录 / 重新授权飞书') && feishuText.includes('刷新状态') && feishuText.includes('开启实时路由'), 'Feishu tab contains in-panel sign-in, refresh and per-company routing controls')
+  assert.ok(feishuText.includes('登录 / 重新授权飞书') && feishuText.includes('刷新状态'), 'Feishu tab contains in-panel sign-in and refresh controls before bindings load')
+  assert.ok(!feishuText.includes('公司飞书通信') && !feishuText.includes('官方长连接'), 'the redundant lower Feishu summary is removed')
   assert.ok(feishuText.includes('统一管理本公司的飞书通信') && feishuText.includes('角色专属机器人') && feishuText.includes('每个角色一个机器人'), 'Feishu tab explains shared account and role-specific bots')
   assert.equal(feishuText.includes('旧版全局实时桥'), false, 'the removed legacy global bridge no longer appears in the panel')
   assert.equal(feishuText.includes('im.route'), false, 'status cards show translated labels, never raw locale keys')
@@ -356,6 +357,14 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   }
   let locked = renderFeishu(lockedBindings), lockedText = textOf(locked)
   for (const phrase of ['接入顺序', '共享飞书账号', '角色专属机器人', '群内交流', '实时路由', '下一步：角色专属机器人', '1/2 个角色机器人', '角色专属机器人', '业务合伙人', '营销获客', '仅创建者可对话', '允许群成员对话', '删除并重建', '创建机器人']) assert.ok(lockedText.includes(phrase), phrase)
+  const routeStep = locked.find(node => node.tag === 'li' && hasClass(node, 'ac-im-flow-step') && textOf(node).includes('实时路由'))
+  const routeButtons = locked.filter(node => node.tag === 'button' && ['开启实时路由', '关闭实时路由'].includes(textOf(node).trim()))
+  assert.equal(routeButtons.length, 1, 'the route action has exactly one entry point')
+  assert.ok(routeStep && nodes(routeStep).includes(routeButtons[0]), 'the route action is located in step four, not below the bindings')
+  assert.equal(textOf(routeButtons[0]).trim(), '关闭实时路由')
+  assert.equal(routeButtons[0].props.disabled, false, 'enabled routing can still be turned off when another role is not ready')
+  assert.equal(locked.filter(node => node.tag === 'button' && textOf(node).trim() === '刷新状态').length, 1, 'only the top refresh action remains')
+  assert.equal(locked.filter(node => hasClass(node, 'ac-im-status')).length, 1, 'only the account-and-roles cards remain')
   assert.ok(lockedText.includes('MuningRing · •••• · 仅创建者可对话') || lockedText.includes('MuningRing'), 'role card shows the bot identity')
   assert.ok(!locked.some(node => node.tag === 'button' && ['绑定机器人', '更换机器人', '解绑机器人'].includes(textOf(node).trim())), 'no manual bind, swap, or unbind controls remain')
   const confirmSaved = globalThis.window.confirm
@@ -396,6 +405,8 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
     availableBots: [{ ...runningBot, id: 'bot-reusable', label: '可复用机器人', boundCompany: null }],
   }
   const reusable = renderFeishu(reusableBindings)
+  const blockedRoute = reusable.find(node => node.tag === 'button' && textOf(node).trim() === '开启实时路由')
+  assert.ok(blockedRoute?.props.disabled && blockedRoute.props.title, 'route activation stays blocked with a clear reason until a role is ready')
   const createButtons = reusable.filter(node => node.tag === 'button' && textOf(node).trim() === '创建机器人')
   assert.equal(createButtons.length, 2, 'every missing role has its own create control')
   assert.ok(createButtons.every(button => button.props.disabled === false), 'create is actionable with automatic role-specific names')
@@ -412,6 +423,28 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   assert.equal(unavailableCreates.length, 2)
   assert.ok(unavailableCreates.every(button => button.props.disabled === true))
   assert.ok(!unavailable.some(node => node.tag === 'button' && ['绑定机器人', '更换机器人', '解绑机器人'].includes(textOf(node).trim())))
+  const readyBindings = { ...lockedBindings, route: { enabled: false }, roles: [partnerRole], access: { audience: 'everyone' } }
+  const ready = renderFeishu(readyBindings)
+  const enableRoute = ready.find(node => node.tag === 'button' && textOf(node).trim() === '开启实时路由')
+  assert.ok(enableRoute && !enableRoute.props.disabled, 'the step-four route action can enable routing when the company and bot are ready')
+  const routeCalls = []
+  const previousFetch = globalThis.fetch
+  globalThis.fetch = async (url, options) => {
+    routeCalls.push({ url, body: options?.body ? JSON.parse(options.body) : null })
+    return { ok: true, status: 200, json: async () => ({ ok: true }) }
+  }
+  try {
+    enableRoute.props.onClick()
+    await new Promise(resolve => setImmediate(resolve))
+    routeButtons[0].props.onClick()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(routeCalls.map(call => call.body), [
+      { action: 'feishu_enable', dir: company.dir },
+      { action: 'feishu_disable', dir: company.dir },
+    ], 'the relocated button keeps both existing route operations')
+  } finally {
+    globalThis.fetch = previousFetch
+  }
   const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   const store = new Map()
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)) } })

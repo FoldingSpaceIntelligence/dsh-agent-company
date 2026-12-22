@@ -1457,6 +1457,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
 .ac-im-flow-step.done .ac-im-flow-mark { color:#fff; background:var(--dsw-alias-state-success-primary) }
 .ac-im-flow-step.next .ac-im-flow-mark { color:#fff; background:var(--dsw-alias-brand-primary) }
 .ac-im-flow-step .ac-row-sub { margin-top:0; font-size:11.5px; line-height:1.45 }
+.ac-im-flow-step .ac-im-actions { margin-top:8px }
 .ac-im-audience { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; margin-top:10px; padding:9px 10px; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background:var(--dsw-alias-bg-base) }
 .ac-im-audience > div:first-child { flex:1; min-width:180px }
 .ac-im-audience b { font-size:12px }
@@ -1749,7 +1750,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.55.4'
+    const clientVersion='1.55.5'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -2408,7 +2409,6 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const loginWaiting = Boolean(loginOperation) || awaitingLogin
       const inboundLine = !boundBot.bound || routeEnabled ? '' : !b.inbound?.configured ? t('im.bind.inboundOff')
           : b.inbound.cwdMatches ? t('im.bind.inboundOn').replace('{count}', String(b.inbound.allowedChatCount || 0)) : t('im.bind.inboundWrongCwd')
-      const statusCard = (label, value) => h('div', { className: 'ac-im-status-card' }, h('b', null, label), h('div', { className: 'ac-row-sub' }, value))
       const directory = info?.directory
       const modeLabel = value => ['bot', 'user_branded', 'observe_only'].includes(value) ? t(`im.mode.${value}`) : value
       const directoryBlock = directory && h('section', { className: 'ac-im-directory', 'aria-label': t('im.directory') },
@@ -2430,7 +2430,12 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           h('div', { className: 'ac-im-flow-title' },
             h('span', { className: 'ac-im-flow-mark', 'aria-hidden': 'true' }, step.done ? '✓' : String(index + 1)),
             h('b', null, step.title)),
-          h('div', { className: 'ac-row-sub' }, step.detail))))),
+          h('div', { className: 'ac-row-sub' }, step.detail),
+          step.key === 'route' && h('div', { className: 'ac-im-actions' },
+            h('button', { type: 'button', className: 'ac-btn' + (routeEnabled ? '' : ' primary'), onClick: toggleOfficialRoute,
+              disabled: !!busy || !!bindingBusy || (!routeEnabled && routeBlocked),
+              title: !routeEnabled && routeBlocked ? t('im.routeBlocked') : undefined },
+              busy ? t('im.working') : routeEnabled ? t('im.routeDisable') : t('im.routeEnable'))))))),
           h('div', { className: 'ac-row-sub' }, t('im.flow.groupRule')),
         imUnavailable && h('div', { className: 'ac-im-notice ac-im-blocker', role: 'alert' }, t('im.block.imUnavailable')),
         h('div', { className: 'ac-im-status' },
@@ -2517,24 +2522,10 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           h('span', { className: 'ac-im-mark', 'aria-hidden': 'true' }, h(FeishuLogo, { size: 28 })),
           h('div', null, h('b', { className: 'ac-im-brand-name' }, t('im.title')), h('p', { className: 'ac-row-sub' }, t('im.intro')))),
         bindBlock,
-        h('div', { className: 'ac-im-status' },
-          statusCard(t('im.user'), account.bound
-            ? `${account.userName || account.accountRef || t('im.user')} · ${account.userReady ? mark(true) : t('im.bind.needLogin')} · ${t('im.bind.sharedBy').replace('{count}', String(account.sharedBy || 0))}`
-            : account.userReady ? `${account.userName || t('im.authorized')} · ${t('im.bind.notBound')}` : t('im.not')),
-          statusCard(t('im.bot'), roles.length ? t('im.roles.online').replace('{running}', String(runningRoles.length)).replace('{total}', String(roles.length)) : t('im.not')),
-          statusCard(t('im.route'), routeEnabled ? `${readyRoles.length ? mark(true) : t('im.routeWaiting')} · ${t('im.routeSharedBot')}` : t('im.not'))),
-        h('div', { className: 'ac-im-setup' },
-          h('div', { className: 'ac-im-setup-head' }, h('b', null, t('im.howto')),
-            h('div', {className:'ac-im-actions'},
-              h('button', { type: 'button', className: 'ac-btn' + (routeEnabled ? '' : ' primary'), onClick: toggleOfficialRoute, disabled: !!busy || (!routeEnabled && routeBlocked),
-                title: !routeEnabled && routeBlocked ? t('im.routeBlocked') : undefined },
-                busy ? t('im.working') : routeEnabled ? t('im.routeDisable') : t('im.routeEnable')),
-              h('button', { type: 'button', className: 'ac-btn', onClick: () => { void load(); void loadBindings(false) }, disabled: !!busy || !!bindingBusy }, t('im.refresh')))),
-          h('p', { className: 'ac-row-sub' }, t('im.routeOwnership'))),
-        directoryBlock,
         !info && !error && h('div', { className: 'ac-row-sub', role: 'status' }, t('im.loading')),
         error && h('div', { role: 'alert', className: 'ac-error', style: { marginTop: '10px' } }, error),
         notice && h('div', { className: 'ac-im-notice', role: 'status' }, notice),
+        directoryBlock,
         info?.groups?.length > 0 && h('div', { className: 'ac-im-resources' }, h('b', null, t('im.chat')), h('div', { className: 'ac-refs' }, info.groups.map((g, i) => h('span', { key: i, className: 'ac-chip' }, g.name, ` · ${modeLabel(g.mode || '')}${g.external ? ' · external' : ''}`)))),
         info?.docs?.length > 0 && h('div', { className: 'ac-im-resources' }, h('b', null, t('im.docs')), h('ul', { className: 'ac-full-text' }, info.docs.map((d, i) => h('li', { key: i }, `${d.name} — ${d.path}`)))))
     }
