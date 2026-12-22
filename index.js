@@ -998,7 +998,6 @@ export function apply(ctx, config) {
   }
 
   function defaultRoleBotLabel(company, role) {
-    if (role.id === 'partner') return String(company?.name || '公司合伙人').slice(0, 80)
     return `${company?.name || '公司'} · ${role.name}`.slice(0, 80)
   }
 

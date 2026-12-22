@@ -1766,7 +1766,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.57.1'
+    const clientVersion='1.57.2'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -2529,11 +2529,11 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
                 role.bound && h('div', { className: 'ac-row-sub' }, `${role.label || role.botId || t('im.bot')}${role.appDisplay ? ` · ${role.appDisplay}` : ''}${roleAudience ? ` · ${roleAudience}` : ''}`),
                 role.bound && roleCheck && h('div', { className: 'ac-row-sub' }, roleCheck),
                 !role.bound && h('div', { className: 'ac-row-sub' }, role.sessionId ? t('im.roles.createFirst') : t('im.roles.waitingSession')),
-                !role.bound && h('div', { className: 'ac-row-sub' }, t('im.roles.namePreview').replace('{name}', role.id === 'partner' ? String(company?.name || '') : `${company?.name || ''} · ${role.name}`)),
+                !role.bound && h('div', { className: 'ac-row-sub' }, t('im.roles.namePreview').replace('{name}', `${company?.name || ''} · ${role.name}`.slice(0, 80))),
                 !role.bound && !roleProvision?.running && h('div', { className: 'ac-im-actions' },
                   h('button', { type: 'button', className: 'ac-btn primary', disabled: !!bindingBusy || !!provision?.running || !!provisionBatch?.running || imUnavailable,
                     title: imUnavailable ? t('im.block.imUnavailable') : (provision?.running && provision.roleId !== role.id) ? t('im.roles.busyOther') : undefined,
-                    onClick: () => { void actBinding({ action: 'feishu_bot_provision_start', roleId: role.id, label: role.id === 'partner' ? String(company?.name || '') : `${company?.name || ''} · ${role.name}`.slice(0, 80) }) } },
+                    onClick: () => { void actBinding({ action: 'feishu_bot_provision_start', roleId: role.id, label: `${company?.name || ''} · ${role.name}`.slice(0, 80) }) } },
                     bindingBusy === 'feishu_bot_provision_start' ? t('im.working') : t('im.roles.create'))),
                 roleProvision && h('div', { className: 'ac-im-notice', role: 'status', style: { marginTop: '8px' } },
                   h('div', null, roleProvision.running ? t('im.roles.provisionFor').replace('{role}', role.name) : roleProvision.status === 'done' ? t('im.provision.done')

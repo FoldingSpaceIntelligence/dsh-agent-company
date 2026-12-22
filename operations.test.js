@@ -1912,6 +1912,7 @@ test('create all sequences missing role bots, skips bound roles and binds each r
   const f = fixture(t, { positions: [{ id: 'pos-a', sessionId: 'session-role', name: '质检', responsibility: '测评' }] })
   const file = JSON.parse(fs.readFileSync(f.file, 'utf8'))
   file.partner.sessionId = 'session-boss1111'
+  file.partner.name = 'AI 合伙人'
   fs.writeFileSync(f.file, JSON.stringify(file))
   const created = []
   const requests = []
@@ -1932,9 +1933,9 @@ test('create all sequences missing role bots, skips bound roles and binds each r
   assert.equal(started.data.batch.total, 3, 'partner, efficiency partner and the position are unbound')
   assert.equal(started.data.batch.currentRoleId, 'partner')
   assert.equal(requests.length, 1)
-  assert.equal(requests[0].label, 'sample')
+  assert.equal(requests[0].label, 'sample · AI 合伙人', 'the business partner bot uses the same company-and-role naming as every other role')
   assert.equal((await f.api({ action: 'feishu_bot_provision_all' })).status, 409, 'a running batch cannot be duplicated')
-  const partnerBot = { id: 'bot-batch-partner', platform: 'lark', label: 'sample', appId: 'cli_batch_partner', satoriId: 'lark:cli_batch_partner', enabled: true, access: { users: [], writable: true } }
+  const partnerBot = { id: 'bot-batch-partner', platform: 'lark', label: 'sample · AI 合伙人', appId: 'cli_batch_partner', satoriId: 'lark:cli_batch_partner', enabled: true, access: { users: [], writable: true } }
   created.push(partnerBot)
   pending[0].resolve(partnerBot)
   await new Promise(resolve => setImmediate(resolve))

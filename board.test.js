@@ -426,6 +426,7 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   const createButtons = reusable.filter(node => node.tag === 'button' && textOf(node).trim() === '创建机器人')
   assert.equal(createButtons.length, 2, 'every missing role has its own create control')
   assert.ok(createButtons.every(button => button.props.disabled === false), 'create is actionable with automatic role-specific names')
+  assert.ok(textOf(reusable).includes('机器人名称：画板样例 · 业务合伙人'), 'the business partner preview also carries the role suffix')
   assert.equal(reusable.some(node => node.tag === 'select'), false, 'existing bots are never offered for selection or rebinding')
   assert.equal(reusable.some(node => node.tag === 'button' && ['绑定机器人', '更换机器人'].includes(textOf(node).trim())), false)
   const runningBatch = renderFeishu({
