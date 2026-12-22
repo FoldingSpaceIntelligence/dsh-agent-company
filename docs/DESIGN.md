@@ -1,6 +1,12 @@
-# v1.57.0 设计：团队、效率部、Agent Context Hub
+# v1.57.1 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 设置图标与原生 DSH 对齐（v1.57.1）
+
+- 原生 DSH 0.3.0-rc.4 的设置入口使用 `@deepseek-ai/dsh-client-ui-primitives` 的 `IconSettingsOutlineMedium`，底层为 `settings-outline` 符号：viewBox `0.5 0.5 15 15`、内环与外齿轮两条 path、1.3px 描边、`vector-effect: non-scaling-stroke`。
+- 插件不能依赖原生 UI 包的文档级 symbol sprite，故在 `SettingsIcon` 内联相同的两条路径和线宽，保持 `size` 与 `currentColor`。只替换图形，不改按钮位置、`aria-haspopup`、设置对话框或主题逻辑。
+- 前端断言固定原生路径签名、线宽与 viewBox，并确认旧的 circle 齿轮已移除。
 
 ## 角色机器人全部创建（v1.57.0）
 
