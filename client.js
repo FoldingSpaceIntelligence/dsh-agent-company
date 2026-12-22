@@ -334,7 +334,7 @@ window.__ModuleLoader__.load({
       'theme.apply': '使用此主题',
       'theme.upload': '上传我的 logo',
       'theme.uploading': '正在处理 logo…',
-      'theme.uploadHint': 'PNG / JPEG / WebP，最大 3 MB。上传后会全局换肤并替换左上角品牌；logo 只保存在当前浏览器，不会上传，也不会写入公司台账或导出包。',
+      'theme.uploadHint': '推荐透明横版 logo，宽高比约 5.4:1（例如 800×150px），内容尽量铺满画布；PNG / JPEG / WebP，文件不超过 3 MB。侧栏品牌行高 24px，logo 会按实际可用宽高等比缩放、完整显示，不裁剪。图片只保存在当前浏览器，不会上传或写入公司台账/导出包。',
       'theme.autoPalette': '上传后自动裁掉空白边、压缩并提取主色',
       'theme.custom': '我的品牌',
       'theme.customDesc': '使用本机上传的 logo 和自动配色',
@@ -616,7 +616,7 @@ window.__ModuleLoader__.load({
       'theme.apply': 'Use this theme',
       'theme.upload': 'Upload my logo',
       'theme.uploading': 'Processing logo…',
-      'theme.uploadHint': 'PNG / JPEG / WebP, up to 3 MB. The palette and top-left brand change globally; the logo stays in this browser only and is never uploaded, written to the company ledger, or exported.',
+      'theme.uploadHint': 'A transparent horizontal logo around 5.4:1 (for example 800×150px) works best; keep artwork close to the canvas edges. PNG / JPEG / WebP, up to 3 MB. The sidebar brand row is 24px high: the logo scales proportionally to the available width and height, without cropping. The image stays in this browser, never uploaded or exported with company data.',
       'theme.autoPalette': 'Automatically trims padding, compresses and extracts its main colours',
       'theme.custom': 'My brand',
       'theme.customDesc': 'Uses the logo uploaded on this device and its automatic palette',
@@ -1750,7 +1750,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.55.5'
+    const clientVersion='1.55.6'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -3534,8 +3534,11 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
     }
 
     function SettingsIcon({ size = 16 }) {
-      return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true', focusable: 'false' },
-        h('path', { d: 'M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6ZM19.1 13.6l1.5 1.2-1.8 3.1-1.8-.7a7.9 7.9 0 0 1-1.7 1l-.3 1.9h-3.6l-.3-1.9a7.9 7.9 0 0 1-1.7-1l-1.8.7-1.8-3.1 1.5-1.2a8.1 8.1 0 0 1 0-2.1l-1.5-1.2 1.8-3.1 1.8.7a7.9 7.9 0 0 1 1.7-1l.3-1.9h3.6l.3 1.9a7.9 7.9 0 0 1 1.7 1l1.8-.7 1.8 3.1-1.5 1.2c.1.7.1 1.4 0 2.1Z', stroke: 'currentColor', strokeWidth: '1.6', strokeLinejoin: 'round' }))
+      return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8,
+        strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', focusable: 'false' },
+        h('circle', { cx: 12, cy: 12, r: 7.3 }),
+        h('circle', { cx: 12, cy: 12, r: 2.8 }),
+        h('path', { d: 'M12 1.8v2.9M12 19.3v2.9M1.8 12h2.9M19.3 12h2.9M4.8 4.8l2 2M17.2 17.2l2 2M19.2 4.8l-2 2M6.8 17.2l-2 2' }))
     }
 
     function SettingsDialog({ t, open, onClose, theme, onPreset, onReset, onUpload, busy, error }) {
