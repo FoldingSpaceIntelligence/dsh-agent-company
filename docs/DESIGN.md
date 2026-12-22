@@ -1,4 +1,4 @@
-# v1.53.0 设计：团队、效率部、Agent Context Hub
+# v1.54.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
 
@@ -9,6 +9,11 @@
 - 边界：仅补排缺少唤醒的成员，不改写会话、不改工具/模型、不重建岗位、不暂停公司，也不影响其他公司；已有任务不会叠重复。它只发生在插件就绪时，不把改版号/发版当作恢复动作，也不自动升级插件。
 - 验证：回归测试 `startup reconciliation restores member wakes missing from an already-running company` 预置已运行公司的 boss 现有任务，断言缺失的 role/efficiency 分别补排 900/3600 秒、普通成员提示为自动续跑，boss 原任务保持 600 秒；随后各自 turn/end 不新增重复任务。旧实现只会留下 boss 一条、断言失败；修复后通过；全量 158 项。
 
+## 设置按钮与可扩展设置弹窗（v1.54.0）
+
+- 用户要求右上角为「设置」按钮、点开为弹窗而不是下拉。CompanyPage 新增 settingsOpen 状态，页头 gear 按钮 aria-haspopup=dialog/aria-expanded，触发 SettingsDialog。SettingsDialog 始终作为函数组件挂载但 open=false 返回 null；三个根页面都把 settingsDialog 放到 .ac-inner（container-type:inline-size）之外，避免 fixed 遮罩受容器包含，使弹窗居中并覆盖视口。
+- SettingsDialog 是通用设置壳：头部标题/说明/关闭按钮，左侧设置分类 nav（当前仅外观主题，保留更多设置位置），右侧分类内容渲染 ThemePanel。打开时 useEffect 绑定 Escape 并聚焦关闭按钮；关闭时清理监听。点击遮罩空白也调用 onClose。后续可新增分类按钮与内容，不用改主题数据模型或页头。
+- ThemePanel 改为设置内容组件，预设默认/空间折叠、上传、色板与本地持久化文案保持不变；样式由下拉绝对定位改为模态遮罩 backdrop-filter、圆角弹窗、移动端分类横排/单列。测试改为读取 SettingsDialog.open=true 渲染树，并更新页头按钮序列含「设置」。
 ## 公司面板主题与用户 logo（v1.53.0）
 
 - 主题状态位于 CompanyPage 根部，初次从 localStorage 读取并规范化为 default/foldingspace/custom 三种白名单结构；默认固定为 foldingspace。根 .ac-page 以 data-ac-theme 标记并附带 --ac-* CSS 变量；主题态局部覆盖 --dsw-alias-brand-primary，配合品牌背景径向渐变、主按钮渐变、卡片边框与选中态，不改变 DSH 外层 chrome/主题。

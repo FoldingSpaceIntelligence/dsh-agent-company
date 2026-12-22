@@ -194,6 +194,15 @@ window.__ModuleLoader__.load({
     }
 
     const zh = {
+      'settings.button': '设置',
+      'settings.kicker': 'COMPANY SETTINGS',
+      'settings.title': '设置',
+      'settings.subtitle': '个性化这家公司的插件体验；更多设置会继续加在这里。',
+      'settings.close': '关闭设置',
+      'settings.navLabel': '设置分类',
+      'settings.appearance': '外观主题',
+      'settings.appearanceDesc': '主题与品牌 logo',
+      'settings.moreSoon': '通知、显示密度、快捷键等设置会陆续加入。',
       'theme.button': '主题',
       'theme.title': '页面主题',
       'theme.subtitle': '选择品牌主题，或上传自己的 logo；配色会自动从 logo 里提取。',
@@ -467,6 +476,15 @@ window.__ModuleLoader__.load({
       'kind.error': '错误',
     }
     const en = {
+      'settings.button': 'Settings',
+      'settings.kicker': 'COMPANY SETTINGS',
+      'settings.title': 'Settings',
+      'settings.subtitle': 'Personalise this company plugin experience; more settings will live here.',
+      'settings.close': 'Close settings',
+      'settings.navLabel': 'Settings sections',
+      'settings.appearance': 'Appearance',
+      'settings.appearanceDesc': 'Theme and brand logo',
+      'settings.moreSoon': 'Notifications, density, shortcuts and more will be added here.',
       'theme.button': 'Theme',
       'theme.title': 'Page theme',
       'theme.subtitle': 'Choose a brand theme or upload your own logo; the palette is extracted from the logo automatically.',
@@ -1423,15 +1441,24 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
 .ac-page.ac-theme-branded .ac-card,.ac-page.ac-theme-branded .ac-hero,.ac-page.ac-theme-branded .ac-form { border-color:color-mix(in srgb,var(--ac-brand) 18%,var(--dsw-alias-border-l1)); box-shadow:0 1px 0 color-mix(in srgb,var(--ac-brand) 10%,transparent) }
 .ac-page.ac-theme-branded .ac-chip.selected { border-color:var(--ac-brand); background:color-mix(in srgb,var(--ac-brand) 10%,var(--dsw-alias-bg-layer-1)) }
 .ac-page.ac-theme-branded .ac-version-button.available { border-color:var(--ac-brand); color:var(--ac-brand) }
-.ac-theme-menu { position:relative }
-.ac-theme-trigger { list-style:none; cursor:pointer; user-select:none }
-.ac-theme-trigger::-webkit-details-marker { display:none }
-.ac-theme-trigger::marker { content:'' }
-.ac-theme-menu[open] .ac-theme-trigger { border-color:var(--dsw-alias-brand-primary); background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,var(--dsw-alias-bg-layer-1)) }
-.ac-theme-panel { position:absolute; z-index:30; top:calc(100% + 8px); right:0; width:min(430px,calc(100vw - 32px)); max-height:min(72vh,640px); overflow:auto; box-sizing:border-box; padding:16px; border:1px solid var(--dsw-alias-border-l2); border-radius:16px; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); box-shadow:0 18px 55px rgba(10,32,72,.2); text-align:left }
-.ac-theme-panel-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px }
-.ac-theme-panel-head b { font-size:14px }
-.ac-theme-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:12px }
+.ac-settings-trigger { gap:6px }
+.ac-settings-backdrop { position:fixed; inset:0; z-index:120; display:flex; align-items:center; justify-content:center; padding:24px; box-sizing:border-box; background:rgba(5,15,32,.44); backdrop-filter:blur(6px) }
+.ac-settings-dialog { width:min(780px,100%); max-height:min(88vh,760px); overflow:auto; box-sizing:border-box; border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 24%,var(--dsw-alias-border-l2)); border-radius:20px; background:var(--dsw-alias-bg-base); color:var(--dsw-alias-label-primary); box-shadow:0 28px 90px rgba(0,0,0,.32) }
+.ac-settings-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:20px 24px 16px; border-bottom:1px solid var(--dsw-alias-border-l1); border-radius:20px 20px 0 0; background:linear-gradient(115deg,color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,var(--dsw-alias-bg-base)),var(--dsw-alias-bg-base) 58%) }
+.ac-settings-kicker { margin-bottom:4px; color:var(--dsw-alias-brand-primary); font-size:10px; font-weight:700; letter-spacing:.16em }
+.ac-settings-head h2 { margin:0; font-size:23px; line-height:1.2 }
+.ac-settings-head .ac-row-sub { margin-top:5px }
+.ac-settings-head > button { flex:none }
+.ac-settings-body { display:grid; grid-template-columns:190px minmax(0,1fr); min-height:340px }
+.ac-settings-nav { display:flex; flex-direction:column; gap:10px; padding:16px 12px; border-right:1px solid var(--dsw-alias-border-l1); background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 72%,transparent); border-radius:0 0 0 20px }
+.ac-settings-tab { display:flex; align-items:flex-start; gap:8px; padding:10px; border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 25%,var(--dsw-alias-border-l1)); border-radius:10px; background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,var(--dsw-alias-bg-base)); color:var(--dsw-alias-label-primary); text-align:left; font:inherit; cursor:default }
+.ac-settings-tab > span { display:flex; flex-direction:column; gap:2px; min-width:0 }
+.ac-settings-tab small { color:var(--dsw-alias-label-secondary); font-size:11px }
+.ac-settings-more { margin-top:auto; padding:8px 4px 0; border-top:1px solid var(--dsw-alias-border-l1); font-size:11px; line-height:1.55; color:var(--dsw-alias-label-secondary) }
+.ac-settings-content { min-width:0; padding:18px 22px 22px }
+.ac-settings-section-head h3 { margin:0 0 5px; font-size:16px }
+.ac-settings-section-head p { margin:0 0 12px }
+.ac-theme-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:0 }
 .ac-theme-card { display:flex; flex-direction:column; align-items:stretch; gap:5px; min-width:0; padding:10px; border:1px solid var(--dsw-alias-border-l1); border-radius:12px; background:var(--dsw-alias-bg-layer-2); color:inherit; font:inherit; text-align:left; cursor:pointer }
 .ac-theme-card:hover { border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,var(--dsw-alias-border-l1)) }
 .ac-theme-card.selected { border-color:var(--dsw-alias-brand-primary); box-shadow:0 0 0 1px var(--dsw-alias-brand-primary) inset }
@@ -1452,8 +1479,8 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
 .ac-theme-color code { font-size:10px; color:var(--dsw-alias-label-secondary) }
 .ac-theme-local { margin-left:auto; font-size:11px; color:var(--dsw-alias-label-secondary) }
 .ac-theme-saved { margin-top:7px }
-@media (max-width:760px) { .ac-theme-panel { position:fixed; left:16px; right:16px; top:74px; width:auto; max-height:calc(100vh - 92px) } }
-@container (max-width:480px) { .ac-theme-cards { grid-template-columns:minmax(0,1fr) } .ac-theme-panel { left:8px; right:8px } }
+@media (max-width:700px) { .ac-settings-backdrop { align-items:flex-start; padding:16px 10px } .ac-settings-dialog { max-height:calc(100vh - 32px) } .ac-settings-head { padding:16px 18px } .ac-settings-body { grid-template-columns:minmax(0,1fr) } .ac-settings-nav { flex-direction:row; flex-wrap:wrap; align-items:center; padding:10px 14px; border-right:0; border-bottom:1px solid var(--dsw-alias-border-l1); border-radius:0 } .ac-settings-tab { flex:1 1 190px } .ac-settings-more { flex-basis:100%; margin-top:0; padding-top:6px; border-top:0 } .ac-settings-content { padding:14px 16px 18px } }
+@media (max-width:440px) { .ac-theme-cards { grid-template-columns:minmax(0,1fr) } }
 @media (max-width: 860px) { .ac-page { padding: 24px 18px 40px; } }
 `
 
@@ -1612,7 +1639,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.53.0'
+    const clientVersion='1.54.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -3374,17 +3401,13 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const presetCard = (id, logo, title, description, previewClass) => {
         const active = theme.id === id
         return h('button', { type: 'button', className: 'ac-theme-card' + (active ? ' selected' : ''), 'aria-pressed': active,
-          onClick: event => { onPreset(id); const details = event?.currentTarget?.closest?.('details'); if (details) details.open = false } },
+          onClick: () => onPreset(id) },
           h('span', { className: 'ac-theme-preview ' + previewClass },
             logo ? h('img', { src: logo, alt: logoAlt(id), draggable: false }) : h('span', { className: 'ac-theme-native' }, 'Aa')),
           h('span', { className: 'ac-theme-card-title' }, h('b', null, title), active && h('span', { className: 'ac-theme-current' }, t('theme.current'))),
           h('span', { className: 'ac-row-sub' }, description))
       }
-      const closePanel = event => { const details = event?.currentTarget?.closest?.('details'); if (details) details.open = false }
-      return h('div', { className: 'ac-theme-panel', role: 'dialog', 'aria-label': t('theme.title') },
-        h('div', { className: 'ac-theme-panel-head' },
-          h('div', null, h('b', null, t('theme.title')), h('div', { className: 'ac-row-sub' }, t('theme.subtitle'))),
-          h('button', { type: 'button', className: 'ac-doclink', 'aria-label': t('theme.close'), onClick: closePanel }, '×')),
+      return h('div', { className: 'ac-theme-settings' },
         h('div', { className: 'ac-theme-cards' },
           presetCard('default', '', t('theme.default'), t('theme.defaultDesc'), 'native'),
           presetCard('foldingspace', BRAND_THEME_PRESETS.foldingspace.logo, t('theme.foldingspace'), t('theme.foldingspaceDesc'), 'folding')),
@@ -3407,6 +3430,47 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           h('span', { className: 'ac-theme-local' }, t('theme.localOnly'))),
         h('div', { role: 'status', className: 'ac-row-sub ac-theme-saved' }, t('theme.saved')),
         error && h('div', { className: 'ac-error', role: 'alert' }, error))
+    }
+
+    function SettingsIcon({ size = 16 }) {
+      return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true', focusable: 'false' },
+        h('path', { d: 'M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6ZM19.1 13.6l1.5 1.2-1.8 3.1-1.8-.7a7.9 7.9 0 0 1-1.7 1l-.3 1.9h-3.6l-.3-1.9a7.9 7.9 0 0 1-1.7-1l-1.8.7-1.8-3.1 1.5-1.2a8.1 8.1 0 0 1 0-2.1l-1.5-1.2 1.8-3.1 1.8.7a7.9 7.9 0 0 1 1.7-1l.3-1.9h3.6l.3 1.9a7.9 7.9 0 0 1 1.7 1l1.8-.7 1.8 3.1-1.5 1.2c.1.7.1 1.4 0 2.1Z', stroke: 'currentColor', strokeWidth: '1.6', strokeLinejoin: 'round' }))
+    }
+
+    function SettingsDialog({ t, open, onClose, theme, onPreset, onReset, onUpload, busy, error }) {
+      const closeRef = React.useRef(null)
+      React.useEffect(() => {
+        if (!open || typeof document === 'undefined') return undefined
+        const previousFocus = document.activeElement
+        const onKey = event => { if (event.key === 'Escape') onClose?.() }
+        document.addEventListener('keydown', onKey)
+        const focusTimer = setTimeout(() => closeRef.current?.focus?.(), 0)
+        return () => {
+          document.removeEventListener('keydown', onKey)
+          clearTimeout(focusTimer)
+          if (previousFocus && typeof previousFocus.focus === 'function') previousFocus.focus()
+        }
+      }, [open])
+      if (!open) return null
+      return h('div', { className: 'ac-settings-backdrop', onMouseDown: event => { if (event.target === event.currentTarget) onClose?.() } },
+        h('section', { className: 'ac-settings-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ac-settings-title' },
+          h('header', { className: 'ac-settings-head' },
+            h('div', null,
+              h('div', { className: 'ac-settings-kicker' }, t('settings.kicker')),
+              h('h2', { id: 'ac-settings-title' }, t('settings.title')),
+              h('p', { className: 'ac-row-sub' }, t('settings.subtitle'))),
+            h('button', { ref: closeRef, type: 'button', className: 'ac-btn', 'aria-label': t('settings.close'), onClick: onClose }, t('theme.close'))),
+          h('div', { className: 'ac-settings-body' },
+            h('nav', { className: 'ac-settings-nav', 'aria-label': t('settings.navLabel') },
+              h('button', { type: 'button', className: 'ac-settings-tab selected', 'aria-current': 'page' },
+                h(ThemeIcon, { size: 16 }),
+                h('span', null, h('b', null, t('settings.appearance')), h('small', null, t('settings.appearanceDesc')))),
+              h('div', { className: 'ac-settings-more' }, t('settings.moreSoon'))),
+            h('div', { className: 'ac-settings-content' },
+              h('div', { className: 'ac-settings-section-head' },
+                h('h3', null, t('settings.appearance')),
+                h('p', { className: 'ac-row-sub' }, t('theme.subtitle'))),
+              h(ThemePanel, { t, theme, onPreset, onReset, onUpload, busy, error })))))
     }
 
     function CompanyPage(props) {
@@ -3439,6 +3503,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const [theme, setThemeState] = React.useState(readBrandTheme)
       const [themeBusy, setThemeBusy] = React.useState(false)
       const [themeError, setThemeError] = React.useState('')
+      const [settingsOpen, setSettingsOpen] = React.useState(false)
       const dismiss = key => setReceipts(list => list.filter(item => item.key !== key))
       const applyBrandTheme = next => {
         const normalized = normalizeBrandTheme(typeof next === 'string' ? { id: next } : next)
@@ -3692,11 +3757,11 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         'data-ac-theme': theme.id,
         ...(themeStyle ? { style: themeStyle } : {}),
       }
-      const themeMenu = h('details', { className: 'ac-theme-menu' },
-        h('summary', { className: 'ac-btn ac-theme-trigger', title: t('theme.button') },
-          h(ThemeIcon, { size: 15 }), h('span', null, t('theme.button'))),
-        h(ThemePanel, { t, theme, busy: themeBusy, error: themeError,
-          onPreset: id => { applyBrandTheme(id) }, onReset: () => { applyBrandTheme('default') }, onUpload: uploadBrandLogo }))
+      const settingsButton = h('button', { type: 'button', className: 'ac-btn ac-settings-trigger', title: t('settings.button'),
+        'aria-haspopup': 'dialog', 'aria-expanded': settingsOpen, onClick: () => setSettingsOpen(true) },
+        h(SettingsIcon, { size: 16 }), h('span', null, t('settings.button')))
+      const settingsDialog = h(SettingsDialog, { t, open: settingsOpen, onClose: () => setSettingsOpen(false), theme, busy: themeBusy, error: themeError,
+        onPreset: id => { applyBrandTheme(id) }, onReset: () => { applyBrandTheme('default') }, onUpload: uploadBrandLogo })
 
       const header = h('div', { className: 'ac-head' },
         h('div', { className: 'ac-head-main' },
@@ -3710,7 +3775,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           h('p', { className: 'ac-sub' }, t('subtitle')),
         ),
         h('div', { className: 'ac-actions' },
-          themeMenu,
+          settingsButton,
           h('button', {
             type: 'button', className: 'ac-btn' + (selected ? '' : ' primary'),
             onClick: () => { setPendingImport(null); setImportError(''); setCreating(true); setCreateError(''); setCreateGrant(false) },
@@ -3746,6 +3811,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           h('div', { className: 'ac-inner' }, header, errorBanner, createBlock, importBlock,
             h('div', { className: 'ac-empty' }, t('loading')),
           ),
+          settingsDialog,
         )
       }
 
@@ -3762,6 +3828,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             ),
             data && data.companiesRoot && h('div', { className: 'ac-foot' }, `${t('footer.root')}：${data.companiesRoot}`),
           ),
+          settingsDialog,
         )
       }
 
@@ -3878,6 +3945,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
             data && data.companiesRoot && h('span', null, h('br'), `${t('footer.root')}：${data.companiesRoot}`),
           ),
         ),
+        settingsDialog,
       )
     }
 
