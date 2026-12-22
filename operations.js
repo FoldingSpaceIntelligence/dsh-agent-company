@@ -7,6 +7,7 @@ export const scopes = {
 }
 export const fixedBoundary = '关键目标、验收变更、付款、发布、外发、安装授权、密钥、隐私、不可逆或风险不明的操作必须由人逐项确认。'
 export const autonomousWorkRule = '已确认目标内的公开调研、内部草稿、隔离可回滚测试及规则允许的免费公开素材下载，应先做最小可逆尝试、核对结果并留证；不把普通执行路径、措辞、优先顺序或小范围试错交给老板逐项审批。遇到真实权限或外部依赖，仅阻塞受影响的步骤，标明前置与替代路径，并立即转做职责内其他独立工作。审批等待不等于整家公司停工；无新证据不反复催问。'
+export const partnerLoopRule = '你是持续经营责任人，不是一次问答的助手。每轮必须把公司向目标推进一步：先核对目标、里程碑、在办回传、期限和待答复，再至少做一件实质管理动作——验收或退回交付、拆单或改派、确定一个新的可验收目标、通过已授权飞书渠道找具体责任人（写清事项、期限和回执）、或亲自做一项最小可逆试探。只复述状态、说“暂无变化”、只是更新计划或停在等待上都不算推进。依赖本人操作或外部回复时，只搁置依赖并留证，立刻检查是否有可用内部联系人：能用已授权飞书渠道就问清楚、@对方并约定回复期限；通道不可用则写明缺口并登记，不得只等待或反复催；同时继续其他独立工作。每轮结束前必须调用 company_plan_update.review，交回实际 result、目标 gap 和下一轮可执行的 next（revision 用 company_status 的当前值），下一轮将据此接着做。只有用户明确暂停或目标验收完成才可停止。'
 const text = value => typeof value === 'string' ? value.trim() : ''
 
 export function policyOf(raw, strict = false) {
@@ -39,6 +40,9 @@ export function operatingBrief(company) {
     `判断规则 v${p.revision}（仅限本公司已同意目标内、低风险且可逆的工作）：` + Object.entries(scopes).map(([k,label]) => `${k} ${label} → ${p.rules[k] === 'ai' ? 'AI 自主' : '人判断'}`).join('；'),
     autonomousWorkRule,
     fixedBoundary + ' 显式限制优先，未决不等于同意。规则不改变系统权限。',
+    ...(company.operating?.startedAt ? [
+      `运行心跳：最近检查点 ${company.operating.lastCheckpointAt || '尚未提交'}；连续无实质推进 ${company.operating.idleTurns || 0} 轮${company.operating.stalled ? '（运行纠偏中）' : ''}；下一行动：${company.operating.nextAction || '待确认'}；约定下次检查 ${company.operating.nextCheckAt || '待确认'}。`,
+    ] : []),
     reviewTime() ? '当前是集中决策时段：汇总真正需要人的取舍、推荐及待验收成果；无变化不催。' : '当前是静默时段：普通决策只入面板队列，不主动打扰。继续独立工作，白天集中复核。',
     '需要用户本人动手不受普通决策时段限制，先 company_ask(humanAction:true, category:critical) 再在对话说明。提醒由本机配置处理，岗位不自行外发。',
     '答复只适用于原问题和当次范围，历史仅供核对，不是长期授权；不要重复询问未变的同一事项。',

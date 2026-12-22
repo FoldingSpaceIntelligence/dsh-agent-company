@@ -19,7 +19,7 @@ import { findLarkCli, getFeishuAuthStatus } from './im-live.js'
 import { createOfficialImRuntime } from './im-routing.js'
 import { createSessionApprovalBridge } from './approval-bridge.js'
 import { detectAction, detectVerifiedAction, hasVerificationArtifact, autoAskFingerprint, priorAutoAsk, actionLabel, localRoute, dispatchDue, pendingFor } from './owner-action.js'
-import { scopes, fixedBoundary, autonomousWorkRule, policyOf, reviewTime, operatingBrief, decisionKey, linkFlow, flowFields, contextSections, sectionIndex, companyBrain, brainBrief, resourceLibrary, resourceBrief, normalizeImInfo, imInfoBrief } from './operations.js'
+import { scopes, fixedBoundary, autonomousWorkRule, partnerLoopRule, policyOf, reviewTime, operatingBrief, decisionKey, linkFlow, flowFields, contextSections, sectionIndex, companyBrain, brainBrief, resourceLibrary, resourceBrief, normalizeImInfo, imInfoBrief } from './operations.js'
 import { checkForUpdate, resolveUpdateOptions, summarizeUpdateResult, updateBundleWithGitRetry, writeUpdateStatus, readUpdateStatus, errorMessage } from './updater.js'
 import { createContextNetwork, contextNetworkFile } from './context-network.js'
 import { fileFromConfig as feishuBindingsFile, loadBindings, saveBindings, bindingFor, bindAccount, unbindAccount, bindBot, unbindBot, bindRoleBot, unbindRoleBot, roleBotEntries, roleBotFor, botOwner, setBotRoute, sharedAccountCount, companyKey, maskAppId, DEFAULT_FEISHU_ACCOUNT_REF } from './feishu-bindings.js'
@@ -32,6 +32,10 @@ export const inject = ['tools', 'webServer', 'workspaceRegistry', 'sessionContro
 const AUTO_TITLE_PREFIX = '[公司续跑]'
 const ALARM_TITLE_PREFIX = '[公司] 唤醒：'
 const HISTORY_LIMIT = 150
+const PARTNER_CHECKPOINT_MIN_SECONDS = 60
+const PARTNER_CHECKPOINT_MAX_SECONDS = 6 * 3600
+const PARTNER_STALL_PROBE_SECONDS = 60
+const PARTNER_STALL_MAX_SECONDS = 300
 const EFFICIENCY_FACTOR_KEYS = ['model', 'tools', 'data', 'feedback']
 const FEEDBACK_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
 const FEEDBACK_IMAGE_LIMIT = 9
@@ -192,6 +196,7 @@ function newCompany(companyName, wakeSeconds, dir) {
     asks: [],
     history: [],
     plan: normalizePlan(null),
+    operating: normalizeOperating(null),
   }
 }
 
@@ -225,6 +230,28 @@ function normalizePlan(raw) {
   }))
   return { summary: text(source.summary).slice(0, 2000), startAt, endAt, reviewEverySeconds: Math.max(120, Math.min(86400, Number(source.reviewEverySeconds) || 600)), milestones, updatedAt: date(source.updatedAt) || now }
 }
+function normalizeOperating(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {}
+  const when = value => {
+    const at = Date.parse(String(value || ''))
+    return Number.isFinite(at) ? new Date(at).toISOString() : ''
+  }
+  const count = value => Math.max(0, Math.min(999, Math.floor(Number(value) || 0)))
+  return {
+    startedAt: when(source.startedAt),
+    lastTurnAt: when(source.lastTurnAt),
+    lastCheckpointAt: when(source.lastCheckpointAt),
+    lastProgressAt: when(source.lastProgressAt),
+    lastResult: text(source.lastResult).slice(0, 800),
+    lastGap: text(source.lastGap).slice(0, 500),
+    nextAction: text(source.nextAction).slice(0, 500),
+    nextCheckAt: when(source.nextCheckAt),
+    idleTurns: count(source.idleTurns),
+    stalled: source.stalled === true,
+    revision: count(source.revision),
+    lastTurnRevision: count(source.lastTurnRevision),
+  }
+}
 function planBrief(company) {
   const p = normalizePlan(company.plan)
   const marks = p.milestones.map(m => `${m.id} ${m.title} · ${m.owner} · ${m.dueAt || '待定日期'} · ${m.status}${m.note ? ` · ${m.note}` : ''}`).join('；') || '尚未列里程碑'
@@ -253,6 +280,7 @@ function normalizeCompany(input, wakeSeconds, dir) {
     history: Array.isArray(input.history) ? input.history : [],
     efficiency: normalizeEfficiency(input.efficiency),
     plan: normalizePlan(input.plan),
+    operating: normalizeOperating(input.operating),
   }
   if (!Number.isFinite(Number(company.wakeAfterSeconds))) company.wakeAfterSeconds = wakeSeconds
   if (company.needsHandoff) { company.paused = true; company.autoContinue = false }
@@ -553,7 +581,11 @@ export function apply(ctx, config) {
       '不要因某条委托完成而停下：更新计划进度和下一关键动作，立即用 company_add_commission 分派给对应岗位（写清交付物、负责人、截止时间、依赖和验收）；需要用户提供资源或决定的，用 company_ask 登记。',
       '即使当前没有 active 委托，也应基于总计划创造/细化下一项可执行工作或复盘；只有用户暂停或公司目标已验收才停止。',
       '岗位未回传时检查计划和依赖，不重复催同一事项；有阻塞先做独立步骤。',
+      partnerLoopRule,
       autonomousWorkRule,
+      ...(company.operating?.lastCheckpointAt ? [
+        `上一检查点下一行动：${company.operating.nextAction || '待确认'}；距目标差距：${company.operating.lastGap || '待核对'}。先核对它是否完成或遇到新事实，再执行本轮推进。`,
+      ] : []),
     ].join('')
     if (roleId === EFFICIENCY_OWNER) return [
       `[效率部基建复盘]「${company.name}」距离上次已过 ${Math.max(1, Math.round(seconds / 60))} 分钟。`,
@@ -612,7 +644,11 @@ export function apply(ctx, config) {
     // a blocked role may still discover an unassigned next step in the plan.
     // Do not turn a pending owner answer into a company-wide stop.
     const waiting = efficiencyIdle || (roleId !== 'partner' && !company.commissions.some(c => c.status === 'active') && (company.commissions.some(c => c.status === 'blocked') || company.asks.some(a => a.status === 'open')))
-    const fallback = company.partner.sessionId === sessionId && !options.seconds ? (Number(company.plan?.reviewEverySeconds) || 600) : (Number(company.wakeAfterSeconds) || defaultWakeSeconds)
+    const checkpointAt = roleId === 'partner' ? Date.parse(company.operating?.nextCheckAt || '') : NaN
+    const checkpointSeconds = Number.isFinite(checkpointAt) ? Math.max(PARTNER_CHECKPOINT_MIN_SECONDS, Math.ceil((checkpointAt - Date.now()) / 1000)) : null
+    const fallback = company.partner.sessionId === sessionId && !options.seconds
+      ? Math.min(Number(company.plan?.reviewEverySeconds) || 600, checkpointSeconds || Number(company.plan?.reviewEverySeconds) || 600)
+      : (Number(company.wakeAfterSeconds) || defaultWakeSeconds)
     const floor = options.immediate ? 1 : waiting && !options.seconds ? 3600 : 60
     const seconds = Math.max(floor, Math.round(Number.isFinite(requestedSeconds) ? requestedSeconds : fallback))
     const autoTitle = `${AUTO_TITLE_PREFIX} ${company.name}`
@@ -624,14 +660,15 @@ export function apply(ctx, config) {
       const item = explicitSeconds && pending.find(entry => text(entry.title) === autoTitle)
       if (!item) return
       const dueAt = Date.parse(item.scheduledAt || '')
-      if (Number.isFinite(dueAt) && dueAt - Date.now() <= seconds * 1000) return
+      const alreadySooner = Number.isFinite(dueAt) && dueAt - Date.now() <= seconds * 1000
+      if (alreadySooner && !text(options.prompt)) return
       try {
         const updated = await schedule.edit({
           id: item.id,
           action: 'update',
           patch: {
-            timing: { kind: 'after', after_seconds: seconds },
-            prompt: [autoPrompt(company, seconds, sessionId), parallel(company, sessionId)].join('\n'),
+            ...(alreadySooner ? {} : { timing: { kind: 'after', after_seconds: seconds } }),
+            prompt: [text(options.prompt) || autoPrompt(company, seconds, sessionId), parallel(company, sessionId)].join('\n'),
           },
         }, sessionId)
         if (updated?.code) {
@@ -682,20 +719,36 @@ export function apply(ctx, config) {
     }
     let armed = 0
     for (const entry of listCompanies()) {
-      const company = entry.company
+      let company = readCompanyAt(entry.dir) || entry.company
       if (company.paused || !company.autoContinue || company.needsHandoff) continue
       const members = memberSessionIds(company)
+      if (!members.length) continue
       const memberSet = new Set(members)
       const covered = new Set(active
         .filter(item => companyOwnedSchedule(item) && item?.target?.kind === 'session' && memberSet.has(item.target.sessionId))
         .map(item => item.target.sessionId))
-      // Reconcile only companies that are already auto-running. A new, paused or
-      // unstarted company without any company wake must keep its existing lifecycle.
-      if (!covered.size) continue
+      // Persist that this company has entered the continuous run. Once set, the
+      // watchdog restores every missing member wake even if a restart/reload lost
+      // all pending one-shot tasks. New unstarted companies have no marker/coverage.
+      const operating = normalizeOperating(company.operating)
+      if (!operating.startedAt) {
+        if (!covered.size) continue
+        company = readCompanyAt(entry.dir) || company
+        company.operating = normalizeOperating({ ...operating, startedAt: nowIso() })
+        writeCompanyAt(entry.dir, company)
+      }
       for (const sessionId of members) {
         if (covered.has(sessionId)) continue
+        if (activeTurns.has(sessionId)) continue
         covered.add(sessionId)
-        await armAutoWake(sessionId)
+        const fresh = readCompanyAt(entry.dir)
+        if (!fresh || fresh.paused || !fresh.autoContinue || fresh.needsHandoff) break
+        const roleId = roleIdForSession(fresh, sessionId)
+        const scheduledAt = roleId === 'partner' ? Date.parse(fresh.operating?.nextCheckAt || '') : NaN
+        const seconds = Number.isFinite(scheduledAt)
+          ? Math.max(PARTNER_CHECKPOINT_MIN_SECONDS, Math.ceil((scheduledAt - Date.now()) / 1000))
+          : undefined
+        await armAutoWake(sessionId, seconds === undefined ? {} : { seconds })
         armed += 1
       }
     }
@@ -1528,8 +1581,40 @@ export function apply(ctx, config) {
   }
 
   // ------------------------------------------------------------------ tools
+  const turnActions = new Map()
+  const substantiveTools = new Set([
+    'company_add_commission', 'company_update_commission', 'company_add_position',
+    'company_note', 'company_ask', 'company_stop_reminder', 'company_answer',
+    'company_feishu_reply', 'company_im_notify', 'company_iteration',
+    'company_efficiency_update', 'company_plan_update',
+  ])
+  const substantiveCall = (name, args, value) => {
+    if (!value || value.isError) return false
+    if (name === 'company_plan_update') return Boolean(args && ['summary', 'milestones', 'startAt', 'endAt'].some(key => args[key] !== undefined))
+    if (name === 'company_feishu_reply') return /已通过|已发送/.test(value.summary || '')
+    if (name === 'company_im_notify') return value.status === 'confirmed'
+    if (name === 'company_ask') return /^已登记/.test(value.summary || '')
+    return true
+  }
   const registerTool = definition => {
-    ctx.effect(() => ctx.tools.register(definition), `agent-company: ${definition.name}`)
+    const wrapped = substantiveTools.has(definition.name)
+      ? { ...definition, execute: async (args, exec) => {
+        const result = await definition.execute(args, exec)
+        if (substantiveCall(definition.name, args, result)) {
+          const sessionId = exec?.agent?.id
+          const entry = sessionId && companyMemberForSession(sessionId)
+          if (entry && roleIdForSession(entry.company, sessionId) === 'partner') {
+            const previous = turnActions.get(sessionId) || { progress: 0, tools: [] }
+            turnActions.set(sessionId, {
+              progress: previous.progress + 1,
+              tools: [...new Set([...previous.tools, definition.name])].slice(-12),
+            })
+          }
+        }
+        return result
+      } }
+      : definition
+    ctx.effect(() => ctx.tools.register(wrapped), `agent-company: ${definition.name}`)
   }
 
   const settingUp = new Set()
@@ -1541,6 +1626,7 @@ export function apply(ctx, config) {
     company.paused = false
     company.autoContinue = true
     delete company.handoff
+    company.operating = normalizeOperating({ ...company.operating, startedAt: company.operating?.startedAt || nowIso() })
     const sessionIds = memberSessionIds(company)
     pushHistory(company, 'system', `公司创建完成，立即启动；首轮任务下发给 ${sessionIds.length} 个成员。`)
     writeCompanyAt(dir, company)
@@ -2103,6 +2189,7 @@ export function apply(ctx, config) {
       summary: { type: 'string', description: '总目标路线、阶段策略与当前判断' },
       startAt: { type: 'string', description: '计划开始 ISO 日期时间（含时分）' }, endAt: { type: 'string', description: '计划目标完成 ISO 日期时间（含时分）' },
       reviewEverySeconds: { type: 'number', description: '合伙人复盘周期秒数，120–86400，默认600' },
+      nextCheckSeconds: { type: 'number', description: '可选：约定下一次主动检查的秒数（60–21600）；未填沿用复盘周期，但不得晚于原复盘周期' },
       review:{type:'object',description:'每轮值班提交结果、差距、下一步；revision 填 company_status 反馈版本，无反馈填0',additionalProperties:false,required:['revision','result','gap','next'],properties:{revision:{type:'integer'},result:{type:'string'},gap:{type:'string'},next:{type:'string'}}},
       milestones: { type: 'array', items: { type: 'object', additionalProperties: false, properties: {
         id: { type: 'string' }, title: { type: 'string' }, owner: { type: 'string', description: 'partner（业务合伙人）、efficiency（效率部合伙人）或岗位 id' }, dueAt: { type: 'string', description: '里程碑目标日期时间 ISO；可精确到小时，3 小时即为有效检查点，不要只用自然日' }, status: { type: 'string', enum: ['planned','active','done','blocked'] }, note: { type: 'string' },
@@ -2125,6 +2212,12 @@ export function apply(ctx, config) {
         return { ...item, dueAt: scheduleTime(item.dueAt) }
       })
       next.updatedAt=nowIso()
+      let nextCheckSeconds = null
+      if (args.nextCheckSeconds !== undefined) {
+        const seconds = Number(args.nextCheckSeconds)
+        if (!Number.isFinite(seconds)) throw new Error('nextCheckSeconds 须为 60–21600 的数字秒数')
+        nextCheckSeconds = Math.max(PARTNER_CHECKPOINT_MIN_SECONDS, Math.min(PARTNER_CHECKPOINT_MAX_SECONDS, Math.round(seconds)))
+      }
       if(args.review){
         const {revision,result,gap,next:action}=args.review
         if(revision!==(company.ownerFeedback?.revision||0)) throw new Error('反馈已更新，先读 company_status 再回应')
@@ -2132,6 +2225,17 @@ export function apply(ctx, config) {
         const review={revision,at:next.updatedAt,result:text(result).slice(0,800),gap:text(gap).slice(0,500),next:text(action).slice(0,500)}
         company.partnerReview=review
         company.reviewLog=[...(company.reviewLog||[]),review].slice(-60)
+        const previous = normalizeOperating(company.operating)
+        const interval = nextCheckSeconds === null ? next.reviewEverySeconds : Math.min(next.reviewEverySeconds, nextCheckSeconds)
+        company.operating = normalizeOperating({
+          ...previous,
+          lastCheckpointAt: review.at,
+          lastResult: review.result,
+          lastGap: review.gap,
+          nextAction: review.next,
+          nextCheckAt: new Date(Date.parse(review.at) + interval * 1000).toISOString(),
+          revision: previous.revision + 1,
+        })
       }
       company.plan = normalizePlan(next)
       pushHistory(company, 'note', `合伙人更新总计划：${company.plan.milestones.length} 个里程碑，复盘每 ${Math.round(company.plan.reviewEverySeconds / 60)} 分钟`)
@@ -2538,6 +2642,7 @@ export function apply(ctx, config) {
             '只做运行效率、协作机制、AI 基建与流程/插件改进；不改业务目标、业务计划、优先级、岗位或经营判断，不代替业务合伙人回复业务问题，不对外发布、不付款、不代办授权。',
             '用 company_add_commission 只新增 owner=efficiency 的改进委托；用 company_update_commission 只更新自己负责的委托；用 company_efficiency_update(audit) 与 company_iteration 留可复核证据。需要业务决定的建议写明证据、方案、影响和下一步，交业务合伙人决定；不调用 company_plan_update、company_add_position、company_pause 或 company_resume。',
           ] : position ? [`岗位边界：${position.responsibility}。负责的委托（owner=${position.id}）：${ownList}。日常运营中的优先级、资源、分工、跨岗协作和计划取舍先回报合伙人，由最高运营决策者决定；只有系统权限、账号授权、付款、对外发布/外联、密钥隐私、法律承诺、不可逆或风险不明事项，以及规则明确要求老板本人的事项才直接 company_ask。`] : ['合伙人是公司在老板不在时的最高运营决策者与总负责人：在已确认目标、既定验收标准、公司判断规则和系统权限内，可直接设定及调整执行计划、优先级、分工、资源和排期，按既定标准验收交付，决定开新岗位（company_add_position 运行中会自动创建并启动独立会话）并启动/停止子代理或后台进程；这些日常运营事项不必请示老板。把总计划拆成小时级检查点，建议每 3 小时设一个可验收节点，3 小时就是一个有效时间点，不要用自然日 24 小时当最小单位；每个检查点到期就核对结果、证据、卡点与下一步，及时整理计划并推进下一项，不等自然日结束。拆解委托时按完整工作单元思考：一个负责人能独立交付、验收并结算才建一条，过大继续拆，太碎合并；每条写清交付物、边界、截止和验收标准。每轮值班结束调用 company_plan_update 的 review 字段回应最新老板反馈，写出可核实结果、目标差距、下一步；对未排期委托核实后用 company_update_commission 写 startAt、dueAt，不能编造期限。必须用 company_plan_update 制定并持续更新全盘计划、里程碑、时间线、负责人和验收；按复盘节奏检查目标差距，验收岗位回传并立即分派下一步/下一阶段，缺资源或需决定用 company_ask 申请。协调岗位和任务是为了让公司围绕目标自主运转，不是为了汇报好看；即使所有当前委托完成，也必须从目标差距出发决定最简单的下一步，推动下一个里程碑。只有老板拍板以下事项：任何目标或验收标准的修改、超出已确认范围，以及系统权限、账号授权、付款、对外发布/外联、密钥隐私、法律承诺或不可逆、风险不明的事项；其余由你直接决定并留证据。']),
+          ...(roleId === 'partner' ? [partnerLoopRule] : []),
           `并行成员：已绑定 ${parallelCount} 个常驻会话（${company.efficiencyPartner ? '业务合伙人 + 效率部合伙人 + ' : '业务合伙人 + '}${boundPositions.length}/${company.positions.length} 个岗位）。`,
           parallel(company,session.id),
           ...(inputs.length ? ['你的前置输入（核对变化后再解除相关阻塞，不自动验收）：', ...inputs.slice(0,12)] : []),
@@ -2610,8 +2715,66 @@ export function apply(ctx, config) {
   })
 
   // ------------------------------------------------------ auto-wake on turn end
+  const activeTurns = new Set()
+  async function finishPartnerTurn(sessionId, entry) {
+    const company = readCompanyAt(entry.dir) || entry.company
+    if (company.paused || !company.autoContinue || company.needsHandoff) return
+    const operating = normalizeOperating(company.operating)
+    const hasCheckpoint = operating.revision > operating.lastTurnRevision
+    const activity = turnActions.get(sessionId) || { progress: 0, tools: [] }
+    turnActions.delete(sessionId)
+    const progressed = activity.progress > 0
+    const idleTurns = progressed ? 0 : Math.min(999, operating.idleTurns + 1)
+    const at = nowIso()
+    const correction = !hasCheckpoint || idleTurns > 0
+    const stalled = idleTurns >= 2
+    company.operating = normalizeOperating({
+      ...operating,
+      lastTurnAt: at,
+      lastProgressAt: progressed ? at : operating.lastProgressAt,
+      idleTurns,
+      stalled,
+      lastTurnRevision: operating.revision,
+    })
+    if (operating.stalled && !stalled) pushHistory(company, 'system', '运行纠偏后合伙人已恢复实质推进。')
+    if (stalled && !operating.stalled) pushHistory(company, 'system', `运行纠偏：合伙人连续 ${idleTurns} 轮无实质推进；已要求立即采取管理动作或联系责任人，不能只等待。`)
+    if (idleTurns === 1) pushHistory(company, 'system', '运行纠偏：上一轮没有产生实质推进或未提交检查点；下一轮必须带来一个可核实动作，不得只汇报等待。')
+    const reviewSeconds = Number(company.plan?.reviewEverySeconds) || 600
+    const checkpointAt = Date.parse(company.operating.nextCheckAt || '')
+    let seconds = progressed && Number.isFinite(checkpointAt)
+      ? Math.max(PARTNER_CHECKPOINT_MIN_SECONDS, Math.ceil((checkpointAt - Date.now()) / 1000))
+      : reviewSeconds
+    if (correction) seconds = Math.min(seconds, Math.min(PARTNER_STALL_MAX_SECONDS, PARTNER_STALL_PROBE_SECONDS + Math.max(0, idleTurns - 1) * 60))
+    seconds = Math.max(PARTNER_CHECKPOINT_MIN_SECONDS, Math.min(PARTNER_CHECKPOINT_MAX_SECONDS, seconds))
+    const gap = company.operating.lastGap || '当前目标差距待核对'
+    const nextAction = company.operating.nextAction || '依据最新事实决定一个可验收的下一步并执行'
+    let prompt
+    if (correction) {
+      prompt = [
+        `[公司运行纠偏]「${company.name}」${progressed ? '上一轮做了工作，但未提交运行检查点。' : `上一轮没有产生实质推进${idleTurns > 1 ? `（已连续 ${idleTurns} 轮）` : ''}。`}你是持续经营责任人，不是问答助手；只查状态、说“暂无变化”或停在等待上不算工作。`,
+        '现在先 company_status、company_context，核对目标、岗位在办、到期检查点、证据与待答复；必须真正执行一件管理动作：验收或退回交付、拆单/改派、定下下一件可验收工作、通过已授权飞书渠道找具体责任人问清并约定回复期限，或做一项最小可逆试探。',
+        '如果被具体人阻塞，不要只在面板等待：用现有已授权飞书工具联系对方并记录回执；通道不可用要写明缺什么权限，并继续做其他人的独立工作。没有权限的发送不要声称已发送。',
+        `上一检查点留下的下一行动：${nextAction}；当前差距：${gap}。`,
+        '本轮收尾必须调用 company_plan_update 的 review，填本次实际 result、剩余 gap、下一次具体 next，并用 nextCheckSeconds 约定下次检查；不要把“等待/无变化”写成已完成。',
+        partnerLoopRule,
+        autonomousWorkRule,
+      ].join('\n')
+    }
+    writeCompanyAt(entry.dir, company)
+    await armAutoWake(sessionId, {
+      seconds,
+      ...(prompt ? {
+        prompt,
+        historyNote: `运行纠偏已排程：${Math.round(seconds / 60)} 分钟后要求合伙人执行下一项可核实动作。`,
+      } : {}),
+    })
+  }
+
   ctx.on('session/event', (session, event) => {
-    if (!event || event.type !== 'turn/end') return
+    if (!event) return
+    if (event.type === 'turn/start') { activeTurns.add(session.id); return }
+    if (event.type !== 'turn/end') return
+    activeTurns.delete(session.id)
     const reason = event.data?.reason
     const kind = reason?.kind
     const header = session?.header
@@ -2620,7 +2783,8 @@ export function apply(ctx, config) {
     if (!entry) return
     if (entry.company.paused || !entry.company.autoContinue) return
     if (kind === 'completed' || kind === 'max-tokens' || kind === 'blocked') {
-      void armAutoWake(session.id)
+      if (roleIdForSession(entry.company, session.id) === 'partner') void finishPartnerTurn(session.id, entry)
+      else void armAutoWake(session.id)
       return
     }
     const error = reason?.error
@@ -3529,16 +3693,23 @@ export function apply(ctx, config) {
   ctx.effect(() => () => approvalBridge?.dispose(), 'agent-company: session approval bridge')
 
   if (config?.reconcileWakesOnLoad !== false) ctx.effect(() => {
-    let stopped = false
-    const timer = setTimeout(() => {
-      if (stopped) return
+    let stopped = false, checking = false
+    const reconcile = () => {
+      if (stopped || checking) return
+      checking = true
       void rearmMissingMemberWakes().then(count => {
-        if (count) ctx.logger?.info?.(`agent-company: re-armed ${count} missing member wake(s)`)
-      }).catch(error => ctx.logger?.warn?.('agent-company: re-arm after reload failed', error))
-    }, 0)
+        if (count) ctx.logger?.info?.(`agent-company: continuity watchdog restored ${count} missing member wake(s)`)
+      }).catch(error => ctx.logger?.warn?.('agent-company: continuity watchdog failed', error))
+        .finally(() => { checking = false })
+    }
+    const timer = setTimeout(reconcile, 0)
+    const configured = Number(config?.continuityWatchdogMs)
+    const intervalMs = Number.isFinite(configured) && configured > 0 ? Math.max(10, configured) : 60000
+    const heartbeat = setInterval(reconcile, intervalMs)
     timer.unref?.()
-    return () => { stopped = true; clearTimeout(timer) }
-  }, 'agent-company: reconcile missing member wakes')
+    heartbeat.unref?.()
+    return () => { stopped = true; clearTimeout(timer); clearInterval(heartbeat) }
+  }, 'agent-company: continuity watchdog and missing member wake recovery')
 
   ctx.logger?.info?.(`agent-company ready, companies root ${companiesRoot}`)
 }

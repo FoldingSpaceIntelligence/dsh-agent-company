@@ -10,9 +10,13 @@ import { seed } from './team.js'
 import { createGateway } from './test-support/context-gateway-stub.mjs'
 const manifest = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
 
-function fixture(t, extra = {}, bootstrap = false, reloaded = false) {
+function fixture(t, extra = {}, bootstrap = false, reloaded = false, options = {}) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'company-fixture-')))
+  const disposers = []
   t.after(() => {
+    for (const dispose of disposers.splice(0).reverse()) {
+      try { dispose() } catch { /* test cleanup best effort */ }
+    }
     assert.equal(path.dirname(fs.realpathSync(root)), fs.realpathSync(os.tmpdir()))
     assert.match(path.basename(root), /^company-fixture-[a-zA-Z0-9]+$/)
     fs.rmSync(root, { recursive: true })
@@ -44,8 +48,11 @@ function fixture(t, extra = {}, bootstrap = false, reloaded = false) {
     schedule, sessionController, systemPrompt: { section: s => { hooks.prompt = s.text } },
     feishuAuthStatus: { available: false, authorized: false, verified: false, userReady: false, missingScopes: [] },
   }
-  if (reloaded) wakes.push({ id: 'wake-existing', title: '[公司续跑] sample', target: { kind: 'session', sessionId: 'boss' }, timing: { kind: 'after', after_seconds: 600 } })
-  apply({ tools: { register: tool => { tools[tool.name] = tool } }, effect: fn => fn(),
+  if (reloaded && options.seedWake !== false) wakes.push({ id: 'wake-existing', title: '[公司续跑] sample', target: { kind: 'session', sessionId: 'boss' }, timing: { kind: 'after', after_seconds: 600 } })
+  apply({ tools: { register: tool => { tools[tool.name] = tool } }, effect: fn => {
+      const dispose = fn()
+      if (typeof dispose === 'function') disposers.push(dispose)
+    },
     webServer: { register: route => { routes[route.path] = route.handler } },
     get: key => services[key], on: (name, fn) => {
       const prev = hooks[name]
@@ -58,6 +65,7 @@ function fixture(t, extra = {}, bootstrap = false, reloaded = false) {
     feishuRoutingAuditFile: path.join(root, 'feishu-routing-audit.jsonl'),
     feishuAuthStatus: async () => services.feishuAuthStatus,
     reconcileWakesOnLoad: reloaded,
+    ...(options.config || {}),
   })
   const call = async (name, args = {}, id = 'role', cwd) => (await tools[`company_${name}`].execute(args, { agent: { id, session:{ header:{ cwd } } } })).summary
   async function api(body, kind = 'owner', endpoint = body ? '/company/action' : '/company/state', targetDir = dir) {
@@ -754,6 +762,73 @@ test('startup reconciliation restores member wakes missing from an already-runni
   assert.equal(f.wakes.length, count, 'recovery must reuse existing wakes instead of stacking duplicates')
 })
 
+test('the continuity watchdog restores every running member after all one-shot wakes disappear', async t => {
+  const settle = ms => new Promise(resolve => setTimeout(resolve, ms))
+  const startedAt = new Date().toISOString()
+  const f = fixture(t, { paused: false, autoContinue: true, operating: { startedAt } }, false, true, {
+    seedWake: false,
+    config: { continuityWatchdogMs: 25 },
+  })
+  await settle(40)
+  assert.deepEqual(f.wakes.map(wake => wake.target.sessionId).sort(), ['boss', 'role'])
+  assert.ok(f.wakes.every(wake => wake.timing.after_seconds >= 60), 'partner next check uses its contract; ordinary role uses normal cadence')
+  // Simulate all persisted triggers disappearing (lost timers or host restart).
+  f.wakes.length = 0
+  await settle(65)
+  assert.deepEqual(f.wakes.map(wake => wake.target.sessionId).sort(), ['boss', 'role'], 'heartbeat rebuilds the run without waiting for a session turn-end event')
+  // An unstarted company with no starts marker is not revived by the watchdog.
+  const untouched = fixture(t, { paused: false, autoContinue: true }, false, true, { seedWake: false, config: { continuityWatchdogMs: 25 } })
+  await settle(40)
+  assert.equal(untouched.wakes.length, 0)
+})
+
+test('partner must deliver a checkpoint and real progress; idle loops trigger corrective wake and stall state', async t => {
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+  const f = fixture(t, { paused: false, autoContinue: true, plan: { reviewEverySeconds: 1200 } })
+  f.end('boss')
+  await settle()
+  let cp = (await f.state()).operating
+  assert.equal(cp.idleTurns, 1)
+  assert.equal(cp.stalled, false)
+  assert.equal(f.wakes[0].timing.after_seconds, 60)
+  assert.match(f.wakes[0].prompt, /公司运行纠偏/)
+  // Normal next check after an actual management action and a review checkpoint.
+  f.wakes.length = 0
+  await f.call('plan_update', { review: { revision: 0, result: '已向岗位下发下一项可验收工作', gap: '还没有交付结果', next: '核对回传并验收或改派' }, nextCheckSeconds: 120 }, 'boss')
+  await f.call('note', { text: '已补齐站点岗下一项工作', category: 'draft', evidence: 'company.json#commission-next' }, 'boss')
+  f.end('boss')
+  await settle()
+  cp = (await f.state()).operating
+  assert.equal(cp.idleTurns, 0)
+  assert.equal(cp.nextAction, '核对回传并验收或改派')
+  assert.ok(cp.lastCheckpointAt)
+  assert.ok(f.wakes[0].timing.after_seconds >= 110 && f.wakes[0].timing.after_seconds <= 120)
+  assert.doesNotMatch(f.wakes[0].prompt, /公司运行纠偏/)
+  // Two more status-only turns must escalate to a stalled corrective loop, not become idle/stopped.
+  for (let i = 1; i <= 2; i++) {
+    f.wakes.length = 0
+    f.end('boss')
+    await settle()
+    cp = (await f.state()).operating
+    assert.equal(cp.idleTurns, i)
+    assert.equal(f.wakes[0].timing.after_seconds, 60 * i)
+    assert.match(f.wakes[0].prompt, /公司运行纠偏/)
+  }
+  assert.equal(cp.stalled, true)
+  assert.match(cp.lastResult, /已向岗位/)
+  // A later real action clears the stall and does not leave the company paused.
+  f.wakes.length = 0
+  await f.call('plan_update', { review: { revision: 0, result: '已验收一个阶段交付', gap: '还差首单闭环', next: '继续推进收款验证' } }, 'boss')
+  await f.call('note', { text: '已验收阶段交付并转为下一任务', category: 'test', evidence: 'company.json#cm-next-result' }, 'boss')
+  f.end('boss')
+  await settle()
+  const final = await f.state()
+  assert.equal(final.paused, false)
+  assert.equal(final.operating.idleTurns, 0)
+  assert.equal(final.operating.stalled, false)
+  assert.equal(final.operating.nextAction, '继续推进收款验证')
+})
+
 test('unrelated schedules do not block work, concurrent hooks coalesce, waiting backs off', async t => {
   const f = fixture(t, { commissions: [{ title: 'test', status: 'blocked', owner: 'pos-a' }] })
   f.wakes.push({ title: '个人提醒', target: { kind: 'session', sessionId: 'role' } })
@@ -1016,7 +1091,8 @@ test('an assignment pulls an existing periodic auto-wake forward instead of wait
   f3.end('boss')
   await settle()
   assert.equal(f3.wakes.length, 1)
-  assert.ok(f3.wakes[0].timing.after_seconds >= 600, 'partner review wake defaults to the plan cadence')
+  assert.equal(f3.wakes[0].timing.after_seconds, 60, 'a partner turn without an action/checkpoint gets a short corrective wake instead of silently idling')
+  assert.match(f3.wakes[0].prompt, /公司运行纠偏/)
   await f3.call('add_commission', { title: '验收', owner: 'pos-a' }, 'boss')
   const [commission] = (await f3.state()).commissions
   await f3.call('update_commission', { id: commission.id, status: 'done', evidence: 'sample' })
@@ -1059,7 +1135,7 @@ test('efficiency backs off when it has no own active commission even while other
   assert.equal(f2.wakes[0].timing.after_seconds, 900)
 })
 
-test('efficiency auto-wake backs off while the whole company waits on the owner; partner cadence unchanged', async t => {
+test('efficiency auto-wake backs off while the whole company waits on the owner; partner keeps acting', async t => {
   const settle = () => new Promise(resolve => setImmediate(resolve))
   const eff = { name: '效率部合伙人', sessionId: 'efficiency-role' }
   const blocked = { id: 'waiting-job', title: '等待授权', owner: 'pos-a', status: 'blocked' }
@@ -1085,11 +1161,20 @@ test('efficiency auto-wake backs off while the whole company waits on the owner;
   await settle()
   assert.equal(f3.wakes[0].timing.after_seconds, 900)
 
-  // The partner keeps the cadence from its plan even while waiting on the owner.
+  // A partner turn with no action/checkpoint gets a short corrective wake.
   const f4 = fixture(t, { paused: false, autoContinue: true, wakeAfterSeconds: 900, efficiencyPartner: eff, commissions: [blocked], asks: [openAsk] })
   f4.end('boss')
   await settle()
+  assert.equal(f4.wakes[0].timing.after_seconds, 60)
+  assert.match(f4.wakes[0].prompt, /公司运行纠偏/)
+  // Once the partner records a concrete action and next check, the normal plan cadence resumes.
+  f4.wakes.length = 0
+  await f4.call('plan_update', { review: { revision: 0, result: '已向站点岗补齐独立验证步骤', gap: '仍待本人授权', next: '继续推进不依赖授权的验收' }, nextCheckSeconds: 600 }, 'boss')
+  await f4.call('note', { text: '已补齐站点岗独立验证步骤', category: 'draft', evidence: 'company.json#cm-next' }, 'boss')
+  f4.end('boss')
+  await settle()
   assert.equal(f4.wakes[0].timing.after_seconds, 600)
+  assert.doesNotMatch(f4.wakes[0].prompt, /公司运行纠偏/)
 })
 
 test('plans default to short horizons and preserve 3-hour checkpoints', async t => {
