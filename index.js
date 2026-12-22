@@ -19,7 +19,7 @@ import { findLarkCli, getFeishuAuthStatus } from './im-live.js'
 import { createOfficialImRuntime } from './im-routing.js'
 import { createSessionApprovalBridge } from './approval-bridge.js'
 import { detectAction, detectVerifiedAction, hasVerificationArtifact, autoAskFingerprint, priorAutoAsk, actionLabel, localRoute, dispatchDue, pendingFor } from './owner-action.js'
-import { scopes, fixedBoundary, policyOf, reviewTime, operatingBrief, decisionKey, linkFlow, flowFields, contextSections, sectionIndex, companyBrain, brainBrief, resourceLibrary, resourceBrief, normalizeImInfo, imInfoBrief } from './operations.js'
+import { scopes, fixedBoundary, autonomousWorkRule, policyOf, reviewTime, operatingBrief, decisionKey, linkFlow, flowFields, contextSections, sectionIndex, companyBrain, brainBrief, resourceLibrary, resourceBrief, normalizeImInfo, imInfoBrief } from './operations.js'
 import { checkForUpdate, resolveUpdateOptions, summarizeUpdateResult, updateBundleWithGitRetry, writeUpdateStatus, readUpdateStatus, errorMessage } from './updater.js'
 import { createContextNetwork, contextNetworkFile } from './context-network.js'
 import { fileFromConfig as feishuBindingsFile, loadBindings, saveBindings, bindingFor, bindAccount, unbindAccount, bindBot, unbindBot, bindRoleBot, unbindRoleBot, roleBotEntries, roleBotFor, botOwner, setBotRoute, sharedAccountCount, companyKey, maskAppId, DEFAULT_FEISHU_ACCOUNT_REF } from './feishu-bindings.js'
@@ -552,6 +552,7 @@ export function apply(ctx, config) {
       '不要因某条委托完成而停下：更新计划进度和下一关键动作，立即用 company_add_commission 分派给对应岗位（写清交付物、负责人、截止时间、依赖和验收）；需要用户提供资源或决定的，用 company_ask 登记。',
       '即使当前没有 active 委托，也应基于总计划创造/细化下一项可执行工作或复盘；只有用户暂停或公司目标已验收才停止。',
       '岗位未回传时检查计划和依赖，不重复催同一事项；有阻塞先做独立步骤。',
+      autonomousWorkRule,
     ].join('')
     if (roleId === EFFICIENCY_OWNER) return [
       `[效率部基建复盘]「${company.name}」距离上次已过 ${Math.max(1, Math.round(seconds / 60))} 分钟。`,
@@ -560,12 +561,14 @@ export function apply(ctx, config) {
       '有可复核的改进假设时，用 company_iteration 记录基线、单项改动与复测；基建能力用 company_efficiency_update(audit) 留证，未知不评分。',
       '可执行的流程或插件改进用 owner=efficiency 委托推进；需要业务决策只写证据与建议，交业务合伙人决定，不越权。',
       '无新证据或无可验证的改进时，保持静默：不输出业务任务清单、不重复催办、不重复报告无变化。',
+      autonomousWorkRule,
     ].join('')
     return [
       `[公司自动续跑]「${company.name}」距离上次已过 ${Math.max(1, Math.round(seconds / 60))} 分钟。`,
       '请先调用 company_status 查看公司状态、总计划、委托与最近动态，然后继续推进未完成的工作；',
       '按最新目标与判断规则自主拆分、验证。遇阻只停依赖项，换做职责内的独立任务；不重复催办或重复已完成的工作。岗位完成一项后核对总计划中的下一交接点，继续执行 owner 为自己的下一步。',
       '暂停时不执行，岗位不能因自己无事而暂停全公司。',
+      autonomousWorkRule,
     ].join('')
   }
 
@@ -604,6 +607,9 @@ export function apply(ctx, config) {
     // hourly review even while other roles are still working. A new assignment or an
     // owner reply still pulls its pending wake forward (explicit short delay).
     const efficiencyIdle = roleId === EFFICIENCY_OWNER && !company.commissions.some(c => c.status === 'active' && c.owner === EFFICIENCY_OWNER)
+    // Keep the normal cadence when any independent company work remains:
+    // a blocked role may still discover an unassigned next step in the plan.
+    // Do not turn a pending owner answer into a company-wide stop.
     const waiting = efficiencyIdle || (roleId !== 'partner' && !company.commissions.some(c => c.status === 'active') && (company.commissions.some(c => c.status === 'blocked') || company.asks.some(a => a.status === 'open')))
     const fallback = company.partner.sessionId === sessionId && !options.seconds ? (Number(company.plan?.reviewEverySeconds) || 600) : (Number(company.wakeAfterSeconds) || defaultWakeSeconds)
     const floor = options.immediate ? 1 : waiting && !options.seconds ? 3600 : 60
@@ -1751,7 +1757,7 @@ export function apply(ctx, config) {
 
   registerTool({
     name: 'company_ask',
-    description: '需要用户决定或本人动手时，立即登记到「需要你拍板」。扫码、登录、授权等操作必须在请用户操作前登记 humanAction:true，即使已有方案批准。',
+    description: '只有真正涉及目标/验收变更、付款、发布/外发、安装/授权、密钥/隐私、不可逆或风险不明，或现行公司规则明确交人判断时，才登记「需要你拍板」。目标内低风险可逆步骤先执行并留证，不要因细小路径选择而提问。扫码、登录、授权等本人操作必须预先登记 humanAction:true。',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -1777,7 +1783,9 @@ export function apply(ctx, config) {
       const action = detectAction(question) || (args.humanAction ? 'manual' : '')
       if (action && !memberSessionIds(company).includes(exec.agent.id)) throw Error('仅绑定成员可发起本人操作')
       if (action && /https?:\/\/|\bg\.co\/|data:image|\b\d{4,8}\b(?![-年])|\b\d{11}\b/i.test([question,args.options,args.notes,args.recommendation,args.scope].join(' '))) throw Error('本人操作只写入口和动作，去掉链接、验证码、电话等敏感信息')
-      const category = action ? 'critical' : text(args.category) || 'critical'
+      const requestedCategory = text(args.category)
+      if (requestedCategory && requestedCategory !== 'critical' && !Object.hasOwn(scopes, requestedCategory)) throw new Error('判断类别无效，未知或风险不明请使用 critical；不得伪造自主类别。')
+      const category = action ? 'critical' : requestedCategory || 'critical'
       const scope = text(args.scope)
       const commissionId = linkedJob(company, args)
       const options = text(args.options) || (action ? '已完成|操作失败|暂缓' : '')
@@ -1786,7 +1794,7 @@ export function apply(ctx, config) {
       if (previous) return { summary: previous.status === 'open'
         ? `${previous.id} 已在队列，尚未批准。不要重复催问，切换到独立工作。`
         : `${previous.id} 原答复：${previous.answer || (Array.isArray(previous.attachments) && previous.attachments.length ? '见所附图片' : '无面板授权，原操作已停止')}。仅供核对原事项，不能据此重复执行；新批次请明确范围。` }
-      if (company.policy.rules[category] === 'ai') return { summary: `本公司规则：${scopes[category]} 可自主判断，无需登记。仅在目标内且低风险可逆时执行，用 company_note 留证。${fixedBoundary} 如涉及这些情形请按 critical 提交。` }
+      if (company.policy.rules[category] === 'ai') return { summary: `本公司规则：${scopes[category]} 可自主判断，无需登记。先做一项最小可逆尝试并核对结果，用 company_note(category,commissionId,evidence) 留证；本步受阻则只阻塞依赖项、立即换做其他独立工作。${fixedBoundary} 涉及时请按 critical 提交。` }
       const ask = {
         id: makeId('ask'),
         category, scope, commissionId,
@@ -1805,7 +1813,7 @@ export function apply(ctx, config) {
       pushHistory(company, 'note', `向用户提问 ${ask.id}：${question}`)
       writeCompanyAt(entry.dir, company)
       if (action) return {summary:`已登记本人操作 ${ask.id}。${ask.reminderEnabled ? '5 分钟未回应由系统私信飞书一次。' : '本机未设置飞书提醒。'}不得自行重复催办。收到对话反馈或操作失效，用 company_stop_reminder 停止，不代答。`}
-      return { summary: `已登记 ${ask.id}：${question}。${reviewTime() ? '集中复核' : '静默入队'}，未获批准。现在换做独立工作，不要反复检查。` }
+      return { summary: `已登记 ${ask.id}：${question}。${reviewTime() ? '集中复核' : '静默入队'}，未获批准；只暂停依赖此答复的步骤，明确 next 和替代路径，立即继续职责内不依赖本次答复的独立工作，不要反复检查或催问。` }
     },
   })
 
@@ -1953,7 +1961,7 @@ export function apply(ctx, config) {
 
   registerTool({
     name: 'company_update_commission',
-    description: '更新当前公司的一条可独立结算的委托。状态：active（进行中）、blocked（真实卡点）、paused（暂缓）、done（按验收标准完成并交 evidence 才可结算）。发现原委托过大时拆成可独立完成的小委托并回写关系，不要无边界膨胀。',
+    description: '更新当前公司的一条可独立结算的委托。状态：active（进行中）、blocked（只阻塞真实依赖，写 next 和可行替代路径）、paused（暂缓）、done（按验收标准完成并交 evidence 才可结算）。一项受阻不代表全公司停工；立即切到自己其他独立工作。',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -2001,7 +2009,7 @@ export function apply(ctx, config) {
       pushHistory(company, 'task', `委托 ${commission.id} 状态更新为 ${commission.status}`)
       writeCompanyAt(entry.dir, company)
       if(role && role !== 'partner' && ['done','blocked'].includes(args.status) && company.partner.sessionId && !company.needsHandoff) await armAutoWake(company.partner.sessionId,{seconds:60})
-      return { summary: `已更新委托 ${commission.id}（${commission.status}）。需要完整状态时调用 company_status。` }
+      return { summary: `已更新委托 ${commission.id}（${commission.status}）。${args.status === 'blocked' ? '只停这项真实依赖；现在查看同岗位其他可独立推进的委托或计划内最小可验收工作，不要等待审批而空转。' : ''}需要完整状态时调用 company_status。` }
     },
   })
 
@@ -2429,6 +2437,7 @@ export function apply(ctx, config) {
           '## AI 公司运行准则',
           '公司运转只守两条原则：第一性原则——从目标、事实、约束和可复核证据推导下一步，不照搬形式或被沉没成本带走；奥卡姆剃刀——同一目标下选更简单、必要且足够的做法，不增加多余的岗位、流程、字段、汇报、提醒或工具。',
           '公司最重要的能力是围绕确认的目标自主持续运转：合伙人主动找差距、拆解、派工、验收、调整，岗位并行推进并把结果交回公司，不等人催；只有权限边界或确需老板取舍时才请示。',
+          autonomousWorkRule,
           '委托粒度必须适中：每条是一个完整、可独立完成、交付、验收和结算的工作单元，有唯一负责人、明确交付物、边界、截止时间和验收标准。不要大到跨多个阶段或多个交付物才能结算，也不要碎到无法单独验收或只是机械步骤。完成以验收标准和真实 evidence 结算。',
           ...(company.efficiencyPartner ? [`每个公司有自己的效率部合伙人，负责本公司运营效率、协作机制、AI 基建完善度和实际能力，主动维护智能公司插件（官方 GitHub 仓库 ${PLUGIN_REPOSITORY_URL}）；不代替业务合伙人做经营规划、优先级、岗位或业务判断，不重复业务复盘。看执行、决策、首次回传的时间样本与证据缺口，按已证实的缺口先选一项基建验证（模型与 Token 路由、电脑 Harness、公司数据、真实业务反馈、IM），用 company_efficiency_update(audit) 留证，未知不评分。实验只改变一项并复测，不以次数冲分。`] : ['本公司未开启效率部：不设效率维护角色，不生成效率维护委托，也不申请插件维护权限。业务合伙人按公司目标直接推进；需要改进时由业务合伙人自行分析。']),
           '交付同步（如公司配置了 IM 协作规则）：重要交付、阶段结论和需判断事项除留档外，还应通过已授权的渠道把脱敏摘要同步到内部协作群，不能只留在面板或只发给老板私聊。判断人、群、范围以公司资料为准；只采信已认证来源、明确对象和批次的判断，普通评论或转发不算批准。凭据、验证码、私人原文及未核实内容不发群。',

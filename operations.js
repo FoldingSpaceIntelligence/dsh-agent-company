@@ -6,6 +6,7 @@ export const scopes = {
   download: '可信来源的免费公开素材下载（不安装、不执行）',
 }
 export const fixedBoundary = '关键目标、验收变更、付款、发布、外发、安装授权、密钥、隐私、不可逆或风险不明的操作必须由人逐项确认。'
+export const autonomousWorkRule = '已确认目标内的公开调研、内部草稿、隔离可回滚测试及规则允许的免费公开素材下载，应先做最小可逆尝试、核对结果并留证；不把普通执行路径、措辞、优先顺序或小范围试错交给老板逐项审批。遇到真实权限或外部依赖，仅阻塞受影响的步骤，标明前置与替代路径，并立即转做职责内其他独立工作。审批等待不等于整家公司停工；无新证据不反复催问。'
 const text = value => typeof value === 'string' ? value.trim() : ''
 
 export function policyOf(raw, strict = false) {
@@ -18,7 +19,9 @@ export function policyOf(raw, strict = false) {
   for (const key of Object.keys(scopes)) {
     const value = raw?.rules?.[key]
     if (strict && !['ai', 'human'].includes(value)) throw new Error('请为每类事项选择判断人')
-    policy.rules[key] = value === 'ai' || (raw == null && key !== 'download') ? 'ai' : 'human'
+    // A new company can take bounded, no-install public downloads on its own.
+    // Every stored company keeps its explicitly saved or legacy human choice.
+    policy.rules[key] = value === 'ai' || raw == null ? 'ai' : 'human'
   }
   return policy
 }
@@ -34,6 +37,7 @@ export function operatingBrief(company) {
     `公司目标：${p.goal || '按现有委托与已确认的简报执行，不自行改变方向'}`,
     `75 分仅为普通初稿，不算完成。100 分验收：${p.accept || '逐项满足委托标准并交付可复核证据'}。120 分挑战：${p.stretch || '验证一种更好的路径，给出相对基线的实际增益'}。`,
     `判断规则 v${p.revision}（仅限本公司已同意目标内、低风险且可逆的工作）：` + Object.entries(scopes).map(([k,label]) => `${k} ${label} → ${p.rules[k] === 'ai' ? 'AI 自主' : '人判断'}`).join('；'),
+    autonomousWorkRule,
     fixedBoundary + ' 显式限制优先，未决不等于同意。规则不改变系统权限。',
     reviewTime() ? '当前是集中决策时段：汇总真正需要人的取舍、推荐及待验收成果；无变化不催。' : '当前是静默时段：普通决策只入面板队列，不主动打扰。继续独立工作，白天集中复核。',
     '需要用户本人动手不受普通决策时段限制，先 company_ask(humanAction:true, category:critical) 再在对话说明。提醒由本机配置处理，岗位不自行外发。',

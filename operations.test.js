@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { apply } from './index.js'
-import { reviewTime, resourceHeader, reviewHeader, operatingReview, contextSections, normalizeImInfo, imInfoBrief } from './operations.js'
+import { reviewTime, resourceHeader, reviewHeader, operatingReview, contextSections, normalizeImInfo, imInfoBrief, policyOf } from './operations.js'
 import { restoreCompany } from './portable.js'
 import { seed } from './team.js'
 import { createGateway } from './test-support/context-gateway-stub.mjs'
@@ -385,7 +385,7 @@ test('version, evidence updates, real clocks, first report immutable and local a
 test('legacy reads do not write, ratings keep decimals and outcomes require evidence', async t => {
   const f = fixture(t, { efficiency: { factors: { model: 2.7 }, iterations: [{ verdict: 'validated', evidence: ' ' }, { verdict: 'refuted', evidence: 'sample' }] } })
   assert.match(await f.call('status'), /基模 2.7.*已验证迭代 1/)
-  assert.equal((await f.state()).policy.rules.download, 'human')
+  assert.equal((await f.state()).policy.rules.download, 'ai', 'new company defaults low-risk free public downloads to autonomous; legacy explicit rules remain unchanged')
   assert.equal(fs.readFileSync(f.file, 'utf8'), f.original)
   assert.equal(f.prompt('unrelated'), '')
   assert.match(f.prompt('role'), /测评/)
@@ -413,6 +413,33 @@ test('company rules require owner, paired criteria and the current revision', as
   await assert.rejects(f.call('note', { text: '起草', category: 'draft' }))
   await f.call('note', { text: '起草', category: 'draft', evidence: '报告第 2 页' })
   assert.equal((await f.state()).decisions[0].owner, '质检')
+})
+
+test('goal-aligned reversible work proceeds without a routine approval while critical matters still wait', async t => {
+  const f = fixture(t, { policy: { rules: { research: 'ai', draft: 'ai', test: 'ai', download: 'human' } } })
+  const policy = (await f.state()).policy
+  assert.equal(policyOf().rules.download, 'ai', 'new companies start with free public downloads as independent work')
+  assert.equal(policy.rules.download, 'human', 'an existing company’s explicit or legacy human rule is not silently widened')
+  const brief = await f.call('context')
+  const rolePrompt = f.prompt('role')
+  for (const phrase of ['最小可逆尝试', '其他独立工作', '不把普通执行路径']) {
+    assert.ok(brief.includes(phrase), `context includes ${phrase}`)
+    assert.ok(rolePrompt.includes(phrase), `operating prompt includes ${phrase}`)
+  }
+  const before = (await f.state()).asks.length
+  const autonomous = await f.call('ask', { question: '内部草稿的措辞是否选甲？', category: 'draft' })
+  assert.match(autonomous, /最小可逆尝试/)
+  assert.equal((await f.state()).asks.length, before)
+  await assert.rejects(f.call('ask', { question: '是否自主支付？', category: 'unexpected' }), /判断类别无效/)
+  assert.equal((await f.state()).asks.length, before)
+  const humanAction = await f.call('ask', { question: '请你扫码验证', category: 'draft', humanAction: true })
+  assert.match(humanAction, /本人操作/)
+  assert.equal((await f.state()).asks.at(-1).category, 'critical')
+  const critical = await f.call('ask', { question: '是否修改已确认目标？', category: 'critical' })
+  assert.match(critical, /只暂停依赖此答复的步骤/)
+  assert.equal((await f.state()).asks.at(-1).category, 'critical')
+  assert.match(f.prompt('boss'), /最高运营决策者/)
+  assert.match(f.prompt('role'), /最小可逆尝试/)
 })
 
 test('old full-width menus become independent answers; a stale menu cannot be approved in bulk', async t => {
@@ -728,7 +755,7 @@ test('startup reconciliation restores member wakes missing from an already-runni
 })
 
 test('unrelated schedules do not block work, concurrent hooks coalesce, waiting backs off', async t => {
-  const f = fixture(t, { commissions: [{ title: 'test', status: 'blocked' }] })
+  const f = fixture(t, { commissions: [{ title: 'test', status: 'blocked', owner: 'pos-a' }] })
   f.wakes.push({ title: '个人提醒', target: { kind: 'session', sessionId: 'role' } })
   f.end('role'); f.end('role'); f.end('boss', 'blocked')
   await new Promise(resolve => setImmediate(resolve))
@@ -738,6 +765,24 @@ test('unrelated schedules do not block work, concurrent hooks coalesce, waiting 
   f.end('role')
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(f.wakes.length, 3)
+})
+
+test('one blocked commission or pending decision does not stop independent work in the same role', async t => {
+  const f = fixture(t, {
+    commissions: [
+      { id: 'cm-wait', owner: 'pos-a', title: '等待授权步骤', status: 'blocked', next: '等待本人操作后继续此项' },
+      { id: 'cm-free', owner: 'pos-a', title: '独立公开资料核对', status: 'active', next: '从公开资料取证' },
+    ],
+    asks: [{ id: 'ask-one', status: 'open', category: 'critical', ownerSessionId: 'role', ownerRoleId: 'pos-a', question: '需要本人授权' }],
+  })
+  const guidance = await f.call('update_commission', { id: 'cm-wait', status: 'blocked', progress: '此步骤需本人授权', next: '改做独立资料核对' }, 'role')
+  assert.match(guidance, /只停这项真实依赖.*独立/)
+  assert.equal((await f.state()).commissions.find(item => item.id === 'cm-free').status, 'active')
+  f.end('role')
+  await new Promise(resolve => setImmediate(resolve))
+  const roleWake = f.wakes.find(item => item.target.sessionId === 'role')
+  assert.equal(roleWake?.timing.after_seconds, 900, 'independent active work keeps the normal role cadence while an ask is open')
+  assert.match(roleWake?.prompt || '', /最小可逆尝试/)
 })
 
 test('abnormal turn ends re-arm the wake chain with a recovery prompt', async t => {
