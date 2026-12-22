@@ -1,4 +1,4 @@
-# v1.54.1 设计：团队、效率部、Agent Context Hub
+# v1.55.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
 
@@ -8,6 +8,13 @@
 - 改动：v1.52.1 的进程内标记在 HMR 隔离上下文里不保留，所以未生效；v1.52.2 改为在每次插件就绪后的 0 ms 对账调用 `rearmMissingMemberWakes()`：读取活跃 schedule，只处理已有本插件续跑/唤醒任务的 `autoContinue && !paused && !needsHandoff` 公司；计算各成员是否被本公司的任务覆盖，为缺失者按 `planWake` 正常节奏补排；已有待触发项跳过，暂停/交接公司及尚无任何公司任务的未启动公司跳过。不写标记文件，不依赖内存跨重载保留。
 - 边界：仅补排缺少唤醒的成员，不改写会话、不改工具/模型、不重建岗位、不暂停公司，也不影响其他公司；已有任务不会叠重复。它只发生在插件就绪时，不把改版号/发版当作恢复动作，也不自动升级插件。
 - 验证：回归测试 `startup reconciliation restores member wakes missing from an already-running company` 预置已运行公司的 boss 现有任务，断言缺失的 role/efficiency 分别补排 900/3600 秒、普通成员提示为自动续跑，boss 原任务保持 600 秒；随后各自 turn/end 不新增重复任务。旧实现只会留下 boss 一条、断言失败；修复后通过；全量 158 项。
+
+## 全 Harness 全局主题与官方品牌槽（v1.55.0）
+
+- 用户澄清：不是公司页局部主题，而是整个 DeepSeek Harness（含左上角品牌/logo）全局主题。运行时 Client Theme 服务提供 overrideTokens(source,{token:{light,dark}}) 与 sidebar.brand.mark/name single slots；内置 official-brand 占0级，single slot 最低 priority 渲染，因此公司插件用 priority -1 的官方 slot 注入而非改 DOM。
+- client apply 中创建 global token disposer 与两项 brand slot inject disposer：启动读 localStorage（默认空间折叠）→ brandTokenDisposer=theme.overrideTokens('agent-company:global-brand-theme', globalBrandTokens(palette))；同时注册 GlobalBrandMark(size,useTheme) 与 GlobalBrandName(useTheme)。GlobalBrandMark 对 FoldingSpace 用裁出的图形符号（brand/foldingspace-mark.png dataURL），其他主题/上传用原 logo dataURL；GlobalBrandName 用横版 dataURL 在侧栏品牌位显示。两者通过 useTheme(snapshot.revision) 订阅全局 theme/change，使自定义/切换即时刷新。
+- globalBrandTokens 由 palette 派生 light/dark：浅色底用白+品牌蓝轻微着色，深色底用 ink 的深海军蓝基；状态、文字、边框、侧栏填充均适配。 'default' 会 dispose token layer 并 dispose 两槽位，恢复 DSH 原厂配色/鱼形标/wordmark。写入 localStorage 仍只保存当前浏览器。
+- 删除 .ac-page 上旧的 ac-theme-branded/data-ac-theme/内嵌logo/局部渐变样式；公司页只保留设置弹窗入口与内容，全局主题由 DSH 主题服务自然作用到所有页面（含公司）。设置弹窗/分类/上传/恢复默认保留。
 
 ## 设置按钮与可扩展设置弹窗（v1.54.0）
 

@@ -17,7 +17,26 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   globalThis.window = { __ModuleLoader__: { load: value => { module = value } } }
   await import('./client.js')
   const slots = {}
-  module.factory(() => react).apply({ effect: fn => fn(), locale: { register: (_name, data) => { zh = data.zh }, bind: () => t }, slots: { inject: (_name, fn) => fn(), register: (slot, component) => { slots[slot.name] = component } } })
+  let themeOverride = null, themeDisposed = 0
+  const themeService = { overrideTokens: (source, tokens) => { themeOverride = { source, tokens }; return () => { themeDisposed++; themeOverride = null } } }
+  module.factory(() => react).apply({
+    effect: fn => fn(),
+    get: key => key === 'theme' ? themeService : undefined,
+    locale: { register: (_name, data) => { zh = data.zh }, bind: () => t },
+    slots: {
+      inject: (_name, fn) => fn(),
+      register: (slot, component) => { slots[slot.name] = component; return () => { if (slots[slot.name] === component) delete slots[slot.name] } },
+    },
+  })
+  assert.ok(themeOverride && themeOverride.source === 'agent-company:global-brand-theme', 'plugin registers a global DSH token override layer at startup')
+  for (const token of ['--dsw-alias-bg-base', '--dsw-alias-bg-layer-1', '--dsw-alias-bg-layer-2', '--dsw-alias-bg-overlay', '--dsw-alias-border-l1', '--dsw-alias-border-l2', '--dsw-alias-brand-primary', '--dsw-alias-label-primary', '--dsw-alias-label-secondary', '--dsw-alias-state-error-primary', '--dsw-alias-state-idle-primary', '--dsw-alias-state-success-primary', '--dsw-alias-state-warn-primary', '--dsw-specific-sidebar-fill']) {
+    assert.deepEqual(Object.keys(themeOverride.tokens[token]).sort(), ['dark', 'light'], `global theme provides both modes for ${token}`)
+  }
+  assert.equal(themeOverride.tokens['--dsw-alias-brand-primary'].light, '#1f6feb')
+  assert.equal(themeOverride.tokens['--dsw-alias-bg-base'].light, '#f3f7fe')
+  assert.equal(themeOverride.tokens['--dsw-alias-label-primary'].light, '#04102d')
+  assert.equal(slots['sidebar.brand.mark'].name, 'GlobalBrandMark', 'global brand mark slot is replaced while a theme is active')
+  assert.equal(slots['sidebar.brand.name'].name, 'GlobalBrandName', 'global top-left brand name is replaced while a theme is active')
   const now = Date.now(), iso = n => new Date(n).toISOString()
   const company = {
     name: '画板样例', dir: 'sample', paused: false, partner: { id: 'partner', name: '合伙人', sessionId: 'boss' }, efficiencyPartner: { name: '效率部合伙人', sessionId: 'efficiency-role' },
@@ -42,6 +61,12 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   const nodes = tree => { const values = []; walk(tree, node => { if (node.tag) values.push(node) }); return values }
   const textOf = tree => { const parts = []; walk(tree, node => { for (const child of node.children || []) if (typeof child === 'string' || typeof child === 'number') parts.push(String(child)) }); return parts.join(' ') }
   const hasClass = (node, name) => String(node.props?.className || '').split(/\s+/).includes(name)
+  const globalMarkTree = nodes(slots['sidebar.brand.mark']({ size: 24, useTheme: selector => selector({ revision: themeOverride ? 1 : 0 }) }))
+  assert.ok(globalMarkTree.some(node => node.tag === 'img' && /^data:image\/png;base64,/.test(node.props.src)), 'collapsed global rail uses the embedded FoldingSpace symbol')
+  const globalNameTree = nodes(slots['sidebar.brand.name']({ useTheme: selector => selector({ revision: 1 }) }))
+  const globalBrandLogo = globalNameTree.find(node => node.tag === 'img' && hasClass(node, 'ac-global-brand-logo'))
+  assert.ok(globalBrandLogo && /^data:image\/png;base64,/.test(globalBrandLogo.props.src), 'expanded global sidebar uses the embedded FoldingSpace horizontal logo')
+  assert.match(globalBrandLogo.props.alt, /FoldingSpace/)
   const board = mode => {
     view = mode
     const page = slots.main({ t, openSession() {}, startPosition() {} })
@@ -98,12 +123,7 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
 
   const page = slots.main({ t, openSession() {}, startPosition() {} })
   const pageNodes = nodes(page)
-  assert.equal(page.props['data-ac-theme'], 'foldingspace', 'the supplied FoldingSpace brand theme is the default')
-  assert.ok(hasClass(page, 'ac-theme-branded'))
-  assert.equal(page.props.style['--ac-brand'], '#1f6feb')
-  const brandLogo = pageNodes.find(node => node.tag === 'img' && hasClass(node, 'ac-brand-logo'))
-  assert.ok(brandLogo && /^data:image\/png;base64,/.test(brandLogo.props.src), 'brand logo renders from the local, embedded asset without network access')
-  assert.match(brandLogo.props.alt, /空间折叠|FoldingSpace/)
+  assert.ok(!page.props['data-ac-theme'] && !pageNodes.some(node => hasClass(node, 'ac-brand-logo')), 'the company page does not own a local-only theme skin; theming is global via DSH token overrides and brand slots')
   const settingsButton = pageNodes.find(node => node.tag === 'button' && hasClass(node, 'ac-settings-trigger'))
   assert.ok(settingsButton && textOf(settingsButton).includes('设置') && settingsButton.props['aria-haspopup'] === 'dialog' && settingsButton.props['aria-expanded'] === false, 'Settings sits in the top-right header controls and opens a dialog')
   const settingsNode = find(page, 'SettingsDialog')
@@ -129,6 +149,10 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
     const storedTheme = JSON.parse(themeStorage.get('agent-company:brand-theme:v1'))
     assert.equal(storedTheme.id, 'default', 'choosing the native theme persists that choice for the next reload')
     assert.equal(storedTheme.logo, undefined)
+    assert.equal(themeOverride, null, 'restoring default removes the global token override layer')
+    assert.ok(themeDisposed >= 1)
+    assert.equal(slots['sidebar.brand.mark'], undefined, 'restoring default returns the top-left brand mark to the shipped DSH slot occupant')
+    assert.equal(slots['sidebar.brand.name'], undefined, 'restoring default returns the top-left wordmark to the shipped DSH slot occupant')
   } finally {
     if (priorThemeStorage === undefined) delete globalThis.localStorage
     else Object.defineProperty(globalThis, 'localStorage', priorThemeStorage)
