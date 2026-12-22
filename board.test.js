@@ -66,10 +66,10 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   const globalNameTree = nodes(slots['sidebar.brand.name']({ useTheme: selector => selector({ revision: 1 }) }))
   const globalBrandLogo = globalNameTree.find(node => node.tag === 'img' && hasClass(node, 'ac-global-brand-logo'))
   assert.ok(globalBrandLogo && /^data:image\/png;base64,/.test(globalBrandLogo.props.src), 'expanded global sidebar shows the complete embedded horizontal FoldingSpace logo')
-  assert.equal(globalBrandLogo.props.style.width, '188px', 'full logo starts at its max bounded width before measurement')
-  assert.equal(globalBrandLogo.props.style.height, '34px', 'height follows the original logo aspect ratio inside the 38px cap')
+  assert.equal(globalBrandLogo.props.style.width, '130px', 'full logo starts at the safe width for DSH’s native 24px brand row')
+  assert.equal(globalBrandLogo.props.style.height, '24px', 'height follows the original logo aspect ratio inside the measured 24px row')
   const nameWrapper = globalNameTree.find(node => node.tag === 'span' && hasClass(node, 'ac-global-brand-name'))
-  assert.equal(nameWrapper.props.style.width, '188px', 'logo uses the max safe width for the 264px minimum sidebar')
+  assert.equal(nameWrapper.props.style.width, '130px', 'logo uses the safe initial width before measurement')
   assert.equal(nameWrapper.props.style.maxWidth, '100%')
   const duplicateMarkStyle = globalNameTree.find(node => node.tag === 'style')
   assert.ok(duplicateMarkStyle && duplicateMarkStyle.children.join('').includes('brandIdentity') && duplicateMarkStyle.children.join('').includes('display:none'), 'expanded row hides the separate collapsed-rail mark so the logo art is not duplicated')
@@ -77,8 +77,8 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   const originalBrandHooks = { useState: react.useState, useEffect: react.useEffect, useRef: react.useRef }
   const originalGCS = globalThis.getComputedStyle, originalRO = globalThis.ResizeObserver
   try {
-    let hookIndex = 0, states = [772 / 142, 188]
-    const parent = { className: 'kB3qhq_brand', clientWidth: 150 }
+    let hookIndex = 0, states = [772 / 142, 130]
+    const parent = { className: 'kB3qhq_brand', clientWidth: 150, clientHeight: 24 }
     const identity = { className: 'kB3qhq_brandIdentity', parentElement: parent }
     const fakeImg = { className: 'ac-global-brand-logo', parentElement: identity }
     react.useRef = () => ({ current: fakeImg })
@@ -90,9 +90,14 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
     let fitted = renderFitted()
     fitted = renderFitted()
     const fittedLogo = fitted.find(node => node.tag === 'img')
-    assert.equal(fittedLogo.props.style.width, '148px', 'narrow container shrinks width to 148px after measuring its real 150px parent')
-    assert.equal(fittedLogo.props.style.height, '27px', 'height recalculates from native aspect ratio so the logo remains fully contained')
+    assert.equal(fittedLogo.props.style.width, '130px', 'height-limited at DSH’s 24px brand row, giving a 130px-wide complete logo')
+    assert.equal(fittedLogo.props.style.height, '24px', 'both dimensions are measured and contained inside the available height')
     assert.equal(fittedLogo.props.style.objectFit, 'contain')
+    parent.clientWidth = 110; parent.clientHeight = 60
+    fitted = renderFitted(); fitted = renderFitted()
+    const narrowLogo = fitted.find(node => node.tag === 'img')
+    assert.equal(narrowLogo.props.style.width, '108px', 'width shortage wins over generous height')
+    assert.equal(narrowLogo.props.style.height, '20px', 'height follows aspect ratio when width is the active constraint')
   } finally {
     react.useState = originalBrandHooks.useState; react.useEffect = originalBrandHooks.useEffect; react.useRef = originalBrandHooks.useRef
     if (originalGCS === undefined) delete globalThis.getComputedStyle; else globalThis.getComputedStyle = originalGCS

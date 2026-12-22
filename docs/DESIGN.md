@@ -1,4 +1,4 @@
-# v1.55.3 设计：团队、效率部、Agent Context Hub
+# v1.55.4 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
 
@@ -9,7 +9,11 @@
 - 边界：仅补排缺少唤醒的成员，不改写会话、不改工具/模型、不重建岗位、不暂停公司，也不影响其他公司；已有任务不会叠重复。它只发生在插件就绪时，不把改版号/发版当作恢复动作，也不自动升级插件。
 - 验证：回归测试 `startup reconciliation restores member wakes missing from an already-running company` 预置已运行公司的 boss 现有任务，断言缺失的 role/efficiency 分别补排 900/3600 秒、普通成员提示为自动续跑，boss 原任务保持 600 秒；随后各自 turn/end 不新增重复任务。旧实现只会留下 boss 一条、断言失败；修复后通过；全量 158 项。
 
-## 左上角logo按实际宽高自动contain（v1.55.3）
+## 左上角logo同时受实测宽高约束（v1.55.4）
+
+- 实机放大发现：即使宽缩到父容器内，原24px品牌行仍把高约34px的logo底部裁掉。根因是fit只约束宽度且高度硬编码38/44。修复：ResizeObserver测量最近brandIdentity父容器clientWidth/clientHeight并扣padding；availableHeight=container.clientHeight（原生24px），宽度和高度两者取能容纳原图宽高比的最大等比框；初始安全值同步为130×24（FoldingSpace实测aspect），不再首帧溢出。custom同样按height24+可选宽度缩，padding仅横向。
+- 测试模拟完整品牌区150x24→130x24；110x60→108x20；均objectFit contain。全量158/158通过。实机截图放大验证中英文和图形完整，无底部裁切。
+
 
 - 固定188px在真正最小容器仍被父级overflow hidden裁一点。GlobalBrandName改用useRef+useEffect+ResizeObserver读取最近brandIdentity的父容器clientWidth和padding，同时根据img naturalWidth/naturalHeight计算宽高比，尺寸为同时满足可用宽度188px上限和38px高度上限的最大等比框；图片width/height由测量值驱动、objectFit contain、objectPosition left center；容器变化触发重算，窗口展开再放大回188px。
 - 测试模拟150px父宽，测后宽148px、高27px且objectFit contain，不再靠猜测；158/158通过。

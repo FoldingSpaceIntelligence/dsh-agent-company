@@ -118,7 +118,7 @@ window.__ModuleLoader__.load({
       const theme = readBrandTheme()
       const initialAspect = theme.id === 'foldingspace' ? 772 / 142 : 0
       const [logoAspect, setLogoAspect] = React.useState(initialAspect)
-      const [fitWidth, setFitWidth] = React.useState(188)
+      const [fitWidth, setFitWidth] = React.useState(130)
       const logoRef = React.useRef(null)
       React.useEffect(() => {
         const node = logoRef.current
@@ -130,13 +130,15 @@ window.__ModuleLoader__.load({
         const measure = () => {
           const styles = typeof getComputedStyle === 'function' ? getComputedStyle(container) : null
           const horizontalChrome = (parseFloat(styles?.paddingLeft) || 0) + (parseFloat(styles?.paddingRight) || 0)
+          const verticalChrome = (parseFloat(styles?.paddingTop) || 0) + (parseFloat(styles?.paddingBottom) || 0)
           const availableWidth = Math.max(48, Number(container.clientWidth || 0) - horizontalChrome - 2)
-          const maxLogoHeight = 38
+          const measuredHeight = Number(container.clientHeight || 0)
+          const availableHeight = Math.max(16, measuredHeight > 0 ? measuredHeight - verticalChrome : 24)
           const maxWidth = Math.min(188, availableWidth)
           const aspect = logoAspect > 0 ? logoAspect : 1
           let width = maxWidth
           let height = width / aspect
-          if (height > maxLogoHeight) { height = maxLogoHeight; width = height * aspect }
+          if (height > availableHeight) { height = availableHeight; width = height * aspect }
           const next = Math.max(32, Math.floor(width))
           setFitWidth(previous => previous === next ? previous : next)
         }
@@ -155,7 +157,7 @@ window.__ModuleLoader__.load({
       }, [theme.id, theme.logo, logoAspect])
       if (!theme.logo) return null
       const aspect = logoAspect > 0 ? logoAspect : initialAspect || 1
-      const fitHeight = Math.min(38, Math.floor(fitWidth / aspect))
+      const fitHeight = Math.max(16, Math.round(fitWidth / aspect))
       // DSH allows 264px as the minimum expanded sidebar width. The resize
       // observer measures the real brand slot instead of assuming its width:
       // choose the largest box that fits both available width and height while
@@ -170,7 +172,7 @@ window.__ModuleLoader__.load({
             const width = Number(image?.naturalWidth) || 0, height = Number(image?.naturalHeight) || 0
             if (width > 0 && height > 0) setLogoAspect(width / height)
           },
-          style: { display: 'block', width: `${fitWidth}px`, height: `${fitHeight}px`, maxWidth: '100%', boxSizing: 'border-box', padding: theme.id === 'foldingspace' ? '0' : '3px 5px', borderRadius: theme.id === 'foldingspace' ? '0' : '7px', background: theme.id === 'foldingspace' ? 'transparent' : '#fff', objectFit: 'contain', objectPosition: 'left center' } }))
+          style: { display: 'block', width: `${fitWidth}px`, height: `${fitHeight}px`, maxWidth: '100%', boxSizing: 'border-box', padding: theme.id === 'foldingspace' ? '0' : '0 4px', borderRadius: theme.id === 'foldingspace' ? '0' : '7px', background: theme.id === 'foldingspace' ? 'transparent' : '#fff', objectFit: 'contain', objectPosition: 'left center' } }))
     }
     function rgbHue(r, g, b) {
       const max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min
@@ -1747,7 +1749,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.55.3'
+    const clientVersion='1.55.4'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
