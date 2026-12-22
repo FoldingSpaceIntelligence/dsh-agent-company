@@ -274,6 +274,7 @@ export function apply(ctx, config) {
     : async () => getFeishuAuthStatus(findLarkCli())
   let officialImRuntime = null
   let feishuProvision = null
+  let feishuProvisionBatch = null
   let feishuConnectorEntry = null
   let feishuConnectorWatchAbort = null
   let feishuConnectorWatchTask = null
@@ -1015,6 +1016,18 @@ export function apply(ctx, config) {
     }
   }
 
+  function feishuProvisionBatchView() {
+    if (!feishuProvisionBatch) return null
+    const batch = feishuProvisionBatch
+    return {
+      id: batch.id, dir: batch.dir, status: batch.status, running: batch.running === true,
+      roleIds: [...batch.roleIds], completedRoleIds: [...batch.completedRoleIds],
+      currentRoleId: batch.currentRoleId || null, currentRoleName: batch.currentRoleName || '',
+      total: batch.roleIds.length, completed: batch.completedRoleIds.length,
+      startedAt: batch.startedAt, endedAt: batch.endedAt || null, error: batch.error || '',
+    }
+  }
+
   function feishuProvisionFail(message, httpStatus = 409) {
     const error = new Error(message)
     error.httpStatus = httpStatus
@@ -1040,6 +1053,8 @@ export function apply(ctx, config) {
       id: randomUUID(), dir: path.resolve(company.dir), roleId, roleName: role.name, label, status: 'waiting', running: true,
       startedAt: nowIso(), notice: null, error: '', botId: null, controller, cancelled: false, timedOut: false,
     }
+    let settleProvision
+    state.done = new Promise(resolve => { settleProvision = resolve })
     feishuProvision = state
     state.timer = setTimeout(() => {
       if (!state.running) return
@@ -1093,12 +1108,80 @@ export function apply(ctx, config) {
       } finally {
         state.running = false
         clearTimeout(state.timer)
+        settleProvision?.(state)
       }
     })()
     return feishuProvisionView()
   }
 
+  function startFeishuBotProvisionBatch(company) {
+    const imConnector = ctx.get('imConnector')
+    if (!imConnector || typeof imConnector.provision !== 'function') {
+      feishuProvisionFail('DSH 官方 IM 机器人服务不可用或版本过旧，请启用/升级 @deepseek-ai/dsh-im-bundle 后再创建机器人。')
+    }
+    if (feishuProvision?.running) feishuProvisionFail('已有一个机器人创建流程正在进行，请先完成或取消它，再全部创建。')
+    if (feishuProvisionBatch?.running) feishuProvisionFail('全部创建已在进行，请先完成或取消当前批次。')
+    const record = bindingFor(loadBindings(bindingsPath), company.dir)
+    const waitingRoles = companyRoleEntries(company).filter(role => !roleBotFor(record, role.id)?.botId)
+    if (!waitingRoles.length) feishuProvisionFail('所有角色都已有机器人，无需全部创建。')
+    const batch = {
+      id: randomUUID(), dir: path.resolve(company.dir), roleIds: waitingRoles.map(role => role.id),
+      completedRoleIds: [], currentRoleId: null, currentRoleName: '',
+      status: 'running', running: true, startedAt: nowIso(), endedAt: null, error: '', cancelled: false,
+    }
+    feishuProvisionBatch = batch
+    void runFeishuBotProvisionBatch(batch)
+    return feishuProvisionBatchView()
+  }
+
+  async function runFeishuBotProvisionBatch(batch) {
+    const finish = (status, error = '') => {
+      batch.status = status
+      batch.running = false
+      batch.endedAt = nowIso()
+      batch.error = error
+      batch.currentRoleId = null
+      batch.currentRoleName = ''
+    }
+    try {
+      for (const roleId of batch.roleIds) {
+        if (!batch.running || batch.cancelled) return
+        const company = readCompanyAt(batch.dir)
+        if (!company) { finish('error', '公司目录不存在，全部创建已停止。'); return }
+        const role = companyRoleEntries(company).find(item => item.id === roleId)
+        if (!role) { finish('error', `角色 ${roleId} 已不存在，全部创建已停止。`); return }
+        batch.currentRoleId = roleId
+        batch.currentRoleName = role.name
+        try {
+          startFeishuBotProvision(company, defaultRoleBotLabel(company, role), roleId)
+        } catch (error) {
+          finish('error', String(error?.message || error).slice(0, 400))
+          return
+        }
+        const current = feishuProvision
+        await current.done
+        if (!batch.running || batch.cancelled) return
+        if (current.status !== 'done') {
+          finish('error', current.error || '机器人创建未完成，全部创建已停止。')
+          return
+        }
+        if (!batch.completedRoleIds.includes(roleId)) batch.completedRoleIds.push(roleId)
+      }
+      finish(batch.cancelled ? 'cancelled' : 'done')
+    } catch (error) {
+      if (batch.running) finish('error', String(error?.message || error).slice(0, 400))
+    }
+  }
+
   function cancelFeishuBotProvision() {
+    if (feishuProvisionBatch?.running) {
+      feishuProvisionBatch.cancelled = true
+      feishuProvisionBatch.running = false
+      feishuProvisionBatch.status = 'cancelled'
+      feishuProvisionBatch.endedAt = nowIso()
+      feishuProvisionBatch.currentRoleId = null
+      feishuProvisionBatch.currentRoleName = ''
+    }
     if (!feishuProvision || !feishuProvision.running) return feishuProvisionView()
     feishuProvision.cancelled = true
     feishuProvision.status = 'cancelled'
@@ -1316,6 +1399,7 @@ export function apply(ctx, config) {
         updatedAt: record?.route?.updatedAt || null,
       },
       provision: feishuProvision && path.resolve(feishuProvision.dir) === dir ? feishuProvisionView() : null,
+      provisionBatch: feishuProvisionBatch && path.resolve(feishuProvisionBatch.dir) === dir ? feishuProvisionBatchView() : null,
       connector: feishuConnectorEntry ? {
         ...feishuConnectorEntry,
         operation: feishuConnectorEntry.operation ? { ...feishuConnectorEntry.operation } : null,
@@ -3198,6 +3282,13 @@ export function apply(ctx, config) {
           try {
             const provision = startFeishuBotProvision(company, body.label, text(body.roleId) || 'partner')
             return sendJson(response, 200, { ok: true, provision, binding: await feishuBindingStatus(company) })
+          } catch (error) {
+            return sendJson(response, error?.httpStatus || 400, { ok: false, error: String(error?.message || error) })
+          }
+        } else if (action === 'feishu_bot_provision_all') {
+          try {
+            const batch = startFeishuBotProvisionBatch(company)
+            return sendJson(response, 200, { ok: true, batch, provision: feishuProvisionView(), binding: await feishuBindingStatus(company) })
           } catch (error) {
             return sendJson(response, error?.httpStatus || 400, { ok: false, error: String(error?.message || error) })
           }

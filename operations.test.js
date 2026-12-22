@@ -1908,6 +1908,129 @@ test('role bots are created for one role at a time and auto-bind without touchin
   assert.deepEqual(removed, [positionBot.id])
 })
 
+test('create all sequences missing role bots, skips bound roles and binds each result', async t => {
+  const f = fixture(t, { positions: [{ id: 'pos-a', sessionId: 'session-role', name: '质检', responsibility: '测评' }] })
+  const file = JSON.parse(fs.readFileSync(f.file, 'utf8'))
+  file.partner.sessionId = 'session-boss1111'
+  fs.writeFileSync(f.file, JSON.stringify(file))
+  const created = []
+  const requests = []
+  let pending = []
+  f.services.imConnector = {
+    list: async () => created,
+    get: async id => created.find(bot => bot.id === id) || null,
+    state: async () => ({ kind: 'running' }),
+    provision: async request => {
+      requests.push(request)
+      request.interaction.notify({ message: '扫码授权角色机器人', url: `https://open.feishu.cn/page?role=${request.label}`, code: 'ROLE-CODE' })
+      return new Promise(resolve => pending.push({ resolve, label: request.label }))
+    },
+  }
+  const started = await f.api({ action: 'feishu_bot_provision_all' })
+  assert.equal(started.status, 200)
+  assert.equal(started.data.batch.running, true)
+  assert.equal(started.data.batch.total, 3, 'partner, efficiency partner and the position are unbound')
+  assert.equal(started.data.batch.currentRoleId, 'partner')
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].label, 'sample')
+  assert.equal((await f.api({ action: 'feishu_bot_provision_all' })).status, 409, 'a running batch cannot be duplicated')
+  const partnerBot = { id: 'bot-batch-partner', platform: 'lark', label: 'sample', appId: 'cli_batch_partner', satoriId: 'lark:cli_batch_partner', enabled: true, access: { users: [], writable: true } }
+  created.push(partnerBot)
+  pending[0].resolve(partnerBot)
+  await new Promise(resolve => setImmediate(resolve))
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(requests.length, 2, 'the next missing role starts only after the previous provisioning succeeds')
+  assert.equal(requests[1].label, 'sample · 效率部合伙人')
+  const midway = await f.api(null, 'owner', `/company/feishu-bindings?dir=${encodeURIComponent(f.dir)}`)
+  assert.equal(midway.data.provisionBatch.running, true)
+  assert.equal(midway.data.provisionBatch.completed, 1)
+  assert.equal(midway.data.provisionBatch.currentRoleId, 'efficiency')
+  assert.equal(midway.data.roles.find(role => role.id === 'partner').bound, true)
+  assert.equal(midway.data.roles.find(role => role.id === 'efficiency').bound, false)
+  assert.equal(midway.data.roles.find(role => role.id === 'pos-a').bound, false)
+  const efficiencyBot = { id: 'bot-batch-efficiency', platform: 'lark', label: 'sample · 效率部合伙人', appId: 'cli_batch_efficiency', satoriId: 'lark:cli_batch_efficiency', enabled: true, access: { users: [], writable: true } }
+  created.push(efficiencyBot)
+  pending[1].resolve(efficiencyBot)
+  await new Promise(resolve => setImmediate(resolve))
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(requests.length, 3)
+  assert.equal(requests[2].label, 'sample · 质检')
+  const roleBot = { id: 'bot-batch-quality', platform: 'lark', label: 'sample · 质检', appId: 'cli_batch_quality', satoriId: 'lark:cli_batch_quality', enabled: true, access: { users: [], writable: true } }
+  created.push(roleBot)
+  pending[2].resolve(roleBot)
+  await new Promise(resolve => setImmediate(resolve))
+  await new Promise(resolve => setImmediate(resolve))
+  const done = await f.api(null, 'owner', `/company/feishu-bindings?dir=${encodeURIComponent(f.dir)}`)
+  assert.equal(done.data.provisionBatch.running, false)
+  assert.equal(done.data.provisionBatch.status, 'done')
+  assert.equal(done.data.provisionBatch.completed, 3)
+  assert.deepEqual(done.data.roles.map(role => role.bound), [true, true, true])
+  assert.equal(done.data.roles.find(role => role.id === 'partner').botId, partnerBot.id)
+  assert.equal(done.data.roles.find(role => role.id === 'efficiency').botId, efficiencyBot.id)
+  assert.equal(done.data.roles.find(role => role.id === 'pos-a').botId, roleBot.id)
+  assert.equal((await f.api({ action: 'feishu_bot_provision_all' })).status, 409, 'a completed batch has no unbound roles to start')
+  assert.equal(JSON.stringify(done.data).includes('cli_batch_quality'), false, 'app ids and credentials are never exposed')
+})
+
+test('create all stops on the first failed role and reports the completed count', async t => {
+  const f = fixture(t, { positions: [{ id: 'pos-a', sessionId: 'session-role', name: '质检', responsibility: '测评' }] })
+  const file = JSON.parse(fs.readFileSync(f.file, 'utf8'))
+  file.partner.sessionId = 'session-boss1111'
+  fs.writeFileSync(f.file, JSON.stringify(file))
+  let calls = 0
+  f.services.imConnector = {
+    list: async () => [], get: async () => null, state: async () => ({ kind: 'unknown' }),
+    provision: async request => new Promise((resolve, reject) => {
+      calls += 1
+      if (calls === 1) return resolve({ id: 'bot-first', platform: 'lark', label: request.label, satoriId: 'lark:cli_first', enabled: true })
+      request.interaction.notify({ message: '扫码授权', url: 'https://open.feishu.cn/page?second=1', code: 'SECOND' })
+      request.signal.addEventListener('abort', () => reject(new Error('aborted')))
+      queueMicrotask(() => reject(new Error('官方创建失败')))
+    }),
+  }
+  const started = await f.api({ action: 'feishu_bot_provision_all' })
+  assert.equal(started.status, 200)
+  await new Promise(resolve => setImmediate(resolve))
+  await new Promise(resolve => setImmediate(resolve))
+  const after = await f.api(null, 'owner', `/company/feishu-bindings?dir=${encodeURIComponent(f.dir)}`)
+  assert.equal(calls, 2)
+  assert.equal(after.data.provisionBatch.running, false)
+  assert.equal(after.data.provisionBatch.status, 'error')
+  assert.equal(after.data.provisionBatch.completed, 1)
+  assert.match(after.data.provisionBatch.error, /官方创建失败/)
+  assert.equal(after.data.roles.find(role => role.id === 'partner').bound, true, 'the already completed role stays bound')
+  assert.equal(after.data.roles.find(role => role.id === 'pos-a').bound, false, 'the failed role is not bound')
+})
+
+test('cancelling create all aborts the current role and does not start the next', async t => {
+  const f = fixture(t)
+  let calls = 0
+  let aborted = false
+  f.services.imConnector = {
+    list: async () => [], get: async () => null, state: async () => ({ kind: 'unknown' }),
+    provision: async request => {
+      calls += 1
+      return new Promise((resolve, reject) => {
+        request.signal.addEventListener('abort', () => { aborted = true; reject(new Error('aborted')) })
+      })
+    },
+  }
+  const started = await f.api({ action: 'feishu_bot_provision_all' })
+  assert.equal(started.status, 200)
+  const cancelled = await f.api({ action: 'feishu_bot_provision_cancel' })
+  assert.equal(cancelled.status, 200)
+  assert.equal(cancelled.data.provision.status, 'cancelled')
+  await new Promise(resolve => setImmediate(resolve))
+  await new Promise(resolve => setImmediate(resolve))
+  const after = await f.api(null, 'owner', `/company/feishu-bindings?dir=${encodeURIComponent(f.dir)}`)
+  assert.equal(aborted, true)
+  assert.equal(calls, 1, 'cancellation stops before starting the next role')
+  assert.equal(after.data.provisionBatch.running, false)
+  assert.equal(after.data.provisionBatch.status, 'cancelled')
+  assert.equal(after.data.provisionBatch.completed, 0)
+  assert.ok(after.data.roles.every(role => role.bound === false))
+})
+
 test('a failed official bot removal leaves the company binding and route untouched', async t => {
   const f = fixture(t)
   const bot = { id: 'bot-fail', platform: 'lark', label: 'sample 专属机器人', appId: 'cli_fail', satoriId: 'lark:cli_fail', enabled: true, access: { chats: [], users: [], writable: true } }

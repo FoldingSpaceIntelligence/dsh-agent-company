@@ -355,6 +355,14 @@ window.__ModuleLoader__.load({
       'im.roles.title': '角色专属机器人',
       'im.roles.hint': '每个角色一个机器人、一条独立会话。点各角色的「创建机器人」后扫码授权即可；多个公司的机器人可以在同一个群，只有被 @ 的岗位会回复，业务合伙人会判断未 @ 的讨论并 @ 对应岗位。',
       'im.roles.create': '创建机器人',
+      'im.roles.createAll': '全部创建（{count}）',
+      'im.roles.createAllBusy': '正在全部创建…',
+      'im.roles.createAllTitle': '按角色顺序逐个创建并打开授权页；已有机器人的角色自动跳过。',
+      'im.roles.batchProgress': '正在批量创建：{role}（{done}/{total}）',
+      'im.roles.batchWaiting': '等待飞书扫码授权（{done}/{total}）',
+      'im.roles.batchDone': '全部创建完成：{done}/{total} 个角色机器人。',
+      'im.roles.batchCancelled': '全部创建已取消：已完成 {done}/{total} 个。',
+      'im.roles.batchError': '全部创建已停止：{message}',
       'im.roles.unbound': '未创建',
       'im.roles.remove': '删除并重建',
       'im.roles.check': '检查就绪',
@@ -637,6 +645,14 @@ window.__ModuleLoader__.load({
       'im.roles.title': 'Role-specific bots',
       'im.roles.hint': 'One bot and one independent session per role. Click “Create bot” for each role and scan to authorize. Bots from several companies can share one group; only the mentioned role replies, while the business partner bot may answer an unmentioned discussion and mention the right role.',
       'im.roles.create': 'Create bot',
+      'im.roles.createAll': 'Create all ({count})',
+      'im.roles.createAllBusy': 'Creating all…',
+      'im.roles.createAllTitle': 'Create missing bots in role order and open each authorization page; roles that already have bots are skipped.',
+      'im.roles.batchProgress': 'Creating bots: {role} ({done}/{total})',
+      'im.roles.batchWaiting': 'Waiting for Feishu scan authorization ({done}/{total})',
+      'im.roles.batchDone': 'All bots created: {done}/{total} role bots.',
+      'im.roles.batchCancelled': 'Batch creation cancelled: {done}/{total} completed.',
+      'im.roles.batchError': 'Batch creation stopped: {message}',
       'im.roles.unbound': 'Not created',
       'im.roles.remove': 'Delete and recreate',
       'im.roles.check': 'Check readiness',
@@ -1750,7 +1766,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.56.0'
+    const clientVersion='1.57.0'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -2269,6 +2285,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const [newBotLabel, setNewBotLabel] = React.useState(company?.name || '')
       const [awaitingLogin, setAwaitingLogin] = React.useState(false)
       const seenLoginOperation = React.useRef(false)
+      const openedProvision = React.useRef('')
       const load = React.useCallback(() => {
         setError('')
         const statusUrl = `company/im-status${company?.dir ? `?dir=${encodeURIComponent(company.dir)}` : ''}`
@@ -2290,12 +2307,24 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       }, [company?.dir])
       React.useEffect(() => { void load(); void loadBindings(false) }, [load, loadBindings])
       React.useEffect(() => { setNewBotLabel(company?.name || '') }, [company?.name])
-      const provisioning = bindings?.provision?.running === true
+      const provisioning = bindings?.provision?.running === true || bindings?.provisionBatch?.running === true
       React.useEffect(() => {
         if (!provisioning) return
         const timer = setInterval(() => { void loadBindings(false) }, 1500)
         return () => clearInterval(timer)
       }, [provisioning, loadBindings])
+      React.useEffect(() => {
+        const provision = bindings?.provision
+        const batch = bindings?.provisionBatch
+        const url = provision?.running && batch?.running && provision.roleId === batch.currentRoleId ? provision.notice?.url : ''
+        if (!url) return
+        const key = provision.id || url
+        if (openedProvision.current === key) return
+        openedProvision.current = key
+        if (typeof window !== 'undefined' && typeof window.open === 'function') {
+          try { window.open(url, '_blank', 'noopener,noreferrer') } catch { /* the visible Open link remains available */ }
+        }
+      }, [bindings])
       React.useEffect(() => {
         if (!awaitingLogin) return
         let stopped = false
@@ -2330,6 +2359,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
           }
           else if (payload.action === 'feishu_account_login_cancel') { seenLoginOperation.current = false; setAwaitingLogin(false); setNotice(t('im.loginCancelled')) }
           else if (payload.action === 'feishu_bot_provision_start') setNotice(t('im.provision.started'))
+          else if (payload.action === 'feishu_bot_provision_all') setNotice(t('im.roles.batchProgress').replace('{role}', result.batch?.currentRoleName || '').replace('{done}', String(result.batch?.completed || 0)).replace('{total}', String(result.batch?.total || 0)))
           else if (payload.action === 'feishu_bot_provision_cancel') setNotice(t('im.provision.cancelled'))
           else if (payload.action === 'feishu_bot_audience') setNotice(t(payload.mode === 'everyone' ? 'im.audience.updatedEveryone' : 'im.audience.updatedOwner'))
           else if (payload.action === 'feishu_bot_delete') { setNewBotLabel(company?.name || ''); setNotice(t('im.bot.removed')) }
@@ -2352,6 +2382,8 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
       const imUnavailable = Boolean(bindings) && b.capabilities?.imBundle === false
       const routeBlocked = !company?.partner?.sessionId || company?.paused || company?.needsHandoff || company?.autoContinue === false || !readyRoles.length || runningRoles.length !== boundRoles.length || boundRoles.some(role => role.access?.writable === false)
       const provision = b.provision || null
+      const provisionBatch = b.provisionBatch || null
+      const unboundRoles = roles.filter(role => !role.bound)
       const flowSteps = bindings ? [
         {
           key: 'account', title: t('im.flow.account'), done: Boolean(account.userReady && account.bound),
@@ -2466,6 +2498,20 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
               h('b', null, t('im.roles.title')),
               h('div', { className: 'ac-row-sub' }, t('im.roles.hint')),
               h('div', { className: 'ac-row-sub' }, t('im.roles.permissionHint')),
+              unboundRoles.length > 0 && h('div', { className: 'ac-im-actions', style: { marginTop: '8px' } },
+                h('button', { type: 'button', className: 'ac-btn primary',
+                  disabled: !!bindingBusy || !!provision?.running || !!provisionBatch?.running || imUnavailable,
+                  title: imUnavailable ? t('im.block.imUnavailable') : t('im.roles.createAllTitle'),
+                  onClick: () => { void actBinding({ action: 'feishu_bot_provision_all' }) } },
+                  bindingBusy === 'feishu_bot_provision_all' ? t('im.roles.createAllBusy') : t('im.roles.createAll').replace('{count}', String(unboundRoles.length)))),
+              provisionBatch && h('div', { className: 'ac-im-notice', role: 'status', style: { marginTop: '8px' } },
+                h('div', null, provisionBatch.running
+                  ? (provisionBatch.currentRoleName
+                    ? t('im.roles.batchProgress').replace('{role}', provisionBatch.currentRoleName).replace('{done}', String(provisionBatch.completed || 0)).replace('{total}', String(provisionBatch.total || 0))
+                    : t('im.roles.batchWaiting').replace('{done}', String(provisionBatch.completed || 0)).replace('{total}', String(provisionBatch.total || 0)))
+                  : provisionBatch.status === 'done' ? t('im.roles.batchDone').replace('{done}', String(provisionBatch.completed || 0)).replace('{total}', String(provisionBatch.total || 0))
+                    : provisionBatch.status === 'cancelled' ? t('im.roles.batchCancelled').replace('{done}', String(provisionBatch.completed || 0)).replace('{total}', String(provisionBatch.total || 0))
+                      : t('im.roles.batchError').replace('{message}', provisionBatch.error || ''))),
               routeEnabled && h('div', { className: 'ac-row-sub' }, t('im.roles.routeOn'))),
             roles.map(role => {
               const roleProvision = provision && provision.roleId === role.id ? provision : null
@@ -2485,7 +2531,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
                 !role.bound && h('div', { className: 'ac-row-sub' }, role.sessionId ? t('im.roles.createFirst') : t('im.roles.waitingSession')),
                 !role.bound && h('div', { className: 'ac-row-sub' }, t('im.roles.namePreview').replace('{name}', role.id === 'partner' ? String(company?.name || '') : `${company?.name || ''} · ${role.name}`)),
                 !role.bound && !roleProvision?.running && h('div', { className: 'ac-im-actions' },
-                  h('button', { type: 'button', className: 'ac-btn primary', disabled: !!bindingBusy || !!provision?.running || imUnavailable,
+                  h('button', { type: 'button', className: 'ac-btn primary', disabled: !!bindingBusy || !!provision?.running || !!provisionBatch?.running || imUnavailable,
                     title: imUnavailable ? t('im.block.imUnavailable') : (provision?.running && provision.roleId !== role.id) ? t('im.roles.busyOther') : undefined,
                     onClick: () => { void actBinding({ action: 'feishu_bot_provision_start', roleId: role.id, label: role.id === 'partner' ? String(company?.name || '') : `${company?.name || ''} · ${role.name}`.slice(0, 80) }) } },
                     bindingBusy === 'feishu_bot_provision_start' ? t('im.working') : t('im.roles.create'))),
@@ -2507,7 +2553,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
                     onClick: () => { void actBinding({ action: 'feishu_bot_audience', mode: 'owner', roleId: role.id }) } }, t('im.audience.ownerOnly'))),
                 role.bound && h('div', { className: 'ac-im-actions', style: { marginTop: '6px' } },
                   h('button', { type: 'button', className: 'ac-btn', disabled: !!bindingBusy, onClick: () => { void loadBindings(true) } }, t('im.roles.check')),
-                  h('button', { type: 'button', className: 'ac-btn ac-btn-danger', disabled: !!bindingBusy || !!provision?.running,
+                  h('button', { type: 'button', className: 'ac-btn ac-btn-danger', disabled: !!bindingBusy || !!provision?.running || !!provisionBatch?.running,
                     onClick: () => {
                       if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(t('im.roles.confirmRemove').replace('{role}', role.name))) return
                       void actBinding({ action: 'feishu_bot_delete', roleId: role.id })

@@ -360,7 +360,7 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
     route: { enabled: true }, availableBots: [runningBot], provision: null, connector: {},
   }
   let locked = renderFeishu(lockedBindings), lockedText = textOf(locked)
-  for (const phrase of ['接入顺序', '共享飞书账号', '角色专属机器人', '群内交流', '实时路由', '下一步：角色专属机器人', '1/2 个角色机器人', '角色专属机器人', '业务合伙人', '营销获客', '仅创建者可对话', '允许群成员对话', '删除并重建', '创建机器人']) assert.ok(lockedText.includes(phrase), phrase)
+  for (const phrase of ['接入顺序', '共享飞书账号', '角色专属机器人', '群内交流', '实时路由', '下一步：角色专属机器人', '1/2 个角色机器人', '角色专属机器人', '业务合伙人', '营销获客', '仅创建者可对话', '允许群成员对话', '删除并重建', '创建机器人', '全部创建（1）']) assert.ok(lockedText.includes(phrase), phrase)
   const routeStep = locked.find(node => node.tag === 'li' && hasClass(node, 'ac-im-flow-step') && textOf(node).includes('实时路由'))
   const routeButtons = locked.filter(node => node.tag === 'button' && ['开启实时路由', '关闭实时路由'].includes(textOf(node).trim()))
   assert.equal(routeButtons.length, 1, 'the route action has exactly one entry point')
@@ -391,6 +391,11 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
     createRole.props.onClick()
     await new Promise(resolve => setImmediate(resolve))
     assert.deepEqual(calls.at(-1).body, { action: 'feishu_bot_provision_start', roleId: 'pos-marketing', label: '画板样例 · 营销获客', dir: company.dir })
+    const createAll = locked.find(node => node.tag === 'button' && textOf(node).trim() === '全部创建（1）')
+    assert.ok(createAll && createAll.props.disabled === false, 'missing roles can be created as one sequential batch')
+    createAll.props.onClick()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(calls.at(-1).body, { action: 'feishu_bot_provision_all', dir: company.dir })
     const remove = locked.find(node => node.tag === 'button' && textOf(node).trim() === '删除并重建')
     assert.ok(remove && remove.props.disabled === false, 'each role bot can be reset by delete and recreate')
     remove.props.onClick()
@@ -416,6 +421,15 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
   assert.ok(createButtons.every(button => button.props.disabled === false), 'create is actionable with automatic role-specific names')
   assert.equal(reusable.some(node => node.tag === 'select'), false, 'existing bots are never offered for selection or rebinding')
   assert.equal(reusable.some(node => node.tag === 'button' && ['绑定机器人', '更换机器人'].includes(textOf(node).trim())), false)
+  const runningBatch = renderFeishu({
+    ...reusableBindings,
+    provision: { id: 'prov-batch', running: true, roleId: 'pos-marketing', roleName: '营销获客', notice: { url: 'https://open.feishu.cn/page?batch=1', code: 'BATCH' } },
+    provisionBatch: { id: 'batch-1', status: 'running', running: true, roleIds: ['pos-marketing'], completedRoleIds: [], currentRoleId: 'pos-marketing', currentRoleName: '营销获客', total: 1, completed: 0, error: '' },
+  })
+  const runningBatchText = textOf(runningBatch)
+  assert.ok(runningBatchText.includes('正在批量创建：营销获客（0/1）'), 'batch progress names the current role and completed count')
+  const blockedCreateAll = runningBatch.find(node => node.tag === 'button' && textOf(node).trim() === '全部创建（2）')
+  assert.equal(blockedCreateAll?.props.disabled, true, 'a running batch disables another batch while waiting for authorization')
 
   const unavailable = renderFeishu({
     capabilities: { imBundle: false, accountActions: true }, account: { bound: false, userReady: true, userName: 'MuningRing', sharedBy: 0, canBind: true },
