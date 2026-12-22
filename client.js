@@ -1639,7 +1639,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
         }))
     }
 
-    const clientVersion='1.54.0'
+    const clientVersion='1.54.1'
     function iterationStatus(item) {
       if (item.verdict !== 'validated' && item.verdict !== 'refuted') return 'running'
       return typeof item.evidence === 'string' && item.evidence.trim() && !/^(无|未知|待补|待核实|待验证|暂无|—|-|n\/a)$/i.test(item.evidence.trim()) ? item.verdict : 'noEvidence'
@@ -3459,7 +3459,7 @@ button.ac-gantt-label:hover, button.ac-gantt-label:focus-visible { background:va
               h('div', { className: 'ac-settings-kicker' }, t('settings.kicker')),
               h('h2', { id: 'ac-settings-title' }, t('settings.title')),
               h('p', { className: 'ac-row-sub' }, t('settings.subtitle'))),
-            h('button', { ref: closeRef, type: 'button', className: 'ac-btn', 'aria-label': t('settings.close'), onClick: onClose }, t('theme.close'))),
+            h('button', { ref: closeRef, type: 'button', className: 'ac-btn', 'aria-label': t('settings.close'), onClick: onClose }, t('settings.close'))),
           h('div', { className: 'ac-settings-body' },
             h('nav', { className: 'ac-settings-nav', 'aria-label': t('settings.navLabel') },
               h('button', { type: 'button', className: 'ac-settings-tab selected', 'aria-current': 'page' },
