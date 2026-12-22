@@ -42,6 +42,9 @@ export function operatingBrief(company) {
     fixedBoundary + ' 显式限制优先，未决不等于同意。规则不改变系统权限。',
     ...(company.operating?.startedAt ? [
       `运行心跳：最近检查点 ${company.operating.lastCheckpointAt || '尚未提交'}；连续无实质推进 ${company.operating.idleTurns || 0} 轮${company.operating.stalled ? '（运行纠偏中）' : ''}；下一行动：${company.operating.nextAction || '待确认'}；约定下次检查 ${company.operating.nextCheckAt || '待确认'}。`,
+      ...(Object.keys(company.operating.quotaRetries || {}).length ? [
+        `模型额度等待：${Object.keys(company.operating.quotaRetries).length} 个成员待恢复。系统会按 1/2/4/8/15/30 分钟自动重试；续费恢复后无需手动重启，下一次探测会从断点继续。`,
+      ] : []),
     ] : []),
     reviewTime() ? '当前是集中决策时段：汇总真正需要人的取舍、推荐及待验收成果；无变化不催。' : '当前是静默时段：普通决策只入面板队列，不主动打扰。继续独立工作，白天集中复核。',
     '需要用户本人动手不受普通决策时段限制，先 company_ask(humanAction:true, category:critical) 再在对话说明。提醒由本机配置处理，岗位不自行外发。',

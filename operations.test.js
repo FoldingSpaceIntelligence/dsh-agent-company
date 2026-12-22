@@ -48,7 +48,8 @@ function fixture(t, extra = {}, bootstrap = false, reloaded = false, options = {
     schedule, sessionController, systemPrompt: { section: s => { hooks.prompt = s.text } },
     feishuAuthStatus: { available: false, authorized: false, verified: false, userReady: false, missingScopes: [] },
   }
-  if (reloaded && options.seedWake !== false) wakes.push({ id: 'wake-existing', title: '[公司续跑] sample', target: { kind: 'session', sessionId: 'boss' }, timing: { kind: 'after', after_seconds: 600 } })
+  if (Array.isArray(options.wakes)) wakes.push(...options.wakes)
+  else if (reloaded && options.seedWake !== false) wakes.push({ id: 'wake-existing', title: '[公司续跑] sample', target: { kind: 'session', sessionId: 'boss' }, timing: { kind: 'after', after_seconds: 600 } })
   apply({ tools: { register: tool => { tools[tool.name] = tool } }, effect: fn => {
       const dispose = fn()
       if (typeof dispose === 'function') disposers.push(dispose)
@@ -890,7 +891,45 @@ test('abnormal turn ends re-arm the wake chain with a recovery prompt', async t 
   await settle()
   assert.equal(f.wakes.length, 1)
   assert.match(f.wakes[0].title, /配额恢复重试/)
-  assert.equal(f.wakes[0].timing.after_seconds, 1800)
+  assert.equal(f.wakes[0].timing.after_seconds, 60)
+  assert.match(f.wakes[0].prompt, /没有终止或删除/)
+  let quotaState = (await f.state()).operating.quotaRetries
+  assert.equal(quotaState.role.attempts, 1)
+  assert.ok(quotaState.role.nextRetryAt)
+  // A second failed probe backs off, but remains a recoverable pending task.
+  f.wakes.length = 0
+  await f.emit({ id: 'role' }, { type: 'turn/end', data: { reason: { kind: 'error', error: { code: 'QUOTA', message: 'Insufficient Balance' } } } })
+  await settle()
+  assert.equal(f.wakes[0].timing.after_seconds, 120)
+  assert.equal((await f.state()).operating.quotaRetries.role.attempts, 2)
+  // A successful continuation clears the quota wait marker; it is not a pause.
+  f.wakes.length = 0
+  f.end('role')
+  await settle()
+  assert.equal((await f.state()).operating.quotaRetries.role, undefined)
+  assert.equal((await f.state()).paused, false)
+})
+
+test('legacy thirty-minute quota waits are shortened after upgrade and can resume without a manual kick', async t => {
+  const settle = ms => new Promise(resolve => setTimeout(resolve, ms))
+  const startedAt = new Date().toISOString()
+  const legacy = {
+    id: 'legacy-quota', title: '[公司续跑] sample · 配额恢复重试', prompt: 'old wait',
+    target: { kind: 'session', sessionId: 'role' }, timing: { kind: 'after', after_seconds: 1800 },
+    scheduledAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+  }
+  const f = fixture(t, { paused: false, autoContinue: true, operating: { startedAt } }, false, true, {
+    wakes: [legacy],
+  })
+  await settle(30)
+  assert.equal(f.wakes.length, 2, 'legacy quota retry stays the role wake; partner gets its normal auto wake')
+  const retry = f.wakes.find(wake => wake.id === 'legacy-quota')
+  assert.equal(retry.timing.after_seconds, 60, 'the already-queued thirty-minute retry is pulled forward')
+  assert.match(retry.prompt, /没有终止或删除/)
+  const saved = await f.state()
+  assert.equal(saved.paused, false)
+  assert.equal(saved.operating.quotaRetries.role.attempts, 1)
+  assert.ok(saved.history.some(entry => /旧版30分钟的额度等待/.test(entry.text || '')))
 })
 
 test('quiet hours and pause do not grant permission or schedule tasks', async t => {

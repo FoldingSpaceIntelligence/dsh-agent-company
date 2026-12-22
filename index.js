@@ -36,6 +36,8 @@ const PARTNER_CHECKPOINT_MIN_SECONDS = 60
 const PARTNER_CHECKPOINT_MAX_SECONDS = 6 * 3600
 const PARTNER_STALL_PROBE_SECONDS = 60
 const PARTNER_STALL_MAX_SECONDS = 300
+const QUOTA_RETRY_DELAYS = [60, 120, 240, 480, 900, 1800]
+const LEGACY_QUOTA_RETRY_PROBE_SECONDS = 60
 const EFFICIENCY_FACTOR_KEYS = ['model', 'tools', 'data', 'feedback']
 const FEEDBACK_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
 const FEEDBACK_IMAGE_LIMIT = 9
@@ -237,6 +239,15 @@ function normalizeOperating(raw) {
     return Number.isFinite(at) ? new Date(at).toISOString() : ''
   }
   const count = value => Math.max(0, Math.min(999, Math.floor(Number(value) || 0)))
+  const quotaRetries = {}
+  for (const [sessionId, value] of Object.entries(source.quotaRetries && typeof source.quotaRetries === 'object' ? source.quotaRetries : {}).slice(0, 80)) {
+    if (!/^[\w-]{1,100}$/.test(sessionId) || !value || typeof value !== 'object') continue
+    quotaRetries[sessionId] = {
+      attempts: count(value.attempts),
+      lastFailedAt: when(value.lastFailedAt),
+      nextRetryAt: when(value.nextRetryAt),
+    }
+  }
   return {
     startedAt: when(source.startedAt),
     lastTurnAt: when(source.lastTurnAt),
@@ -250,6 +261,7 @@ function normalizeOperating(raw) {
     stalled: source.stalled === true,
     revision: count(source.revision),
     lastTurnRevision: count(source.lastTurnRevision),
+    quotaRetries,
   }
 }
 function planBrief(company) {
@@ -750,6 +762,54 @@ export function apply(ctx, config) {
           : undefined
         await armAutoWake(sessionId, seconds === undefined ? {} : { seconds })
         armed += 1
+      }
+      // Older versions waited a full 30 minutes before the first quota recovery
+      // probe. Once a running company is loaded, accelerate those already-queued
+      // retries to 60 seconds and persist their attempt count. Later failures use
+      // the short exponential backoff in scheduleQuotaRecovery.
+      const legacyQuota = active.filter(item => companyOwnedSchedule(item)
+        && item?.target?.kind === 'session' && memberSet.has(item.target.sessionId)
+        && text(item.title).includes('配额恢复重试'))
+      for (const item of legacyQuota) {
+        const sessionId = item.target.sessionId
+        let fresh = readCompanyAt(entry.dir)
+        if (!fresh || fresh.paused || !fresh.autoContinue || fresh.needsHandoff) break
+        let current = normalizeOperating(fresh.operating)
+        if (current.quotaRetries[sessionId]) continue
+        const dueAt = Date.parse(item.scheduledAt || '')
+        if (!Number.isFinite(dueAt) || dueAt - Date.now() > LEGACY_QUOTA_RETRY_PROBE_SECONDS * 1000) {
+          let updated
+          try {
+            updated = await schedule.edit({
+              id: item.id,
+              action: 'update',
+              patch: {
+                timing: { kind: 'after', after_seconds: LEGACY_QUOTA_RETRY_PROBE_SECONDS },
+                prompt: `[公司额度恢复探测]「${fresh.name}」上一轮因模型额度/限流中断，任务仍保留，没有终止或删除。这是续费/恢复后的自动探测：请先 company_status 查看上次未完成的工作、委托证据与最近动态，从断点继续。若仍不可用，简短说明后由系统继续自动探测，不要写成完成，也不要另问用户是否重试。`,
+              },
+            }, sessionId)
+            if (updated?.code) continue
+          } catch (error) {
+            ctx.logger?.warn?.('agent-company: could not expedite legacy quota retry', error)
+            continue
+          }
+        }
+        fresh = readCompanyAt(entry.dir)
+        if (!fresh || fresh.paused || !fresh.autoContinue || fresh.needsHandoff) break
+        current = normalizeOperating(fresh.operating)
+        fresh.operating = normalizeOperating({
+          ...current,
+          quotaRetries: {
+            ...current.quotaRetries,
+            [sessionId]: {
+              attempts: 1,
+              lastFailedAt: nowIso(),
+              nextRetryAt: new Date(Date.now() + LEGACY_QUOTA_RETRY_PROBE_SECONDS * 1000).toISOString(),
+            },
+          },
+        })
+        pushHistory(fresh, 'wake', '已识别旧版30分钟的额度等待，提前到60秒内自动探测；续费恢复后自动继续。')
+        writeCompanyAt(entry.dir, fresh)
       }
     }
     return armed
@@ -2720,6 +2780,8 @@ export function apply(ctx, config) {
     const company = readCompanyAt(entry.dir) || entry.company
     if (company.paused || !company.autoContinue || company.needsHandoff) return
     const operating = normalizeOperating(company.operating)
+    const pendingQuota = { ...operating.quotaRetries }
+    if (pendingQuota[sessionId]) delete pendingQuota[sessionId]
     const hasCheckpoint = operating.revision > operating.lastTurnRevision
     const activity = turnActions.get(sessionId) || { progress: 0, tools: [] }
     turnActions.delete(sessionId)
@@ -2735,6 +2797,7 @@ export function apply(ctx, config) {
       idleTurns,
       stalled,
       lastTurnRevision: operating.revision,
+      quotaRetries: pendingQuota,
     })
     if (operating.stalled && !stalled) pushHistory(company, 'system', '运行纠偏后合伙人已恢复实质推进。')
     if (stalled && !operating.stalled) pushHistory(company, 'system', `运行纠偏：合伙人连续 ${idleTurns} 轮无实质推进；已要求立即采取管理动作或联系责任人，不能只等待。`)
@@ -2770,6 +2833,38 @@ export function apply(ctx, config) {
     })
   }
 
+  function clearQuotaWait(sessionId, entry) {
+    const company = readCompanyAt(entry.dir)
+    if (!company?.operating?.quotaRetries?.[sessionId]) return
+    const quotaRetries = { ...company.operating.quotaRetries }
+    delete quotaRetries[sessionId]
+    company.operating = normalizeOperating({ ...company.operating, quotaRetries })
+    writeCompanyAt(entry.dir, company)
+  }
+
+  async function scheduleQuotaRecovery(sessionId, entry, { code, message }) {
+    const company = readCompanyAt(entry.dir) || entry.company
+    const operating = normalizeOperating(company.operating)
+    const previous = operating.quotaRetries[sessionId] || {}
+    const attempts = Math.min(99, (previous.attempts || 0) + 1)
+    const seconds = QUOTA_RETRY_DELAYS[Math.min(attempts - 1, QUOTA_RETRY_DELAYS.length - 1)]
+    const retryAt = new Date(Date.now() + seconds * 1000).toISOString()
+    company.operating = normalizeOperating({
+      ...operating,
+      quotaRetries: {
+        ...operating.quotaRetries,
+        [sessionId]: { attempts, lastFailedAt: nowIso(), nextRetryAt: retryAt },
+      },
+    })
+    writeCompanyAt(entry.dir, company)
+    await armAutoWake(sessionId, {
+      seconds,
+      title: `${AUTO_TITLE_PREFIX} ${company.name} · 配额恢复重试`,
+      prompt: `[公司额度恢复探测]「${company.name}」上一轮因模型额度/限流（${code || 'QUOTA'}：${message.slice(0, 160)}）中断，任务仍保留，没有终止或删除。这是第 ${attempts} 次自动恢复探测；请先 company_status 查看上次未完成的工作、委托证据与最近动态，从断点继续，不重复已完成的工作。若额度仍不可用，简短说明后由系统继续自动重试，不要把它写成完成，也不要另问用户是否重试。`,
+      historyNote: `额度/限流挂起：${code || 'QUOTA'}（${message.slice(0, 100)}）。未终止；将在 ${seconds} 秒后进行第 ${attempts} 次自动恢复探测（间隔逐次延长至最多30分钟），续费或恢复后从断点继续。`,
+    })
+  }
+
   ctx.on('session/event', (session, event) => {
     if (!event) return
     if (event.type === 'turn/start') { activeTurns.add(session.id); return }
@@ -2784,7 +2879,10 @@ export function apply(ctx, config) {
     if (entry.company.paused || !entry.company.autoContinue) return
     if (kind === 'completed' || kind === 'max-tokens' || kind === 'blocked') {
       if (roleIdForSession(entry.company, session.id) === 'partner') void finishPartnerTurn(session.id, entry)
-      else void armAutoWake(session.id)
+      else {
+        clearQuotaWait(session.id, entry)
+        void armAutoWake(session.id)
+      }
       return
     }
     const error = reason?.error
@@ -2792,13 +2890,7 @@ export function apply(ctx, config) {
     const message = String(error?.message || '')
     const quotaFailure = kind === 'error' && (code === 'QUOTA' || code === 'RATE_LIMIT' || /insufficient balance|quota|rate.?limit/i.test(message))
     if (quotaFailure) {
-      const seconds = Math.max(1800, Math.round(Number(entry.company.wakeAfterSeconds) || defaultWakeSeconds))
-      void armAutoWake(session.id, {
-        seconds,
-        title: `${AUTO_TITLE_PREFIX} ${entry.company.name} · 配额恢复重试`,
-        prompt: `[公司配额恢复重试]「${entry.company.name}」上一轮因模型配额/限流（${code || 'QUOTA'}：${message.slice(0, 160)}）中断，任务已挂起并等待恢复。请先 company_status 看上次未完成的工作与最近动态，再从断点继续；若仍不可用，本轮说明原因后继续留下一次重试。`,
-        historyNote: `配额/限流挂起：${code || 'QUOTA'}（${message.slice(0, 100)}）。已安排 ${Math.round(seconds / 60)} 分钟后自动重试；恢复后从断点继续。`,
-      })
+      void scheduleQuotaRecovery(session.id, entry, { code, message })
       return
     }
     // 非配额异常结束（如 aborted/disposed、连接中断）同样会留下未完成的工作。
