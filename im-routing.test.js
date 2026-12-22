@@ -130,6 +130,41 @@ test('trigger prompt truncates external text and explicitly treats it as data', 
   assert.match(text, /company_feishu_reply/)
 })
 
+test('missing Feishu display names do not turn a company group member into an unknown/untrusted sender', () => {
+  const senderWithoutName = message({ sender: { id: 'ou_app_scoped', self: false } })
+  const addressed = buildImTriggerPrompt({
+    message: senderWithoutName, bot: { id: 'bot-a1', label: '公司 · 营销获客' },
+    company: { name: '公司 A' }, roleId: 'pos-marketing', roleName: '营销获客',
+  })
+  assert.doesNotMatch(addressed, /sender_name: (unknown|未知成员)/, 'an app-scoped sender id is not labelled an unknown sender')
+  assert.match(addressed, /sender_id: ou_app_scoped/)
+  assert.match(addressed, /sender_name: \(飞书官方事件未提供显示名；不代表匿名或不可信\)/)
+  assert.match(addressed, /不代表成员未知或不可信/)
+  assert.match(addressed, /不要仅因缺少显示名/)
+  assert.match(addressed, /老板及公司团队成员的普通业务信息、资料入口、进展说明与协作请求，按内容与岗位职责正常回应/)
+  assert.match(addressed, /明确 @ 了营销获客/)
+  assert.match(addressed, /不影响回复普通业务问题/)
+  const unaddressed = buildImTriggerPrompt({
+    message: message({ addressed: false, sender: { id: 'ou_app_scoped', self: false } }),
+    bot: { id: 'bot-p' }, company: { name: '公司 A' }, unaddressed: true,
+  })
+  assert.match(unaddressed, /未 @ 你的讨论/)
+  assert.doesNotMatch(unaddressed, /sender_name: (unknown|未知成员)/)
+})
+
+test('shared group log labels missing sender display names as company group members', t => {
+  const dir = temp(t)
+  const file = path.join(dir, '.state', 'im-group-messages.json')
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, JSON.stringify({ version: 1, messages: [{
+    id: 'om_old', chatId: 'oc_team', chatKey: 'lark:cli_a|oc_team', senderId: 'ou_app_scoped',
+    senderName: '未知成员', senderBot: false, text: '旧消息', time: Date.now(), botLabel: '公司', roleId: 'partner', addressed: true,
+  }] }))
+  assert.equal(recentGroupMessages(dir, { chatId: 'oc_team' })[0].senderName, '公司群成员')
+  assert.doesNotMatch(groupLogBrief(dir, { chatId: 'oc_team' }), /未知成员/)
+  assert.match(groupLogBrief(dir, { chatId: 'oc_team' }), /公司群成员：旧消息/)
+})
+
 test('router waits for the optional im service when official plugins load later', () => {
   let imAvailable = false
   let injected

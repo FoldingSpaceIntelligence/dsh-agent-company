@@ -58,13 +58,14 @@ export function appendGroupMessage(dir, message, context = {}) {
   if (!id || !chatId) return false
   const state = readState(dir)
   if (state.messages.some(item => item.id === id && item.chatId === chatId)) return false
+  const senderBot = message?.sender?.isBot === true
   const row = {
     id,
     chatId,
     chatKey: cleanText(message?.chat?.key, 300),
     senderId: cleanText(message?.sender?.id, 180),
-    senderName: cleanText(message?.sender?.name, 120) || '未知成员',
-    senderBot: message?.sender?.isBot === true,
+    senderName: cleanText(message?.sender?.name, 120) || (senderBot ? '群内机器人' : '公司群成员'),
+    senderBot,
     text: cleanText(message?.text),
     time: Number.isFinite(Number(message?.time)) ? Number(message.time) : Date.now(),
     botLabel: cleanText(context?.botLabel, 120),
@@ -84,7 +85,12 @@ export function recentGroupMessages(dir, options = {}) {
   const messages = readState(dir).messages
     .filter(item => !chatId || item.chatId === chatId)
     .slice(-limit)
-  return messages.map(item => ({ ...item }))
+  return messages.map(item => ({
+    ...item,
+    senderName: !item.senderName || item.senderName === '未知成员'
+      ? (item.senderBot ? '群内机器人' : '公司群成员')
+      : item.senderName,
+  }))
 }
 
 /** Model-facing shared group observation for company_context and Feishu triggers. */
