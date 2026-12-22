@@ -98,6 +98,33 @@ test('Gantt and timeline render as SVG drawings with real dates and selectable w
 
   const page = slots.main({ t, openSession() {}, startPosition() {} })
   const pageNodes = nodes(page)
+  assert.equal(page.props['data-ac-theme'], 'foldingspace', 'the supplied FoldingSpace brand theme is the default')
+  assert.ok(hasClass(page, 'ac-theme-branded'))
+  assert.equal(page.props.style['--ac-brand'], '#1f6feb')
+  const brandLogo = pageNodes.find(node => node.tag === 'img' && hasClass(node, 'ac-brand-logo'))
+  assert.ok(brandLogo && /^data:image\/png;base64,/.test(brandLogo.props.src), 'brand logo renders from the local, embedded asset without network access')
+  assert.match(brandLogo.props.alt, /空间折叠|FoldingSpace/)
+  assert.ok(pageNodes.some(node => hasClass(node, 'ac-theme-trigger') && node.tag === 'summary' && textOf(node).includes('主题')), 'Theme sits in the top-right header controls')
+  const themePanel = find(page, 'ThemePanel')
+  assert.ok(themePanel, 'ThemePanel is available from the header')
+  const themePanelTree = nodes(themePanel.tag(themePanel.props))
+  const themeCards = themePanelTree.filter(node => node.tag === 'button' && hasClass(node, 'ac-theme-card'))
+  assert.equal(themeCards.length, 2, 'default and FoldingSpace presets are shown')
+  assert.ok(themeCards[1].props['aria-pressed'] === true && textOf(themeCards[1]).includes('空间折叠'))
+  assert.ok(themePanelTree.some(node => node.tag === 'input' && node.props.type === 'file' && /image\/png,image\/jpeg,image\/webp/.test(node.props.accept)), 'user can upload a local logo image')
+  assert.ok(textOf(themePanelTree).includes('不会上传') && themePanelTree.filter(node => hasClass(node, 'ac-theme-color')).length === 4, 'panel explains local-only storage and previews the extracted palette')
+  const themeStorage = new Map()
+  const priorThemeStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: key => themeStorage.get(key) ?? null, setItem: (key, value) => themeStorage.set(key, String(value)) } })
+  try {
+    themeCards[0].props.onClick()
+    const storedTheme = JSON.parse(themeStorage.get('agent-company:brand-theme:v1'))
+    assert.equal(storedTheme.id, 'default', 'choosing the native theme persists that choice for the next reload')
+    assert.equal(storedTheme.logo, undefined)
+  } finally {
+    if (priorThemeStorage === undefined) delete globalThis.localStorage
+    else Object.defineProperty(globalThis, 'localStorage', priorThemeStorage)
+  }
   const pageHead = pageNodes.find(node => hasClass(node, 'ac-head'))
   assert.ok(pageHead && !textOf(pageHead).includes('打开合伙人会话'), 'top header no longer has the partner-session button')
   const positionsWork = find(page, 'CompanyWork'); assert.ok(positionsWork)
