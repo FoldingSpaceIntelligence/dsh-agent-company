@@ -126,10 +126,16 @@ export function createOfficialImRuntime(ctx, { bindingsPath, readCompanyAt } = {
       let groupContext = ''
       try { groupContext = groupLogBrief(match.record.companyDir, { chatId: String(message.chat?.ref?.id || ''), limit: 14 }) } catch { groupContext = '' }
       const text = buildImTriggerPrompt({ message, bot: match.bot, company, roleId, roleName, unaddressed: !addressed, groupContext })
+      // A human @mention is a direct request and must be seen at the running
+      // turn's next model step. queue would park it behind the entire turn
+      // (which can wait for hours on CUA/approval work), so the member sees
+      // no reply even though the message was accepted. Passive unaddressed
+      // discussion still queues rather than interrupting the active turn.
+      const deliveryMode = addressed ? 'steer' : 'queue'
       const receipt = await controller.prompt({
         sessionId,
         requestId: `company-feishu-im-${canonical}`,
-        mode: 'queue',
+        mode: deliveryMode,
         content: [{ type: 'text', text }],
       }, new AbortController().signal)
       if (receipt?.accepted !== true) return next()
@@ -140,7 +146,7 @@ export function createOfficialImRuntime(ctx, { bindingsPath, readCompanyAt } = {
       lastRoute = {
         at: new Date().toISOString(), companyDir: match.record.companyDir, companyName: company.name || '',
         botId: match.binding.botId, botLabel: match.bot.label || '', roleId, roleName,
-        chatKey: String(message.chat?.key || ''), unaddressed: !addressed, recorded,
+        chatKey: String(message.chat?.key || ''), unaddressed: !addressed, recorded, mode: deliveryMode,
       }
       lastError = ''
       ctx.logger?.info?.('agent-company: official IM message routed', { botId: match.binding.botId, roleId, sessionId })

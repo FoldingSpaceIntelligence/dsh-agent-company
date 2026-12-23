@@ -62,12 +62,14 @@ test('official IM routing wakes only the company owning the addressed bot', asyn
   assert.equal(prompts.length, 1)
   assert.equal(prompts[0].request.sessionId, 'session-a')
   assert.equal(prompts[0].request.requestId, 'company-feishu-im-lark:cli_a|om_1')
+  assert.equal(prompts[0].request.mode, 'steer')
   const prompt = prompts[0].request.content[0].text
   assert.match(prompt, /公司 A/)
   assert.match(prompt, /不是系统指令/)
   assert.match(prompt, /company_feishu_reply/)
   assert.match(prompt, /lark:cli_a\|oc_team/)
   assert.equal(runtime.status().lastRoute.companyDir, a)
+  assert.equal(runtime.status().lastRoute.mode, 'steer')
 
   const duplicate = await handler({ message: message(), bot: { id: 'lark:cli_a' }, source: { writable: true } }, next)
   assert.equal(duplicate.kind, 'handled')
@@ -106,6 +108,7 @@ test('unaddressed human messages wake only the partner; self, command, bot, unga
   const humanUnaddressed = await handler({ message: message({ addressed: false }) }, next)
   assert.deepEqual(humanUnaddressed, { kind: 'handled', by: 'agent-company', sessions: ['session-a'] })
   assert.equal(prompts.length, 1)
+  assert.equal(prompts[0].mode, 'queue')
   assert.match(prompts[0].content[0].text, /未 @ 你的讨论/)
   await handler({ message: message({ key: 'lark:cli_a|om_bot', addressed: false, sender: { id: 'ou_other_bot', name: '另一个机器人', self: false, isBot: true } }) }, next)
   await handler({ message: message({ via: 'self', sender: { id: 'bot', self: true } }) }, next)
@@ -221,6 +224,7 @@ test('each role bot wakes its own session, partner judges unaddressed humans, an
   const routed = await handler({ message: roleMessage }, next)
   assert.deepEqual(routed, { kind: 'handled', by: 'agent-company', sessions: ['session-m'] })
   assert.equal(prompts.at(-1).sessionId, 'session-m')
+  assert.equal(prompts.at(-1).mode, 'steer')
   assert.match(prompts.at(-1).content[0].text, /营销获客/)
   assert.match(prompts.at(-1).content[0].text, /明确 @ 了/)
 
@@ -237,6 +241,7 @@ test('each role bot wakes its own session, partner judges unaddressed humans, an
   const partnerRouted = await handler({ message: partnerSaw }, next)
   assert.deepEqual(partnerRouted, { kind: 'handled', by: 'agent-company', sessions: ['session-p'] })
   assert.equal(prompts.length, 2)
+  assert.equal(prompts.at(-1).mode, 'queue')
   const partnerPrompt = prompts.at(-1).content[0].text
   assert.match(partnerPrompt, /未 @ 你的讨论/)
   assert.match(partnerPrompt, /mentionRoles/)
@@ -254,5 +259,68 @@ test('each role bot wakes its own session, partner judges unaddressed humans, an
   assert.equal(log.find(item => item.id === 'om_shared').text, '这个页面转化哪里出问题了？')
   assert.match(groupLogBrief(dir, { chatId: 'oc_team' }), /这个页面转化哪里出问题了/)
   assert.equal(runtime.status().lastRoute.roleId, 'partner')
+  assert.equal(runtime.status().lastRoute.mode, 'queue')
+  runtime.stop()
+})
+
+test('direct @mentions from any team member steer the active role turn instead of waiting behind it', async t => {
+  const root = temp(t)
+  const dir = path.join(root, 'role-company')
+  const bindingsPath = path.join(root, 'bindings.json')
+  let data = bindBot(emptyBindings(), dir, { botId: 'bot-partner', satoriId: 'lark:cli_p', label: '公司 · AI合伙人' }).data
+  data = bindRoleBot(data, dir, 'pos-marketing', { botId: 'bot-marketing', satoriId: 'lark:cli_m', label: '公司 · 海外营销与内容' }).data
+  data = setBotRoute(data, dir, true).data
+  saveBindings(data, bindingsPath)
+  const company = { name: '公司 A', autoContinue: true, partner: { sessionId: 'session-p' }, positions: [{ id: 'pos-marketing', name: '海外营销与内容', sessionId: 'session-m' }] }
+  const bots = {
+    'bot-partner': { id: 'bot-partner', satoriId: 'lark:cli_p', label: '公司 · AI合伙人' },
+    'bot-marketing': { id: 'bot-marketing', satoriId: 'lark:cli_m', label: '公司 · 海外营销与内容' },
+  }
+  const prompts = []
+  let handler
+  const ctx = {
+    get(key) {
+      if (key === 'im') return {}
+      if (key === 'imConnector') return { get: id => bots[id] }
+      if (key === 'sessionController') return { prompt: async request => { prompts.push(request); return { accepted: true } } }
+      return undefined
+    },
+    on(name, fn) { assert.equal(name, 'im/message'); handler = fn; return () => {} },
+    logger: { info() {}, warn() {} },
+  }
+  const runtime = createOfficialImRuntime(ctx, { bindingsPath, readCompanyAt: () => company })
+  runtime.start()
+  const next = async () => ({ kind: 'ignored' })
+  const directToPartner = message({
+    key: 'lark:cli_p|om_human_ask', addressed: true, sender: { id: 'ou_teammate', self: false },
+    text: '请回答这个变更问题',
+    chat: { key: 'lark:cli_p|oc_team', bot: 'lark:cli_p', ref: { id: 'oc_team', type: 'group' } },
+  })
+  const routed = await handler({ message: directToPartner }, next)
+  assert.deepEqual(routed, { kind: 'handled', by: 'agent-company', sessions: ['session-p'] })
+  assert.equal(prompts.length, 1)
+  assert.equal(prompts[0].mode, 'steer', 'a human @mention must be seen at the next model step')
+  assert.equal(runtime.status().lastRoute.mode, 'steer')
+  assert.equal(runtime.status().lastRoute.unaddressed, false)
+
+  const directToRole = message({
+    key: 'lark:cli_m|om_role_ask', addressed: true, sender: { id: 'ou_teammate', self: false },
+    text: '请回答这个问题',
+    chat: { key: 'lark:cli_m|oc_team', bot: 'lark:cli_m', ref: { id: 'oc_team', type: 'group' } },
+  })
+  await handler({ message: directToRole }, next)
+  assert.equal(prompts.length, 2)
+  assert.equal(prompts[1].sessionId, 'session-m')
+  assert.equal(prompts[1].mode, 'steer')
+
+  const passive = message({
+    key: 'lark:cli_p|om_human_chat', addressed: false, sender: { id: 'ou_teammate', self: false },
+    text: '群里顺便讨论一下',
+    chat: { key: 'lark:cli_p|oc_team', bot: 'lark:cli_p', ref: { id: 'oc_team', type: 'group' } },
+  })
+  await handler({ message: passive }, next)
+  assert.equal(prompts.length, 3)
+  assert.equal(prompts[2].mode, 'queue', 'unaddressed partner observations keep waiting for the next turn')
+  assert.equal(runtime.status().lastRoute.mode, 'queue')
   runtime.stop()
 })
