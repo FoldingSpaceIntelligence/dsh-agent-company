@@ -334,7 +334,7 @@ test('goal, role instructions, answer follow-up and experiment results share a r
 test('later edits to legacy evidence trigger review, not a second execution or assumed acceptance', async t => {
   const f = fixture(t, {commissions:[{id:'cm-old',status:'active',progress:'已处理',evidence:'旧记录',updatedAt:'2026-12-15T02:40:26Z'}],
     asks:[{id:'ask-1',commissionId:'cm-old',status:'answered',answeredAt:'2026-12-15T02:37:00Z'}]})
-  assert.match(await f.call('context'), /旧记录有后续更新，核对答复后的回传/)
+  assert.match(await f.call('context', {}, 'boss'), /旧记录有后续更新，核对答复后的回传/)
   assert.equal(fs.readFileSync(f.file,'utf8'),f.original)
 })
 
@@ -680,12 +680,17 @@ test('company_status compacts done commissions to one line while context keeps f
     assert.match(out, new RegExp(`${title}-NEXT`))
     assert.match(out, new RegExp(`${title}-EVIDENCE`))
   }
-  // company_context keeps the full done block and evidence.
+  // Default context is a bounded current-memory view: completed history is
+  // hidden unless explicitly recalled by query, so old evidence cannot look
+  // like current instructions or open work.
   const context = await f.call('context', {}, 'boss')
-  assert.match(context, /DONE_EVIDENCE_SENTINEL/)
-  assert.match(context, /DONE_PROGRESS_SENTINEL/)
-  assert.match(context, /DONE_NEXT_SENTINEL/)
-  assert.match(context, new RegExp(`- 委托 ${doneJob.id} \\[done\\] 已完成块压缩验证（负责：pos-a） — DETAIL_SHOULD_NOT_BE_IN_COMPACT_STATUS`))
+  assert.doesNotMatch(context, /DONE_EVIDENCE_SENTINEL/)
+  assert.doesNotMatch(context, /DONE_PROGRESS_SENTINEL/)
+  assert.doesNotMatch(context, /DONE_NEXT_SENTINEL/)
+  assert.doesNotMatch(context, /DETAIL_SHOULD_NOT_BE_IN_COMPACT_STATUS/)
+  const recalled = await f.call('context', { query: 'DONE_EVIDENCE_SENTINEL' }, 'boss')
+  assert.match(recalled, /历史\/工作项/)
+  assert.match(recalled, /DONE_EVIDENCE_SENTINEL/)
 })
 
 test('each company has its own efficiency partner with efficiency-only authority', async t => {
@@ -1006,9 +1011,58 @@ test('document index joins exact IDs only; body requires owner and fresh documen
   const result = await f.api(body)
   assert.match(result.data.section.body, /local sample/)
   assert.doesNotMatch(result.data.section.body, /Other/)
-  assert.match(await f.call('context'), /local sample/)
+  const memoryIndex = await f.call('context')
+  assert.doesNotMatch(memoryIndex, /local sample/, 'default context no longer dumps every section body')
+  assert.match(memoryIndex, /L3 Test \(pos-a\)/)
+  const selected = await f.call('context', { section: 'Test' })
+  assert.match(selected, /local sample/)
+  assert.doesNotMatch(selected, /Other/)
   assert.equal(fs.readFileSync(f.file, 'utf8'), f.original)
   assert.deepEqual(f.events, [])
+})
+
+test('memory view keeps current facts separate from stale history, old permissions and unrelated external messages', async t => {
+  const f = fixture(t, {
+    initialRequest: '当前目标',
+    commissions: [
+      { id: 'cm-live', owner: 'pos-a', title: 'CURRENT_TASK_TITLE', status: 'active', detail: 'CURRENT_DETAIL', progress: 'CURRENT_PROGRESS', next: 'CURRENT_NEXT', evidence: 'CURRENT_EVIDENCE' },
+      { id: 'cm-done', owner: 'pos-a', title: 'OLD_DONE_TITLE', status: 'done', detail: 'OLD_DONE_DETAIL', progress: 'OLD_DONE_PROGRESS', evidence: 'OLD_DONE_EVIDENCE' },
+    ],
+    asks: [
+      { id: 'ask-old', status: 'answered', category: 'critical', ownerRoleId: 'pos-a', question: 'OLD_QUESTION_SENTINEL', answer: 'OLD_AUTHORIZATION_SENTINEL', scope: '旧批次' },
+      { id: 'ask-open', status: 'open', category: 'critical', ownerRoleId: 'pos-a', question: 'OPEN_DECISION_SENTINEL', scope: '当前批次' },
+    ],
+    decisions: [{ id: 'd1', owner: 'pos-a', reason: 'OLD_DECISION_SENTINEL', evidence: 'old' }],
+  })
+  const dir = path.dirname(path.dirname(f.file))
+  const doc = `# 参考统一上下文\n## Relevant background\nLOCAL_MEMORY_SENTINEL ${'背景记录 '.repeat(10000)}\n## Other role\nOTHER_ROLE_SENTINEL`
+  fs.writeFileSync(path.join(dir, 'UNIFIED-CONTEXT.md'), doc)
+  fs.mkdirSync(path.join(dir, '.state'), { recursive: true })
+  fs.writeFileSync(path.join(dir, '.state', 'im-group-messages.json'), JSON.stringify({ version: 1, messages: [
+    { id: 'm1', chatId: 'oc_test', text: 'OWN_ROLE_MESSAGE_SENTINEL', time: Date.now(), senderName: '同事', senderBot: false, roleId: 'pos-a', addressed: true },
+    { id: 'm2', chatId: 'oc_test', text: 'OTHER_ROLE_MESSAGE_SENTINEL', time: Date.now(), senderName: '同事', senderBot: false, roleId: 'partner', addressed: false },
+  ] }))
+  const memory = await f.call('context', {}, 'role')
+  for (const current of ['CURRENT_TASK_TITLE', 'CURRENT_DETAIL', 'CURRENT_PROGRESS', 'CURRENT_NEXT', 'CURRENT_EVIDENCE', 'OPEN_DECISION_SENTINEL']) assert.ok(memory.includes(current), current)
+  for (const stale of ['OLD_DONE_TITLE', 'OLD_DONE_DETAIL', 'OLD_DONE_PROGRESS', 'OLD_DONE_EVIDENCE', 'OLD_QUESTION_SENTINEL', 'OLD_AUTHORIZATION_SENTINEL', 'OLD_DECISION_SENTINEL']) assert.ok(!memory.includes(stale), `default memory must not inject ${stale}`)
+  assert.ok(!memory.includes('背景记录 背景记录 背景记录 背景记录'), 'full long document is not dumped by default')
+  assert.ok(!memory.includes('LOCAL_MEMORY_SENTINEL'), 'section body requires an explicit section lookup')
+  assert.ok(memory.includes('Relevant background') && memory.includes('Other role'), 'knowledge index remains discoverable')
+  assert.ok(memory.includes('OWN_ROLE_MESSAGE_SENTINEL'))
+  assert.ok(!memory.includes('OTHER_ROLE_MESSAGE_SENTINEL'), 'a specialist does not ingest another role’s group messages')
+  assert.match(memory, /记忆分层/)
+  assert.ok(memory.length < doc.length / 3, 'default memory stays much smaller than the full reference file')
+  const selected = await f.call('context', { section: 'Relevant background' }, 'role')
+  assert.ok(selected.includes('LOCAL_MEMORY_SENTINEL'))
+  assert.ok(!selected.includes('OTHER_ROLE_SENTINEL'))
+  const recalled = await f.call('context', { query: 'OLD_DONE_EVIDENCE' }, 'role')
+  assert.ok(recalled.includes('OLD_DONE_EVIDENCE'))
+  assert.ok(recalled.includes('历史/工作项'))
+  const rememberedAnswer = await f.call('context', { query: 'OLD_AUTHORIZATION_SENTINEL' }, 'role')
+  assert.ok(rememberedAnswer.includes('旧批次'))
+  assert.ok(rememberedAnswer.includes('历史证据'))
+  const partnerMemory = await f.call('context', {}, 'boss')
+  assert.ok(partnerMemory.includes('OTHER_ROLE_MESSAGE_SENTINEL'), 'the partner keeps shared company-wide group context')
 })
 
 test('live inputs cross role boundaries, invalid links and false completion do not persist', async t => {

@@ -82,8 +82,13 @@ export function appendGroupMessage(dir, message, context = {}) {
 export function recentGroupMessages(dir, options = {}) {
   const limit = Math.max(1, Math.min(50, Number(options.limit) || 12))
   const chatId = cleanText(options.chatId, 180)
+  const roleId = cleanText(options.roleId, 120)
+  // Cross-role transcripts are useful for the partner, who coordinates the
+  // whole company. A specialist should normally see only the messages its own
+  // bot received; unrelated discussion is not a work order for that role.
   const messages = readState(dir).messages
     .filter(item => !chatId || item.chatId === chatId)
+    .filter(item => !roleId || roleId === 'partner' || item.roleId === roleId)
     .slice(-limit)
   return messages.map(item => ({
     ...item,
