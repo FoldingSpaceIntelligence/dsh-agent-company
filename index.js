@@ -621,6 +621,30 @@ export function apply(ctx, config) {
     ].join('')
   }
 
+  function waitingWakePlan(company, roleId) {
+    const own = company.commissions.filter(job => job.owner === roleId && job.status === 'active')
+    const waits = own.map(job => ({ job, at: Date.parse(job.waitCheckAt || '') }))
+      .filter(item => item.job.reportState === 'waiting' && Number.isFinite(item.at))
+      .sort((a, b) => a.at - b.at)
+    if (!waits.length) return null
+    const next = waits[0]
+    return {
+      job: next.job,
+      at: next.at,
+      seconds: Math.max(1, Math.ceil((next.at - Date.now()) / 1000)),
+      onlyWaiting: !own.some(job => job.reportState !== 'waiting'),
+    }
+  }
+
+  function waitingWakePrompt(company, job) {
+    return [
+      `[等待核对到期]「${company.name}」委托 ${job.id}（${job.title}）约定在 ${job.waitCheckAt} 核对。`,
+      `此前等待类型：${job.waitingOn || '未填写'}；等谁/什么/解除条件：${job.waitTarget || job.next || '见台账'}。`,
+      '先 company_status、company_context 核对是否有新的外部回复、授权或可验证证据。到期不等于授权，也不要重复已发出的催办或外部动作。',
+      '已解除：用 company_update_commission 的 reportState=progress 或 ready 记录真实结果并继续。仍未解除：更新 waitTarget、下一次有意义的 waitCheckAt 和 next，保留等待并转做其他独立工作；不得仅凭到期自行判定完成。',
+    ].join('\n')
+  }
+
   const arming = new Set()
   const recoveryArming = new Set()
   async function armAutoWake(sessionId, options = {}) {
@@ -666,8 +690,13 @@ export function apply(ctx, config) {
     const fallback = company.partner.sessionId === sessionId && !options.seconds
       ? Math.min(Number(company.plan?.reviewEverySeconds) || 600, checkpointSeconds || Number(company.plan?.reviewEverySeconds) || 600)
       : (Number(company.wakeAfterSeconds) || defaultWakeSeconds)
+    const waitPlan = waitingWakePlan(company, roleId)
+    const baseSeconds = Number.isFinite(requestedSeconds) && requestedSeconds > 0 ? requestedSeconds : fallback
+    const useWaitWake = waitPlan && (waitPlan.seconds < baseSeconds || waitPlan.onlyWaiting)
+    const chosenSeconds = useWaitWake ? waitPlan.seconds : baseSeconds
     const floor = options.immediate ? 1 : waiting && !options.seconds ? 3600 : 60
-    const seconds = Math.max(floor, Math.round(Number.isFinite(requestedSeconds) ? requestedSeconds : fallback))
+    const seconds = Math.max(floor, Math.round(chosenSeconds))
+    const defaultPrompt = useWaitWake ? waitingWakePrompt(company, waitPlan.job) : autoPrompt(company, seconds, sessionId)
     const autoTitle = `${AUTO_TITLE_PREFIX} ${company.name}`
     if (pending.length) {
       // Reuse the single pending wake when a fresh assignment/completion asks to wake the
@@ -686,7 +715,7 @@ export function apply(ctx, config) {
           patch: {
             ...(alreadySooner && options.renew !== true ? {} : { timing: { kind: 'after', after_seconds: seconds } }),
             ...(text(options.title) || options.renew === true ? { title: text(options.title) || autoTitle } : {}),
-            prompt: [text(options.prompt) || autoPrompt(company, seconds, sessionId), parallel(company, sessionId)].join('\n'),
+            prompt: [text(options.prompt) || defaultPrompt, parallel(company, sessionId)].join('\n'),
           },
         }, sessionId)
         if (updated?.code) {
@@ -706,7 +735,7 @@ export function apply(ctx, config) {
     try {
       const scheduled = await schedule.create({
         title: text(options.title) || autoTitle,
-        prompt: [text(options.prompt) || autoPrompt(company, seconds, sessionId), parallel(company,sessionId)].join('\n'),
+        prompt: [text(options.prompt) || defaultPrompt, parallel(company,sessionId)].join('\n'),
         timing: { kind: 'after', after_seconds: seconds },
         target: { kind: 'session', sessionId },
       }, sessionId)
@@ -2380,6 +2409,7 @@ export function apply(ctx, config) {
         waitCheckAt: { type: 'string', description: 'waiting 时下次核对时间（ISO 含时分）；到期由自动续跑核对，不空转发消息。' },
         reviewDecision: { type: 'string', enum: ['accept', 'reject'], description: '仅业务合伙人：验收通过后结案，或退回要求补证据/返工。' },
         reviewNote: { type: 'string', description: '验收/退回说明；reject 时必填，写清缺什么。' },
+        eventId: { type: 'string', description: '可选：这次逻辑写入的稳定事件 ID。重试同一次写入须复用；重复到达不会再次改台账或计尝试。' },
         title: { type: 'string', description: '新的标题（可选）。' },
         detail: { type: 'string', description: '新的细节/验收标准（可选）。' },
         next: { type: 'string', description: '独立下一步；如遇阻写明依赖和替代路径。' },
@@ -2412,6 +2442,15 @@ export function apply(ctx, config) {
         if (text(args.waitCheckAt) && Date.parse(scheduleTime(args.waitCheckAt)) <= Date.now()) throw new Error('waitCheckAt 须晚于当前时间')
       }
       if (reviewDecision === 'reject' && !text(args.reviewNote)) throw new Error('退回委托必须写 reviewNote 说明缺少什么')
+      const eventId = text(args.eventId)
+      if (eventId.length > 160) throw new Error('eventId 最长 160 字符')
+      if (eventId) {
+        const prior = (company.eventLog || []).find(item => item.id === eventId)
+        if (prior) {
+          if (prior.sessionId !== exec.agent.id) throw new Error('eventId 已被其他成员使用，不能混用事件标识')
+          return { summary: `事件 ${eventId} 已处理；本次重复调用未再次修改委托，也没有再次计尝试。` }
+        }
+      }
       setSchedule(commission,args)
       linkFlow(company, commission, args)
       if (args.status === 'done' && !text(args.evidence)) throw new Error('完成委托需提供本次可复核的 evidence')
@@ -2501,6 +2540,7 @@ export function apply(ctx, config) {
       if (typeof args?.title === 'string' && text(args.title)) commission.title = text(args.title)
       if (typeof args?.detail === 'string') commission.detail = text(args.detail)
       commission.updatedAt = nowIso()
+      if (eventId) company.eventLog = [...(company.eventLog || []), { id: eventId, at: nowIso(), sessionId: exec.agent.id, commissionId: commission.id }].slice(-500)
       if (proof(args.progress) && proof(args.evidence)) {
         for (const a of company.asks) if (a.commissionId===commission.id && a.status==='answered' && !a.firstReportAt && !(Date.parse(commission.reportedAt)>=Date.parse(a.answeredAt)) && Date.parse(a.answeredAt)<=Date.parse(commission.updatedAt)) a.firstReportAt=commission.updatedAt
         commission.reportedAt = commission.updatedAt

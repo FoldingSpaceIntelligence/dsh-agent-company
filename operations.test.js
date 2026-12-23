@@ -672,6 +672,63 @@ test('workers submit evidence for independent acceptance and waiting is distinct
   assert.equal(job.attemptLog.length, 2)
 })
 
+test('stable event ids make retried commission writes idempotent', async t => {
+  const f = fixture(t)
+  await f.call('add_commission', { title: '事件幂等', owner: 'pos-a' })
+  const { id } = (await f.state()).commissions[0]
+  await f.call('update_commission', { id, reportState: 'ready', evidence: '首份证据', eventId: 'evt-ready-1' })
+  let job = (await f.state()).commissions[0]
+  assert.equal(job.attempts, 1)
+  assert.equal(job.evidence, '首份证据')
+  const historyBefore = (await f.state()).history.length
+  const duplicate = await f.call('update_commission', { id, reportState: 'ready', evidence: '篡改后的重复证据', eventId: 'evt-ready-1' })
+  assert.match(duplicate, /未再次修改|已处理/)
+  job = (await f.state()).commissions[0]
+  assert.equal(job.attempts, 1, 'duplicate delivery must not create a second attempt')
+  assert.equal(job.evidence, '首份证据', 'duplicate delivery must not overwrite accepted evidence')
+  assert.equal((await f.state()).history.length, historyBefore, 'duplicate delivery must not append history')
+  await assert.rejects(f.call('update_commission', { id, progress: '冒用事件标识', eventId: 'evt-ready-1' }, 'boss'), /其他成员/)
+  await f.call('update_commission', { id, reviewDecision: 'reject', reviewNote: '缺边界样本', eventId: 'evt-reject-1' }, 'boss')
+  const afterReject = await f.state()
+  const again = await f.call('update_commission', { id, reviewDecision: 'accept', eventId: 'evt-reject-1' }, 'boss')
+  assert.match(again, /已处理/)
+  const final = await f.state()
+  assert.equal(final.commissions[0].reviewState, 'rejected', 'replayed reject must not later flip into an accept')
+  assert.equal(final.history.length, afterReject.history.length)
+})
+
+test('waitCheckAt pulls the next wake to its check time while other active work keeps normal cadence', async t => {
+  const settle = (ms = 20) => new Promise(resolve => setTimeout(resolve, ms))
+  const f = fixture(t, { paused: false, autoContinue: true, wakeAfterSeconds: 900 })
+  await f.call('add_commission', { title: '等待外部回执', owner: 'pos-a' })
+  const id = (await f.state()).commissions[0].id
+  const soon = new Date(Date.now() + 120_000).toISOString()
+  await f.call('update_commission', { id, reportState: 'waiting', waitingOn: 'external', waitTarget: '等对方回执', waitCheckAt: soon, next: '到期核对' })
+  await f.end('role')
+  await settle()
+  let wake = f.wakes.filter(item => item.target.sessionId === 'role').at(-1)
+  assert.match(wake.prompt, /等待核对到期/)
+  assert.ok(wake.timing.after_seconds >= 100 && wake.timing.after_seconds <= 125, `wait due should pull wake forward, got ${wake.timing.after_seconds}`)
+  await f.call('update_commission', { id, reportState: 'progress', progress: '回执提前到了' })
+  await f.end('role')
+  await settle()
+  wake = f.wakes.filter(item => item.target.sessionId === 'role').at(-1)
+  assert.doesNotMatch(wake.prompt, /等待核对到期/)
+  assert.equal(wake.timing.after_seconds, 900)
+  const later = new Date(Date.now() + 3_600_000).toISOString()
+  await f.call('update_commission', { id, reportState: 'waiting', waitingOn: 'human', waitTarget: '等本人周末回复', waitCheckAt: later, next: '到点核对' })
+  await f.end('role')
+  await settle()
+  wake = f.wakes.filter(item => item.target.sessionId === 'role').at(-1)
+  assert.match(wake.prompt, /等待核对到期/)
+  assert.ok(wake.timing.after_seconds >= 3590 && wake.timing.after_seconds <= 3610, 'when only waiting work remains, next wake follows its later check time')
+  await f.call('add_commission', { title: '另一条独立工作', owner: 'pos-a' }, 'boss')
+  await f.end('role')
+  await settle()
+  wake = f.wakes.filter(item => item.target.sessionId === 'role').at(-1)
+  assert.equal(wake.timing.after_seconds, 900, 'independent active work restores normal cadence rather than sleeping until the later wait date')
+})
+
 test('write tool receipts stay concise instead of echoing the whole company brief', async t => {
   const f = fixture(t)
   const added = await f.call('add_commission', { title: '回执体量验证', detail: '用短回执代替全量简报', owner: 'pos-a' }, 'boss')

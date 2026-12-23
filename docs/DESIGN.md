@@ -1,6 +1,12 @@
-# v1.63.1 设计：团队、效率部、Agent Context Hub
+# v1.64.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 等待核对按时唤醒与重复事件幂等（v1.64.0）
+
+- 在 v1.63 把 waiting 与 waitCheckAt 写入任务后，调度还没用它：普通续跑 cadence 到期会重复看等待，较近的核对点可能晚到。P2a 在 `planWake` 加入 `waitingWakePlan`：扫描本岗 active 且 reportState=waiting 的任务，取最早 waitCheckAt；若该秒数比原 base cadence 小就提前；若所有 active 任务都在 waiting 则可等更晚的核对时间；若还有非等待的在办工作则保持原 cadence。现有 `[公司续跑]` 单任务被 renew 重排，不会叠加新调度。默认提示改为 `[等待核对到期]`，列明任务、等待对象与解除条件，要求先核新事实、到期不等于授权、不重复外部动作，更新 progress 或新 wait/progress。waitCheckAt 到期后若仍未解除，下一轮会按常规 cadence 再核对，不无限高频。
+- 幂等边界：`company_update_commission` optional eventId+company.eventLog（最多500条）。权限/所有者在重复检查之前验证；同 session 的事件重放返回“已处理”，不重复改 state、不加 attempts、不 append history；不同 session 复用一个 id 报错。事件日志目前只覆盖该写工具；其他工具和对外发送仍依各自的幂等/回执机制，不是全系统 Outbox。
+- 边界：没有自动取消旧的 not-yet-due wait 唤醒和所有机制的时间冲突（latest planWake renew 统一重排）；未实现事件收件箱、尝试独占锁、撤销验收、自动复测、外部动作统一去重。
 
 ## 群成员 @ 机器人：steer 进入当前回合（v1.63.1）
 
