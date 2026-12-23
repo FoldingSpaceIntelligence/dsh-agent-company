@@ -2807,7 +2807,15 @@ export function apply(ctx, config) {
     let seconds = progressed && Number.isFinite(checkpointAt)
       ? Math.max(PARTNER_CHECKPOINT_MIN_SECONDS, Math.ceil((checkpointAt - Date.now()) / 1000))
       : reviewSeconds
-    if (correction) seconds = Math.min(seconds, Math.min(PARTNER_STALL_MAX_SECONDS, PARTNER_STALL_PROBE_SECONDS + Math.max(0, idleTurns - 1) * 60))
+    if (correction) {
+      // One brief probe may recover a skipped checkpoint. Once the company is
+      // already marked stalled, repeated short probes only create noise and
+      // spend tokens while the real blocker is a person/external service.
+      // Return to the company's normal review cadence instead of escalating.
+      seconds = stalled
+        ? Math.max(seconds, reviewSeconds)
+        : Math.min(seconds, Math.min(PARTNER_STALL_MAX_SECONDS, PARTNER_STALL_PROBE_SECONDS + Math.max(0, idleTurns - 1) * 60))
+    }
     seconds = Math.max(PARTNER_CHECKPOINT_MIN_SECONDS, Math.min(PARTNER_CHECKPOINT_MAX_SECONDS, seconds))
     const gap = company.operating.lastGap || '当前目标差距待核对'
     const nextAction = company.operating.nextAction || '依据最新事实决定一个可验收的下一步并执行'

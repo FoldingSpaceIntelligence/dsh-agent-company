@@ -805,17 +805,25 @@ test('partner must deliver a checkpoint and real progress; idle loops trigger co
   assert.ok(cp.lastCheckpointAt)
   assert.ok(f.wakes[0].timing.after_seconds >= 110 && f.wakes[0].timing.after_seconds <= 120)
   assert.doesNotMatch(f.wakes[0].prompt, /公司运行纠偏/)
-  // Two more status-only turns must escalate to a stalled corrective loop, not become idle/stopped.
+  // The first status-only turn gets one short corrective probe. After the
+  // company is already stalled it must return to the normal review cadence
+  // instead of launching a high-frequency retry loop while a person is needed.
   for (let i = 1; i <= 2; i++) {
     f.wakes.length = 0
     f.end('boss')
     await settle()
     cp = (await f.state()).operating
     assert.equal(cp.idleTurns, i)
-    assert.equal(f.wakes[0].timing.after_seconds, 60 * i)
+    assert.equal(f.wakes[0].timing.after_seconds, i === 1 ? 60 : 1200)
     assert.match(f.wakes[0].prompt, /公司运行纠偏/)
   }
   assert.equal(cp.stalled, true)
+  f.wakes.length = 0
+  f.end('boss')
+  await settle()
+  cp = (await f.state()).operating
+  assert.equal(cp.idleTurns, 3)
+  assert.equal(f.wakes[0].timing.after_seconds, 1200, 'a persistent stall does not speed up into a noise loop')
   assert.match(cp.lastResult, /已向岗位/)
   // A later real action clears the stall and does not leave the company paused.
   f.wakes.length = 0
