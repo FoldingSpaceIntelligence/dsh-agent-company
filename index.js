@@ -760,7 +760,7 @@ export function apply(ctx, config) {
     }
   }
 
-  async function rearmMissingMemberWakes() {
+  async function rearmMissingMemberWakes({ startup = false } = {}) {
     const schedule = ctx.get('schedule')
     if (!schedule?.list || !schedule?.create) return 0
     let active = []
@@ -790,9 +790,20 @@ export function apply(ctx, config) {
         company.operating = normalizeOperating({ ...operating, startedAt: nowIso() })
         writeCompanyAt(entry.dir, company)
       }
+      const startupRecovery = startup && covered.size === 0
       for (const sessionId of members) {
         if (covered.has(sessionId)) continue
         if (activeTurns.has(sessionId)) continue
+        // A session may already be executing because DSH's own session-auto-resume
+        // or a due scheduled delivery won the startup race. Passive state is
+        // sufficient here; do not activate or interrupt it.
+        const controller = ctx.get('sessionController')
+        if (typeof controller?.state === 'function') {
+          try {
+            const sessionState = await controller.state({ sessionId }, new AbortController().signal)
+            if (sessionState?.running || sessionState?.active) continue
+          } catch { /* older host or transient read error: fall through to normal scheduling */ }
+        }
         covered.add(sessionId)
         const fresh = readCompanyAt(entry.dir)
         if (!fresh || fresh.paused || !fresh.autoContinue || fresh.needsHandoff) break
@@ -801,7 +812,20 @@ export function apply(ctx, config) {
         const seconds = Number.isFinite(scheduledAt)
           ? Math.max(PARTNER_CHECKPOINT_MIN_SECONDS, Math.ceil((scheduledAt - Date.now()) / 1000))
           : undefined
-        await armAutoWake(sessionId, seconds === undefined ? {} : { seconds })
+        if (startupRecovery) {
+          await armAutoWake(sessionId, {
+            seconds: 5,
+            immediate: true,
+            prompt: [
+              `[公司启动恢复]「${fresh.name}」DSH 已重新启动或插件刚重新加载；此前该公司的续跑任务缺失，现在由启动守护接管。`,
+              '请先 company_status、company_context 核对持久化的目标、在办委托、最近证据和已发出但未确认的外部回执，再从真实断点继续；先查再重试，不重复已完成的工作或外部副作用。',
+              '若当前没有属于你的待办，记录清楚并回到待命，不要为了汇报而打扰用户。若确实需要本人重启、授权或操作，必须 company_ask(humanAction:true,category:critical,...)；不得要求用户只在聊天里回“继续”。',
+            ].join('\n'),
+            historyNote: 'DSH启动恢复：发现公司没有待触发的续跑任务，已为缺失成员排入5秒启动检查。',
+          })
+        } else {
+          await armAutoWake(sessionId, seconds === undefined ? {} : { seconds })
+        }
         armed += 1
       }
       // Older versions waited a full 30 minutes before the first quota recovery
@@ -3903,18 +3927,18 @@ export function apply(ctx, config) {
 
   if (config?.reconcileWakesOnLoad !== false) ctx.effect(() => {
     let stopped = false, checking = false
-    const reconcile = () => {
+    const reconcile = (startup = false) => {
       if (stopped || checking) return
       checking = true
-      void rearmMissingMemberWakes().then(count => {
+      void rearmMissingMemberWakes({ startup }).then(count => {
         if (count) ctx.logger?.info?.(`agent-company: continuity watchdog restored ${count} missing member wake(s)`)
       }).catch(error => ctx.logger?.warn?.('agent-company: continuity watchdog failed', error))
         .finally(() => { checking = false })
     }
-    const timer = setTimeout(reconcile, 0)
+    const timer = setTimeout(() => reconcile(true), 0)
     const configured = Number(config?.continuityWatchdogMs)
     const intervalMs = Number.isFinite(configured) && configured > 0 ? Math.max(10, configured) : 60000
-    const heartbeat = setInterval(reconcile, intervalMs)
+    const heartbeat = setInterval(() => reconcile(false), intervalMs)
     timer.unref?.()
     heartbeat.unref?.()
     return () => { stopped = true; clearTimeout(timer); clearInterval(heartbeat) }

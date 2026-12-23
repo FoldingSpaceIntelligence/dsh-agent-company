@@ -772,7 +772,8 @@ test('the continuity watchdog restores every running member after all one-shot w
   })
   await settle(40)
   assert.deepEqual(f.wakes.map(wake => wake.target.sessionId).sort(), ['boss', 'role'])
-  assert.ok(f.wakes.every(wake => wake.timing.after_seconds >= 60), 'partner next check uses its contract; ordinary role uses normal cadence')
+  assert.ok(f.wakes.every(wake => wake.timing.after_seconds === 5), 'a fresh host start immediately schedules a recovery check when all wakes were missing')
+  assert.ok(f.wakes.every(wake => wake.prompt.includes('公司启动恢复')))
   // Simulate all persisted triggers disappearing (lost timers or host restart).
   f.wakes.length = 0
   await settle(65)
@@ -781,6 +782,12 @@ test('the continuity watchdog restores every running member after all one-shot w
   const untouched = fixture(t, { paused: false, autoContinue: true }, false, true, { seedWake: false, config: { continuityWatchdogMs: 25 } })
   await settle(40)
   assert.equal(untouched.wakes.length, 0)
+  // If DSH's own session auto-resume already restarted one worker, startup
+  // reconciliation leaves it alone and only opens the missing one.
+  const f2 = fixture(t, { paused: false, autoContinue: true, operating: { startedAt } }, false, true, { seedWake: false })
+  f2.services.sessionController.state = async ({ sessionId }) => ({ running: sessionId === 'boss', active: sessionId === 'boss' })
+  await settle(40)
+  assert.deepEqual(f2.wakes.map(wake => wake.target.sessionId), ['role'])
 })
 
 test('every running turn has a durable recovery wake, even if its normal end handler never runs', async t => {

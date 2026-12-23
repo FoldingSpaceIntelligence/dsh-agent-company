@@ -1,6 +1,13 @@
-# v1.60.0 设计：团队、效率部、Agent Context Hub
+# v1.61.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## DSH 启动后公司任务自恢复（v1.61.0）
+
+- DSH Schedule 自己会持久化任务并对重启时已到期的 occurrence 投递（`runtime.drive` 对 active 且 scheduledAt≤now 全部进 queue）；内置 `@deepseek-ai/dsh-session-auto-resume` 已启用，正常重启会恢复退出时 running 的会话。但默认在不稳定重启时 `unsettledPolicy=ask`，并且不会恢复退出前已正常结束但计划仍在等下一轮的整个公司。插件需要作为独立的一层对账，且不能重复唤醒内置续跑已恢复的会话。
+- 启动路径：底部插件 effect 启动时 `reconcile(true)` 调用 `rearmMissingMemberWakes({startup:true})`；它仍只处理运行中、autoContinue 且已有 operating.startedAt 的公司。如果该公司当前覆盖该成员的 active 公司续跑数为0（全部调度缺失），对每个成员先调用 `sessionController.state({sessionId}, signal)` 读取 passive state；running/active 则跳过。未运行者以 `{seconds:5, immediate:true}` 创建恢复唤醒（默认仍取 `[公司续跑] company`），prompt 标明“DSH 已重启/插件重载”，要求先核对台账证据和外部回执再从断点继续，不重复已完成或外部副作用，确需本人操作必须 company_ask humanAction:true。
+- 不会因部分成员已有未来任务而破坏原 cadence（startup 立即型只在公司全覆盖为0时启用），不影响部分缺口的原默认补排和每分钟静默守护。如果启动时 DSH 自己的 auto-resume 或 schedule 交付抢先开始，running 状态避免再加一条继续消息。若 DSH 进程完全退出则无执行；重新打开后才触发此恢复。
+- 验证：扩展守护测试——全部定时丢失后的首次启动立即安排5秒“公司启动恢复”；正常60秒周期仍补排；用 fake session state 让boss running时只为role重建；暂停/未启动仍不启动；原测试全量169通过。未实际关闭当前宿主来冒险中断本会话，仍需一次受控退出重开验收（计划随后做）。
 
 ## 回合安全唤醒与禁止聊天口令式恢复（v1.60.0）
 
