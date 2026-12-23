@@ -89,7 +89,7 @@ export async function readChatMembersViaCli(chatId, larkCli = findLarkCli()) {
   if (!larkCli) return { ok: false, error: '未找到 lark-cli；需先启用 DSH 飞书插件' }
   if (!/^oc_[A-Za-z0-9_-]+$/.test(String(chatId || ''))) return { ok: false, error: '会话标识不可用' }
   const raw = await runLarkJson(larkCli, [
-    'im', '+chat-members-list', '--chat-id', chatId, '--member-types', 'user,bot', '--page-all', '--format', 'json',
+    'im', '+chat-members-list', '--chat-id', chatId, '--member-types', 'user,bot', '--member-id-type', 'union_id', '--page-all', '--format', 'json',
   ])
   const data = raw?.data
   if (raw?.ok !== true || !data || !Array.isArray(data.users) || !Array.isArray(data.bots) || data.has_more === true
@@ -105,5 +105,5 @@ export async function readChatMembersViaCli(chatId, larkCli = findLarkCli()) {
     const id = typeof bot?.member_id === 'string' ? bot.member_id.trim() : ''
     if (id) members.push({ id, name: typeof bot.name === 'string' ? bot.name : '', isBot: true })
   }
-  return { ok: true, members }
+  return { ok: true, idType: 'union_id', members }
 }

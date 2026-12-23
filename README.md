@@ -19,7 +19,7 @@
    ```
 
    DSH 会通过 Git 读取仓库根目录的 `index.json`。（备用直接 JSON 地址：`https://cdn.jsdelivr.net/gh/FoldingSpaceIntelligence/dsh-agent-company@main/index.json`；镜像有分支缓存，可能滞后；浏览器访问 raw.githubusercontent.com 在部分网络不可用。）
-3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.59.1`。
+3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.59.2`。
 4. **以后更新**：打开「智能公司」→ 点 **检查更新** → 看到 `发现新版本 vX.Y.Z` 后点 **更新到 vX.Y.Z**。DSH 插件管理器会从 GitHub 拉取固定提交并替换代码，随后 HMR 自动重载插件与面板（页面可能回到会话页，再点一次「智能公司」即可）。不需要下载或传任何压缩包，也不需要到社区目录找插件。
 5. 已是最新时显示 `已是最新 vX.Y.Z`。
 
@@ -36,10 +36,10 @@
 
 关闭或卸载旧插件只移除插件包，**不会**删除 `~/Documents/AgentCompanies/` 里的公司目录和台账。
 
-## 群成员读取不因机器人缺 scope 卡死（v1.59.1）
+## 群成员读取不因机器人缺 scope 卡死（v1.59.2）
 
 - 实测飞书机器人应用调用 `GET /im/v1/chats/:chat_id/members` 返回 `99991672`：需要 `im:chat:readonly`、`im:chat`、`im:chat.group_info:readonly` 或 `im:chat.members:read` 中任一权限；官方 `requestedItems` 当前默认不含这些 scope。插件不改动应用权限。
-- `company_feishu_reply` 的 `mentionRoles` / `mentionMembers` 仍优先用官方 `im.members`；若机器人读取失败，则回退到 DSH 飞书插件已授权的 `lark-cli` 用户身份只读查询 `im +chat-members-list --member-types user,bot --page-all`，不新增权限、不发消息、不打印 token。
+- `company_feishu_reply` 的 `mentionRoles` / `mentionMembers` 仍优先用官方 `im.members`；若机器人读取失败，则回退到 DSH 飞书插件已授权的 `lark-cli` 用户身份只读查询 `im +chat-members-list --member-types user,bot --member-id-type union_id --page-all`，不新增权限、不发消息、不打印 token。用户身份返回的 open_id 属于 CLI 应用，不能混用于其他机器人；因此回退只使用跨应用 union_id。飞书卡片不支持 union_id @，含 union_id 的回复会追加不可见的 `<u>` 零宽标记，让 DSH 选择支持 union_id 的富文本 post 模式。
 - 回退成功才生成真实 `<at>`；回退不可用、分页不完整或未登录时抛错且不发送，不会降级成纯文本名字。测试覆盖权限报错后角色+真人真实提及、分页不完整拒绝发送。
 
 ## 回复时真实 @ 群内真人（v1.59.0）

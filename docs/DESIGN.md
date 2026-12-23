@@ -1,11 +1,12 @@
-# v1.59.1 设计：团队、效率部、Agent Context Hub
+# v1.59.2 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
 
-## 机器人缺群成员 scope 时用已授权用户只读查询回退（v1.59.1）
+## 机器人缺群成员 scope 时用已授权用户只读查询回退（v1.59.2）
 
 - 实测：机器人 tenant token 调 `GET /im/v1/chats/:chat_id/members` 返回 HTTP 400 / code 99991672，缺少 `im:chat:readonly`、`im:chat`（或 `im:chat.group_info:readonly` / `im:chat.members:read`）任一；`im:chat:read` 可读群信息但不满足成员列表。官方 `requestedItems` 不含成员读权限，所以不修改他人机器人权限。
-- 回退：`im.members` 抛错时，用 `lark-cli im +chat-members-list --chat-id <oc_...> --member-types user,bot --page-all --format json`（DSH 飞书插件已经授权的用户身份）读取同一群的完整名单，只保留 `{id,name,isBot}`。成功才进入原提及解析与发送；任一失败或 `has_more`/`truncations` 不完整则抛错且不调用 `im.send`。
+- 回退：`im.members` 抛错时，用 `lark-cli im +chat-members-list --chat-id <oc_...> --member-types user,bot --member-id-type union_id --page-all --format json`（DSH 飞书插件已经授权的用户身份）读取同一群的完整名单，只保留 `{id,name,isBot}`。CLI 用户身份的 open_id 是 CLI 应用作用域，绝不用于其他机器人；改用跨应用 union_id。成功才进入原提及解析与发送；任一失败或 `has_more`/`truncations` 不完整则抛错且不调用 `im.send`。
+- 模式：飞书卡片 markdown 只支持 open_id/user_id，不支持 union_id；包含 union_id 的回复追加不可见 `<u>\u200b</u>`，实测 DSH 卡片模式对该内容报告 degraded `[u]`、post 模式报告 `[]`，因此自动选择富文本 post（飞书 post 的 at 支持 union_id）。open_id 存在时仍走原 card 路径，不加标记。
 - 边界：cli 以参数数组启动、不经过 shell；chatId 校验 `oc_` 前缀；不读取或输出 token，不保存原始 CLI 输出。用户只读查询失败时提示在 DSH 飞书插件授权或给机器人开通只读群成员权限。
 
 ## 回复真实 @ 群内真人（v1.59.0）

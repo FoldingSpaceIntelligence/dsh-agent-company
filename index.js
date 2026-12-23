@@ -3622,6 +3622,7 @@ export function apply(ctx, config) {
         throw new Error('只有业务合伙人可以 @ 群内其他真人或岗位机器人；岗位只回复当前 @ 自己的消息。')
       }
       const members = []
+      let usedUserCliFallback = false
       if (mentionRoles.length || mentionMembers.length) {
         let loaded = false
         let botError = ''
@@ -3651,6 +3652,7 @@ export function apply(ctx, config) {
           }
           members.length = 0
           members.push(...fallback.members)
+          usedUserCliFallback = true
         }
       }
       const parts = []
@@ -3691,8 +3693,13 @@ export function apply(ctx, config) {
       }
       mentionMarkup = parts.join(' ')
       const outgoing = mentionMarkup ? `${mentionMarkup}\n${content}` : content
-      if (outgoing.length > 14000) throw new Error('回复加上 @ 提及后过长，请精简后重试。')
-      const result = await im.send(chat, { type: 'markdown', attrs: { content: outgoing }, children: [] }, {
+      // Feishu card markdown accepts open_id/user_id but not union_id. User-CLI fallback returns
+      // cross-app union_ids, so include an invisible underlined zero-width space to let DSH choose
+      // rich-text post mode (which supports union_id mentions) instead of card mode.
+      const needsPostMention = usedUserCliFallback && parts.some(part => part.includes('user_id="on_'))
+      const sendMarkdown = needsPostMention ? `${outgoing}\n<u>\u200b</u>` : outgoing
+      if (sendMarkdown.length > 14000) throw new Error('回复加上 @ 提及后过长，请精简后重试。')
+      const result = await im.send(chat, { type: 'markdown', attrs: { content: sendMarkdown }, children: [] }, {
         ...(message ? { quote: message } : {}),
         ...(exec?.signal ? { signal: exec.signal } : {}),
       })
