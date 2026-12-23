@@ -2295,7 +2295,11 @@ test('role replies use their own bot and the partner can truly mention a role bo
   f.services.im = {
     chat: async key => ({ bot: key.split('|')[0], key }),
     send: async (chat, content, options) => { sent.push({ chat, content, options }); return { status: 'confirmed' } },
-    members: async () => ({ data: [{ id: 'ou_quality_bot', name: 'sample · 质检' }, { id: 'ou_person', name: '同事' }] }),
+    members: async (_chat, cursor) => {
+      if (!cursor) return { data: [{ id: 'ou_quality_bot', name: 'sample · 质检', isBot: true }, { id: 'ou_person', name: '林晓 Alex' }, { id: 'ou_dup_a', name: '重名成员' }], next: 'member-page-2' }
+      if (cursor === 'member-page-2') return { data: [{ id: 'ou_dup_b', name: '重名成员' }, { id: 'ou_tech', name: '周航 Leo' }, ...Array.from({ length: 8 }, (_, i) => ({ id: `ou_h${i + 1}`, name: `成员${i + 1}` }))], next: undefined }
+      return { data: [], next: undefined }
+    },
   }
   const roleReply = await f.call('feishu_reply', { chat: `${roleBot.satoriId}|oc_group`, message: `${roleBot.satoriId}|om_1`, text: '投放数据我已看到，正在核查来源。' }, 'session-role', f.dir)
   assert.match(roleReply, /sample · 质检.*confirmed/)
@@ -2306,6 +2310,23 @@ test('role replies use their own bot and the partner can truly mention a role bo
   assert.equal(sent.at(-1).chat, `${partnerBot.satoriId}|oc_group`)
   assert.match(sent.at(-1).content.attrs.content, /^<at user_id="ou_quality_bot">sample · 质检<\/at>\n这个投放问题请质检回复/)
   await assert.rejects(f.call('feishu_reply', { chat: `${roleBot.satoriId}|oc_group`, text: '岗位不能 @ 别的岗位。', mentionRoles: ['partner'] }, 'session-role', f.dir), /只有业务合伙人可以 @/)
+  const countBefore = sent.length
+  const husen = await f.call('feishu_reply', { chat: `${partnerBot.satoriId}|oc_group`, text: '采购清单请核对。', mentionMembers: ['林晓Alex'] }, 'session-boss', f.dir)
+  assert.match(husen, /confirmed.*@/)
+  assert.equal(sent.at(-1).content.attrs.content, '<at user_id="ou_person">林晓 Alex</at>\n采购清单请核对。', 'a display name with an English part matches across ASCII case/whitespace and keeps the real display text')
+  await f.call('feishu_reply', { chat: `${partnerBot.satoriId}|oc_group`, text: '按 ID 提及。', mentionMembers: ['ou_tech'] }, 'session-boss', f.dir)
+  assert.equal(sent.at(-1).content.attrs.content, '<at user_id="ou_tech">周航 Leo</at>\n按 ID 提及。', 'member IDs resolve across paginated group members')
+  await f.call('feishu_reply', { chat: `${partnerBot.satoriId}|oc_group`, text: '组合提及。', mentionRoles: ['pos-a'], mentionMembers: ['林晓 Alex', 'ou_person'] }, 'session-boss', f.dir)
+  assert.equal(sent.at(-1).content.attrs.content, '<at user_id="ou_quality_bot">sample · 质检</at> <at user_id="ou_person">林晓 Alex</at>\n组合提及。', 'role and real-member mentions combine in stable order and dedupe by member id')
+  const sendCount = sent.length
+  await assert.rejects(f.call('feishu_reply', { chat: `${partnerBot.satoriId}|oc_group`, text: '不应发送。', mentionMembers: ['查无此人'] }, 'session-boss', f.dir), /未在群成员中找到该真人/)
+  await assert.rejects(f.call('feishu_reply', { chat: `${partnerBot.satoriId}|oc_group`, text: '不应发送。', mentionMembers: ['重名成员'] }, 'session-boss', f.dir), /匹配到多个群成员/)
+  await assert.rejects(f.call('feishu_reply', { chat: `${partnerBot.satoriId}|oc_group`, text: '不应发送。', mentionMembers: ['  '] }, 'session-boss', f.dir), /每一项必须是非空/)
+  await assert.rejects(f.call('feishu_reply', { chat: `${partnerBot.satoriId}|oc_group`, text: '不应发送。', mentionMembers: ['ou_h1', 'ou_h2', 'ou_h3', 'ou_h4', 'ou_h5', 'ou_h6', 'ou_h7', 'ou_h8', 'ou_tech'] }, 'session-boss', f.dir), /最多 8 个/)
+  await assert.rejects(f.call('feishu_reply', { chat: `${partnerBot.satoriId}|oc_group`, text: '不应发送。', mentionRoles: ['pos-a'], mentionMembers: ['ou_h1', 'ou_h2', 'ou_h3', 'ou_h4', 'ou_h5', 'ou_h6', 'ou_h7', 'ou_h8'] }, 'session-boss', f.dir), /一次最多真实 @ 8 个成员/)
+  await assert.rejects(f.call('feishu_reply', { chat: `${partnerBot.satoriId}|oc_group`, text: '不应发送。', mentionMembers: ['ou_quality_bot'] }, 'session-boss', f.dir), /该成员是机器人/)
+  await assert.rejects(f.call('feishu_reply', { chat: `${roleBot.satoriId}|oc_group`, text: '岗位不能 @ 真人。', mentionMembers: ['林晓 Alex'] }, 'session-role', f.dir), /只有业务合伙人可以 @/)
+  assert.equal(sent.length, sendCount, 'invalid, ambiguous, over-limit or unauthorized member mentions never send a fallback text-only message')
 })
 
 function twoCompanyFeishuFixture(t, authReady = true) {

@@ -50,7 +50,7 @@ export function buildImTriggerPrompt({ message, bot, company, maxTextChars = MAX
       : `3. 这条消息明确 @ 了${roleLabel}。请在边界内回应；如果不属于本岗位，简短说明并请对方找对应岗位，不要假装已回答。`,
     '4. 回复要像人：先一句说清是什么事，再用 2–4 条短项说明用了什么资料/依据、需要老板或对方判断什么；不要发 JSON、工具参数、长日志或一长串技术字段。详细证据留在公司面板或链接。',
     roleId === 'partner'
-      ? '5. 如需回复，调用 `company_feishu_reply`，传入 chat=上面的 chat_key、message=上面的 message_key、text=完整 Markdown。若要把问题交给岗位，给 `mentionRoles` 传角色 ID 数组（下方共享记录或公司系统提示中有当前岗位 ID）；工具会把真正的 @ 提及放到回复开头。不要只用纯文本 @ 冒充提及。'
+      ? '5. 如需回复，调用 `company_feishu_reply`，传入 chat=上面的 chat_key、message=上面的 message_key、text=完整 Markdown。若要 @ 岗位机器人，给 `mentionRoles` 传角色 ID 数组；若要 @ 群内真人，给 `mentionMembers` 传官方成员 `ou_...` ID 或群内显示名（最多 8 个，有英文名用群内英文显示名，例如“林晓 Alex”）；工具会把真正的 @ 提及放到回复开头。不要只用纯文本名字或纯文本 @ 冒充提及；找不到/重名工具会报错，不发送。'
       : '5. 如需回复，调用 `company_feishu_reply`，传入 chat=上面的 chat_key、message=上面的 message_key、text=完整 Markdown。该工具会使用你这个岗位自己的官方机器人并引用原消息；不要用其他岗位或公司的机器人。',
     '6. 其他岗位机器人发到群里的内容只作共享记录，不要自动互回形成循环。看到他人回复后只更新自己的事实或待办，确有需要再在自己的下一次回复中说明。',
     '7. 处理完只记简短回执或跳过原因到 .state/feishu_live_trigger.log；不要把原始消息全文写入公司台账或统一上下文文档。',
