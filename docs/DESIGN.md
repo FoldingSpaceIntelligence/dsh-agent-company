@@ -1,6 +1,13 @@
-# v1.62.0 设计：团队、效率部、Agent Context Hub
+# v1.63.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 任务级等待、尝试与独立验收（v1.63.0）
+
+- 过去 `status=done` 可由执行岗位自己提交，只有“填了 evidence”的字符串校验，没有与执行者分开的验收权；`blocked` 又混合外部等待、权限、依赖，不能表达“再核对时间”。本轮在现有 commission 上做向后兼容的小切片，不改整张台账与调度器。
+- 权限：非业务合伙人调用 `status=done` 明确拒绝；需要 `reportState=ready` 且当前或新提交 evidence 非空，写入 reviewState=pending、status=active、attempts+1、attemptLog（最多12条，含证据摘要），并发 60 秒合伙人验收唤醒。只有业务合伙人可 `reviewDecision=accept`（status=done、acceptedBy/acceptedAt）或 `reject`（必须 reviewNote、status=active、reviewState=rejected、保留任务与已交证据）。旧合伙人直接 status=done 仍可作为验收，记 accepted。旧已完成记录不做回溯重判。
+- 等待与尝试：`reportState=waiting` 要求 waitingOn∈{human,external,teammate,dependency,quota}、waitTarget；waitCheckAt 必须未来 ISO，存到任务但不替代 status；progress 清等待；failed 记一次失败尝试并保留任务；ready 也记一次尝试。company_status/context 可见验收、等待和尝试。
+- 仍未完成：调度器尚不按 waitCheckAt 精确唤醒（只保留原续跑节奏），没有事件 inbox/outbox 去重，验收目前是合伙人判断而非自动复测/计分，接受或拒绝尚不能撤回；这些属 P1 后半/P2。
 
 ## 记忆分层与上下文防污染（v1.62.0）
 

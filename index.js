@@ -505,6 +505,9 @@ export function apply(ctx, config) {
         continue
       }
       lines.push(`- 委托 ${commission.id} [${commission.status}] ${commission.title}（负责：${commission.owner}）${commission.detail ? ` — ${commission.detail}` : ''}`)
+      if (commission.reviewState) lines.push(`  验收状态：${commission.reviewState}${commission.reviewNote ? `（${commission.reviewNote}）` : ''}${commission.acceptedAt ? `，验收于 ${commission.acceptedAt}` : ''}`)
+      if (commission.waitingOn) lines.push(`  临时等待：${commission.waitingOn} · ${commission.waitTarget || ''}${commission.waitCheckAt ? `；下次核对 ${commission.waitCheckAt}` : ''}`)
+      if (commission.attempts) lines.push(`  尝试记录：${commission.attempts} 次${commission.attemptLog?.length ? `（最近：${commission.attemptLog.slice(-2).map(item => `${item.state}/${item.by}`).join('、')}）` : ''}`)
       if (commission.progress) lines.push(`  进展：${commission.progress}`)
       if (commission.source) lines.push(`  信息源：${commission.source}`)
       for (const id of commission.dependsOn || []) {
@@ -1942,6 +1945,9 @@ export function apply(ctx, config) {
       if (job.next) lines.push(`  下一步：${text(job.next).slice(0, 300)}`)
       if (job.source) lines.push(`  来源：${text(job.source).slice(0, 240)}`)
       if (job.evidence) lines.push(`  证据：${text(job.evidence).slice(0, 600)}`)
+      if (job.reviewState) lines.push(`  验收状态：${job.reviewState}${job.reviewNote ? `（${text(job.reviewNote).slice(0, 300)}）` : ''}`)
+      if (job.waitingOn) lines.push(`  临时等待：${job.waitingOn} · ${text(job.waitTarget).slice(0, 300)}${job.waitCheckAt ? `；下次核对 ${job.waitCheckAt}` : ''}`)
+      if (job.attempts) lines.push(`  尝试记录：${job.attempts} 次`)
       const deps = (job.dependsOn || []).map(id => company.commissions.find(item => item.id === id)).filter(Boolean)
       if (deps.length) lines.push(`  前置：${deps.map(item => `${item.id} [${item.status}] ${item.title.slice(0, 120)}${item.evidence ? ` · ${text(item.evidence).slice(0, 400)}` : ''}`).join('；')}`)
     }
@@ -2127,7 +2133,7 @@ export function apply(ctx, config) {
             mission ? `首项任务或启动目标：${mission}` : '请先核对已有委托和资料，找出 owner=自己的下一步后直接推进。',
             '先调用 company_status、company_context 核对现状；总计划由合伙人维护，你可以读取，但不能调用 company_plan_update。',
             mission ? '如首项任务尚未登记，请用 company_add_commission 创建 owner=本岗位的委托并写明交付物、期限、依赖和验收证据。' : '如没有直接委托，请围绕已确认目标做职责内的独立准备，查重后再登记委托。',
-            '你是公司常驻岗位，与合伙人和其他岗位并行协作；遇到依赖或阻塞及时回传，完成用 company_update_commission 提交来源和实测证据。',
+            '你是公司常驻岗位，与合伙人和其他岗位并行协作；遇到依赖或阻塞及时回传，临时等待用 company_update_commission 的 reportState=waiting 写清等待对象与下次核对时间；交付用 reportState=ready 提交来源和实测证据，由业务合伙人独立验收，执行岗位不得自行 done。',
             '只做职责内且符合公司目标、判断规则和系统权限的工作；需要老板本人处理或规则要求请人的事项用 company_ask。',
           ].join('\n')
           try {
@@ -2361,13 +2367,19 @@ export function apply(ctx, config) {
 
   registerTool({
     name: 'company_update_commission',
-    description: '更新当前公司的一条可独立结算的委托。状态：active（进行中）、blocked（只阻塞真实依赖，写 next 和可行替代路径）、paused（暂缓）、done（按验收标准完成并交 evidence 才可结算）。一项受阻不代表全公司停工；立即切到自己其他独立工作。',
+    description: '更新当前公司的一条可独立结算的委托。状态：active（进行中）、blocked（只阻塞真实依赖，写 next 和可行替代路径）、paused（暂缓）、done（仅业务合伙人验收后）。执行岗位不能自行 done：有可复核 evidence 后提交 reportState=ready 等合伙人验收；临时等人/外部/同事或额度时用 reportState=waiting 并写 waitingOn、waitTarget、waitCheckAt，同时继续其他独立工作。合伙人用 reviewDecision=accept|reject 验收或退回。',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
         id: { type: 'string', description: '委托 id。' },
-        status: { type: 'string', enum: ['active', 'blocked', 'paused', 'done'], description: '新的状态。' },
+        status: { type: 'string', enum: ['active', 'blocked', 'paused', 'done'], description: '新的状态。执行岗位不得自行把委托置为 done，须先交 ready 等待业务合伙人验收。' },
+        reportState: { type: 'string', enum: ['progress', 'waiting', 'ready', 'failed'], description: '执行回传类型：progress 推进；waiting 临时等待；ready 证据齐备提交验收（不自行结案）；failed 本次尝试失败、保留任务待重试。' },
+        waitingOn: { type: 'string', enum: ['human', 'external', 'teammate', 'dependency', 'quota'], description: 'waiting 时实际等谁/什么，必填。' },
+        waitTarget: { type: 'string', description: 'waiting 时具体等待对象、事项与解除条件，必填。' },
+        waitCheckAt: { type: 'string', description: 'waiting 时下次核对时间（ISO 含时分）；到期由自动续跑核对，不空转发消息。' },
+        reviewDecision: { type: 'string', enum: ['accept', 'reject'], description: '仅业务合伙人：验收通过后结案，或退回要求补证据/返工。' },
+        reviewNote: { type: 'string', description: '验收/退回说明；reject 时必填，写清缺什么。' },
         title: { type: 'string', description: '新的标题（可选）。' },
         detail: { type: 'string', description: '新的细节/验收标准（可选）。' },
         next: { type: 'string', description: '独立下一步；如遇阻写明依赖和替代路径。' },
@@ -2388,6 +2400,18 @@ export function apply(ctx, config) {
       const role = roleIdForSession(company, exec.agent.id)
       if (!role) throw new Error('仅公司成员可以更新委托')
       if (role !== 'partner' && commission.owner !== role) throw new Error('只能更新自己负责的委托')
+      const reportState = text(args?.reportState)
+      const reviewDecision = text(args?.reviewDecision)
+      if (reportState && !['progress', 'waiting', 'ready', 'failed'].includes(reportState)) throw new Error('reportState 只能是 progress/waiting/ready/failed')
+      if (reviewDecision && role !== 'partner') throw new Error('只有业务合伙人可以验收或退回委托')
+      if (args.status === 'done' && role !== 'partner') throw new Error('执行岗位不能自行验收结案（done）；请提供可复核 evidence 并提交 reportState=ready，等业务合伙人验收')
+      if (reportState === 'ready' && !text(args.evidence) && !text(commission.evidence)) throw new Error('提交验收必须提供本次可复核 evidence')
+      if (reportState === 'waiting') {
+        if (!['human', 'external', 'teammate', 'dependency', 'quota'].includes(text(args.waitingOn))) throw new Error('waiting 必须说明 waitingOn')
+        if (!text(args.waitTarget)) throw new Error('waiting 必须写清 waitTarget（等谁/什么/解除条件）')
+        if (text(args.waitCheckAt) && Date.parse(scheduleTime(args.waitCheckAt)) <= Date.now()) throw new Error('waitCheckAt 须晚于当前时间')
+      }
+      if (reviewDecision === 'reject' && !text(args.reviewNote)) throw new Error('退回委托必须写 reviewNote 说明缺少什么')
       setSchedule(commission,args)
       linkFlow(company, commission, args)
       if (args.status === 'done' && !text(args.evidence)) throw new Error('完成委托需提供本次可复核的 evidence')
@@ -2399,6 +2423,81 @@ export function apply(ctx, config) {
         if (args.status!=='done') delete commission.completedAt
         commission.status = args.status
       }
+      const recordAttempt = state => {
+        commission.attemptLog = [...(commission.attemptLog || []), {
+          at: nowIso(),
+          by: role,
+          state,
+          ...(text(args.evidence) ? { evidence: text(args.evidence).slice(0, 300) } : {}),
+        }].slice(-12)
+      }
+      if (reportState === 'progress') {
+        commission.reportState = 'progress'
+        delete commission.waitingOn
+        delete commission.waitTarget
+        delete commission.waitCheckAt
+      } else if (reportState === 'waiting') {
+        commission.reportState = 'waiting'
+        commission.waitingOn = text(args.waitingOn)
+        commission.waitTarget = text(args.waitTarget).slice(0, 500)
+        commission.waitSetAt = nowIso()
+        if (text(args.waitCheckAt)) commission.waitCheckAt = scheduleTime(args.waitCheckAt)
+        else delete commission.waitCheckAt
+      } else if (reportState === 'ready') {
+        commission.status = 'active'
+        delete commission.completedAt
+        delete commission.acceptedAt
+        delete commission.acceptedBy
+        commission.reviewState = 'pending'
+        commission.reportState = 'ready'
+        commission.submittedAt = nowIso()
+        commission.submittedBy = role
+        delete commission.waitingOn
+        delete commission.waitTarget
+        delete commission.waitCheckAt
+        commission.attempts = (Number(commission.attempts) || 0) + 1
+        recordAttempt('ready')
+      } else if (reportState === 'failed') {
+        commission.reportState = 'failed'
+        commission.attempts = (Number(commission.attempts) || 0) + 1
+        recordAttempt('failed')
+      }
+      if (reviewDecision === 'accept') {
+        if (commission.status === 'done') throw new Error('委托已结案；不要重复验收')
+        if (!text(commission.evidence)) throw new Error('验收前必须有可复核 evidence')
+        commission.status = 'done'
+        commission.completedAt = nowIso()
+        commission.reviewState = 'accepted'
+        commission.acceptedAt = commission.completedAt
+        commission.acceptedBy = exec.agent.id
+        commission.reviewNote = text(args.reviewNote).slice(0, 500) || (text(commission.reviewNote) || '')
+        commission.reportState = 'accepted'
+        delete commission.waitingOn
+        delete commission.waitTarget
+        delete commission.waitCheckAt
+      } else if (reviewDecision === 'reject') {
+        commission.status = 'active'
+        delete commission.completedAt
+        delete commission.acceptedAt
+        delete commission.acceptedBy
+        commission.reviewState = 'rejected'
+        commission.reviewNote = text(args.reviewNote).slice(0, 500)
+        commission.reviewedAt = nowIso()
+        commission.submittedAt = commission.submittedAt || nowIso()
+        commission.reportState = 'rejected'
+      } else if (args.status === 'done') {
+        commission.reviewState = 'accepted'
+        commission.acceptedAt = commission.completedAt || nowIso()
+        commission.acceptedBy = exec.agent.id
+        commission.reportState = 'accepted'
+        delete commission.waitingOn
+        delete commission.waitTarget
+        delete commission.waitCheckAt
+      } else if (args.status && args.status !== 'done' && role === 'partner' && commission.reviewState === 'accepted') {
+        delete commission.reviewState
+        delete commission.acceptedAt
+        delete commission.acceptedBy
+      }
       if (typeof args?.title === 'string' && text(args.title)) commission.title = text(args.title)
       if (typeof args?.detail === 'string') commission.detail = text(args.detail)
       commission.updatedAt = nowIso()
@@ -2406,10 +2505,19 @@ export function apply(ctx, config) {
         for (const a of company.asks) if (a.commissionId===commission.id && a.status==='answered' && !a.firstReportAt && !(Date.parse(commission.reportedAt)>=Date.parse(a.answeredAt)) && Date.parse(a.answeredAt)<=Date.parse(commission.updatedAt)) a.firstReportAt=commission.updatedAt
         commission.reportedAt = commission.updatedAt
       }
-      pushHistory(company, 'task', `委托 ${commission.id} 状态更新为 ${commission.status}`)
+      pushHistory(company, 'task', `委托 ${commission.id} 状态更新为 ${commission.status}${commission.reviewState ? `，验收=${commission.reviewState}` : ''}`)
       writeCompanyAt(entry.dir, company)
-      if(role && role !== 'partner' && ['done','blocked'].includes(args.status) && company.partner.sessionId && !company.needsHandoff) await armAutoWake(company.partner.sessionId,{seconds:60})
-      return { summary: `已更新委托 ${commission.id}（${commission.status}）。${args.status === 'blocked' ? '只停这项真实依赖；现在查看同岗位其他可独立推进的委托或计划内最小可验收工作，不要等待审批而空转。' : ''}需要完整状态时调用 company_status。` }
+      if(role && role !== 'partner' && (['blocked'].includes(args.status) || reportState === 'ready') && company.partner.sessionId && !company.needsHandoff) await armAutoWake(company.partner.sessionId,{seconds:60})
+      const summary = reviewDecision === 'accept'
+        ? `已验收委托 ${commission.id} 并结案为 done。`
+        : reviewDecision === 'reject'
+          ? `已退回委托 ${commission.id}；原因是：${commission.reviewNote}。现为 active，执行岗位需补证或返工后重新 ready。`
+          : reportState === 'ready'
+            ? `已把委托 ${commission.id} 提交验收（reviewState=pending，status=active）。验收前不要自行结案；同时做其他可独立推进的工作，等业务合伙人依据证据验收或退回。`
+            : reportState === 'waiting'
+              ? `已记录委托 ${commission.id} 的临时等待：${commission.waitingOn} / ${commission.waitTarget}${commission.waitCheckAt ? `，计划 ${commission.waitCheckAt} 核对` : ''}。等待期间立即做其他独立工作，不空转发消息。`
+              : `已更新委托 ${commission.id}（${commission.status}${commission.reviewState ? `，验收=${commission.reviewState}` : ''}）。${args.status === 'blocked' ? '只停这项真实依赖；现在查看同岗位其他可独立推进的委托或计划内最小可验收工作，不要等待审批而空转。' : ''}需要完整状态时调用 company_status。`
+      return { summary: `${summary}${reportState === 'failed' ? ' 已记一次失败尝试（attempts+1），保留任务等待下一次可验证重试。' : reportState === 'ready' ? ` 累计尝试 ${commission.attempts || 0} 次。` : ''}` }
     },
   })
 
@@ -2883,7 +2991,7 @@ export function apply(ctx, config) {
           `待用户拍板（${openAsks.length}）：${openAsks.map(ask => `${ask.id} ${ask.question}`).join('；') || '暂无'}`,
           '1. 唤醒先 company_status。公司或委托已暂停时不得继续相关工作。职责内自主拆分、并行验证，不等合伙人在线；不抢其他岗位的活。无直接委托时，围绕已确认且尚未完成的目标查缺，查重后以自己的 owner 新增独立委托，不擅自扩展范围。',
           '2. 先用现有工具和 Harness；必要时在规则允许范围内下载公开资源、自建工具、调用 subagent。比较方案，亲测结果；用 company_note(category,text,evidence) 留下自主判断、失败或成功的依据。',
-          '3. 只阻塞真正有依赖的部分，用 company_update_commission 写 next 和 evidence；本轮立即改做其他独立任务。完成前对照验收标准交付证据，不把设想当结果。',
+          '3. 只阻塞真正有依赖的部分，用 company_update_commission 写 next 和 evidence；本轮立即改做其他独立任务。临时等人/外部或依赖用 reportState=waiting 写清 waitingOn、waitTarget、waitCheckAt；交付有证据时交 reportState=ready 等业务合伙人验收，不能自行结案。不把设想当结果。',
           '4. 关键决策和需要本人操作是两种拍板。扫码、验证、登录、授权、接管设备等，即使方案已获同意，也必须先 company_ask(humanAction:true,category:critical,commissionId,scope) 再说明操作。列入口、具体动作、期限、影响及已完成/失败/暂缓。不记录密码、验证码、二维码或验证链接。相同操作不重复提，短时效入口等用户就绪再生成。收到对话/飞书反馈（包括失败）、失效或不再需要时马上 company_stop_reminder；不能代答，失败不是授权。系统负责已配置的飞书超时提醒，岗位不要另催。',
           '5. 正常续跑与合伙人固定复盘由系统负责。完成一个委托不是结束：先验收、回传证据，再查看公司总计划与下一里程碑，合伙人立即安排下一步并分派；岗位完成自己事项后继续做计划内独立工作。全部受阻且没有新证据时，延后复核；岗位不得因局部等待暂停公司。',
           '6. 有新业务结果时，先核对原范围，向对应委托同时回传 progress 和 evidence，并补 source、next。遇到可复现的瓶颈，先查 company_context 中已有实验，用 company_iteration 按同一 id 记录基线、单项改动和对照实测。仅有可复核证据才可记 validated/refuted；无新结果不重复写。失败也要留下避坑依据，跨岗可复用结论再同步文档。',

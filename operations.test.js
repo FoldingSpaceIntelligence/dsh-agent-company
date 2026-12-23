@@ -381,8 +381,9 @@ test('version, evidence updates, real clocks, first report immutable and local a
   assert.equal((await f.api({action:'answer_ask',askId,answer:'ok'})).status,200)
   await f.call('update_commission',{id,progress:'checked',evidence:'record-1',source:'table'})
   const at=(await f.state()).asks[0].firstReportAt;assert.ok(at)
-  await f.call('update_commission',{id,status:'done',progress:'checked',evidence:'record-2'})
+  await f.call('update_commission',{id,reportState:'ready',progress:'checked',evidence:'record-2'})
   assert.equal((await f.state()).asks[0].firstReportAt,at)
+  await f.call('update_commission',{id,reviewDecision:'accept'},'boss')
   const audit={track:'harness',level:2,metric:'4/5',evidence:'private-local-evidence'}
   await assert.rejects(f.call('efficiency_update',{audit:{...audit,level:8}}))
   await f.call('efficiency_update',{model:4,tools:3,data:2,feedback:2,audit})
@@ -625,9 +626,50 @@ test('parallel members only advance their own work, completion requires evidence
   await assert.rejects(f.call('update_commission', { id, status: 'done' }))
   await f.call('update_commission', { id, status: 'blocked', next: '改用匿名样本' })
   assert.match(await f.call('status'), /改用匿名样本/)
-  await f.call('update_commission', { id, status: 'done', evidence: '7 项通过' })
+  await f.call('update_commission', { id, reportState: 'ready', evidence: '7 项通过' })
+  await assert.rejects(f.call('update_commission', { id, status: 'done', evidence: '7 项通过' }), /不能自行验收/)
   await assert.rejects(f.call('pause'))
   await assert.rejects(f.call('add_commission', { title: '抢单', owner: 'partner' }))
+})
+
+test('workers submit evidence for independent acceptance and waiting is distinct from being blocked', async t => {
+  const f = fixture(t)
+  await f.call('add_commission', { title: '独立验收门禁', owner: 'pos-a' })
+  const { id } = (await f.state()).commissions[0]
+  await assert.rejects(f.call('update_commission', { id, status: 'done', evidence: '自报完成' }), /不能自行验收/)
+  await f.call('update_commission', { id, reportState: 'ready', evidence: '第一次：7项通过', next: '补第二部分' })
+  let job = (await f.state()).commissions[0]
+  assert.equal(job.status, 'active')
+  assert.equal(job.reviewState, 'pending')
+  assert.equal(job.attempts, 1)
+  await assert.rejects(f.call('update_commission', { id, reviewDecision: 'accept' }, 'role'), /业务合伙人/)
+  await f.call('update_commission', { id, reviewDecision: 'reject', reviewNote: '缺少边界样本' }, 'boss')
+  job = (await f.state()).commissions[0]
+  assert.equal(job.status, 'active')
+  assert.equal(job.reviewState, 'rejected')
+  assert.equal(job.reviewNote, '缺少边界样本')
+  assert.equal(job.completedAt, undefined)
+  assert.match(await f.call('status', {}, 'boss'), /验收状态：rejected/)
+  await f.call('update_commission', { id, reportState: 'waiting', waitingOn: 'external', waitTarget: '等供应商回传证书', waitCheckAt: '2099-01-02T09:30:00Z', next: '到期核对；先做另一条独立项' })
+  job = (await f.state()).commissions[0]
+  assert.equal(job.waitingOn, 'external')
+  assert.equal(job.reportState, 'waiting')
+  assert.match(job.waitCheckAt, /^2099-01-02T09:30/)
+  assert.match(await f.call('context'), /临时等待：external/)
+  await f.call('update_commission', { id, reportState: 'progress', progress: '样本已补' })
+  job = (await f.state()).commissions[0]
+  assert.equal(job.waitingOn, undefined, 'progress clears the temporary wait')
+  await f.call('update_commission', { id, reportState: 'ready', evidence: '第二次：7项+边界样本通过' })
+  job = (await f.state()).commissions[0]
+  assert.equal(job.reviewState, 'pending')
+  assert.equal(job.attempts, 2)
+  await f.call('update_commission', { id, reviewDecision: 'accept', reviewNote: '核对证据通过' }, 'boss')
+  job = (await f.state()).commissions[0]
+  assert.equal(job.status, 'done')
+  assert.equal(job.reviewState, 'accepted')
+  assert.equal(job.acceptedBy, 'boss')
+  assert.equal(job.reportState, 'accepted')
+  assert.equal(job.attemptLog.length, 2)
 })
 
 test('write tool receipts stay concise instead of echoing the whole company brief', async t => {
@@ -659,7 +701,8 @@ test('company_status compacts done commissions to one line while context keeps f
   const f = fixture(t)
   await f.call('add_commission', { title: '已完成块压缩验证', owner: 'pos-a', detail: 'DETAIL_SHOULD_NOT_BE_IN_COMPACT_STATUS' }, 'boss')
   const doneJob = (await f.state()).commissions[0]
-  await f.call('update_commission', { id: doneJob.id, status: 'done', progress: 'DONE_PROGRESS_SENTINEL', evidence: 'DONE_EVIDENCE_SENTINEL', source: 'DONE_SOURCE_SENTINEL', next: 'DONE_NEXT_SENTINEL' }, 'role')
+  await f.call('update_commission', { id: doneJob.id, reportState: 'ready', progress: 'DONE_PROGRESS_SENTINEL', evidence: 'DONE_EVIDENCE_SENTINEL', source: 'DONE_SOURCE_SENTINEL', next: 'DONE_NEXT_SENTINEL' }, 'role')
+  await f.call('update_commission', { id: doneJob.id, reviewDecision: 'accept' }, 'boss')
   const savedDone = (await f.state()).commissions.find(item => item.id === doneJob.id)
   const status = await f.call('status', {}, 'boss')
   assert.match(status, new RegExp(`- 委托 ${doneJob.id} \\[done\\] 已完成块压缩验证（负责：pos-a，完成于 .+）`))
@@ -715,8 +758,10 @@ test('each company has its own efficiency partner with efficiency-only authority
   let saved = await f.state()
   const efficiencyJob = saved.commissions.find(job => job.title === '缩短回传等待')
   assert.equal(efficiencyJob.owner, 'efficiency')
-  await assert.rejects(f.call('update_commission', { id: efficiencyJob.id, status: 'done' }, 'efficiency-role'), /evidence/)
-  await f.call('update_commission', { id: efficiencyJob.id, status: 'done', evidence: '实测等待由 20 分降到 8 分' }, 'efficiency-role')
+  await assert.rejects(f.call('update_commission', { id: efficiencyJob.id, reportState: 'ready' }, 'efficiency-role'), /evidence/)
+  await f.call('update_commission', { id: efficiencyJob.id, reportState: 'ready', evidence: '实测等待由 20 分降到 8 分' }, 'efficiency-role')
+  assert.equal((await f.state()).commissions.find(job => job.id === efficiencyJob.id).reviewState, 'pending')
+  await f.call('update_commission', { id: efficiencyJob.id, reviewDecision: 'accept' }, 'boss')
   assert.equal((await f.state()).commissions.find(job => job.id === efficiencyJob.id).status, 'done')
   const businessJob = await f.call('add_commission', { title: '业务交付', owner: 'partner' }, 'boss')
   assert.match(businessJob, /业务交付/)
@@ -1197,7 +1242,7 @@ test('assignment and completion wake the respective owner once; reject reversed 
   await assert.rejects(f.call('update_commission',{id:j.id,dueAt:'2029-12-31T09:00:00Z'}),/截止/)
   await assert.rejects(f.call('add_commission',{title:'自然日排期',owner:'pos-a',dueAt:'2030-01-05'}),/须包含时分/)
   await assert.rejects(f.call('update_commission',{id:j.id,dueAt:'2030-01-05'}),/须包含时分/)
-  await f.call('update_commission',{id:j.id,status:'done',evidence:'sample'})
+  await f.call('update_commission',{id:j.id,reportState:'ready',evidence:'sample'})
   await f.api({action:'partner_feedback',revision:0,message:'复核'})
   assert.deepEqual(f.wakes.map(w=>w.target.sessionId),['role','boss'])
 })
@@ -1238,7 +1283,7 @@ test('an assignment pulls an existing periodic auto-wake forward instead of wait
   assert.match(f3.wakes[0].prompt, /公司运行纠偏/)
   await f3.call('add_commission', { title: '验收', owner: 'pos-a' }, 'boss')
   const [commission] = (await f3.state()).commissions
-  await f3.call('update_commission', { id: commission.id, status: 'done', evidence: 'sample' })
+  await f3.call('update_commission', { id: commission.id, reportState: 'ready', evidence: 'sample' })
   await settle()
   assert.equal(f3.wakes.filter(w => w.target.sessionId === 'boss').length, 1)
   assert.deepEqual(f3.wakes.find(w => w.target.sessionId === 'boss').timing, { kind: 'after', after_seconds: 60 })

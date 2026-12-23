@@ -19,7 +19,7 @@
    ```
 
    DSH 会通过 Git 读取仓库根目录的 `index.json`。（备用直接 JSON 地址：`https://cdn.jsdelivr.net/gh/FoldingSpaceIntelligence/dsh-agent-company@main/index.json`；镜像有分支缓存，可能滞后；浏览器访问 raw.githubusercontent.com 在部分网络不可用。）
-3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.62.0`。
+3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.63.0`。
 4. **以后更新**：打开「智能公司」→ 点 **检查更新** → 看到 `发现新版本 vX.Y.Z` 后点 **更新到 vX.Y.Z**。DSH 插件管理器会从 GitHub 拉取固定提交并替换代码，随后 HMR 自动重载插件与面板（页面可能回到会话页，再点一次「智能公司」即可）。不需要下载或传任何压缩包，也不需要到社区目录找插件。
 5. 已是最新时显示 `已是最新 vX.Y.Z`。
 
@@ -35,6 +35,13 @@
 - 关闭或卸载旧插件后，**完全退出并重新打开 DSH**（不是只关窗口或只刷新页面）；旧的 `@local` 宿主进程可能仍在内存中，导致标题下显示 `Host 1.4.1` 且新版客户端报 `agent-company` locale 重复注册。重新打开「智能公司」，应看到新版版本号、没有 Host 旧版本提示，再重试导入。
 
 关闭或卸载旧插件只移除插件包，**不会**删除 `~/Documents/AgentCompanies/` 里的公司目录和台账。
+
+## 任务级等待、尝试与独立验收（v1.63.0）
+
+- 执行岗位不能再把委托自行置为 `done`。有可复核证据时用 `company_update_commission({reportState:'ready', evidence, next})` 提交验收；系统记 `reviewState=pending`、尝试次数与最近证据摘要，并发一条短的合伙人验收唤醒，但任务仍是 `active`。
+- 业务合伙人用 `reviewDecision:'accept'` 结案（记录 acceptedAt/acceptedBy），或用 `'reject'` + `reviewNote` 退回补证/返工并保持任务 active。执行岗位无权验收；验收和退回都留在台账与最近动态。
+- 临时等人/外部/同事/依赖/额度用 `reportState:'waiting'`，必填 `waitingOn`、`waitTarget`，可填未来 `waitCheckAt`；它是明确的等待状态，不是空转。进展恢复用 `reportState:'progress'` 清除等待；本次尝试失败用 `reportState:'failed'`，尝试次数 +1，任务不丢失。
+- `company_status`/`company_context` 显示验收、等待、尝试摘要。尚未做：按 `waitCheckAt` 精确调度（目前仍走原续跑节奏）、事件收件箱/幂等外发、验收证据独立复验与整体验收评分；旧已完成数据不回溯重判。
 
 ## 记忆分层：当前事实与历史资料分开（v1.62.0）
 
