@@ -78,3 +78,32 @@ export async function getFeishuAuthStatus(larkCli) {
     scopeCount: userScopes.length, missingScopes: missing,
   }
 }
+
+/**
+ * Read all members of a group with the already-authorized Feishu user CLI.
+ * This is a read-only fallback for mention resolution when the company bot's
+ * own tenant token cannot list chat members. It returns both human and bot
+ * members; only names/ids are retained, never raw CLI output or tokens.
+ */
+export async function readChatMembersViaCli(chatId, larkCli = findLarkCli()) {
+  if (!larkCli) return { ok: false, error: '未找到 lark-cli；需先启用 DSH 飞书插件' }
+  if (!/^oc_[A-Za-z0-9_-]+$/.test(String(chatId || ''))) return { ok: false, error: '会话标识不可用' }
+  const raw = await runLarkJson(larkCli, [
+    'im', '+chat-members-list', '--chat-id', chatId, '--member-types', 'user,bot', '--page-all', '--format', 'json',
+  ])
+  const data = raw?.data
+  if (raw?.ok !== true || !data || !Array.isArray(data.users) || !Array.isArray(data.bots) || data.has_more === true
+    || (Array.isArray(data.truncations) && data.truncations.length)) {
+    return { ok: false, error: String(raw?.error?.message || raw?.error || 'lark-cli 无法完整读取群成员').slice(0, 160) }
+  }
+  const members = []
+  for (const user of data.users) {
+    const id = typeof user?.member_id === 'string' ? user.member_id.trim() : ''
+    if (id) members.push({ id, name: typeof user.name === 'string' ? user.name : '' })
+  }
+  for (const bot of data.bots) {
+    const id = typeof bot?.member_id === 'string' ? bot.member_id.trim() : ''
+    if (id) members.push({ id, name: typeof bot.name === 'string' ? bot.name : '', isBot: true })
+  }
+  return { ok: true, members }
+}

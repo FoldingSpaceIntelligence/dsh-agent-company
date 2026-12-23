@@ -15,7 +15,7 @@ import { packCompany, readPack, restoreCompany } from './portable.js'
 import { parallel, provision, seed, templateName, verifyTeam, roleIdForSession, sessionIdForOwner, hasEfficiencyMaintenanceAccess, PLUGIN_REPOSITORY_URL, EFFICIENCY_OWNER, EFFICIENCY_PARTNER_NAME, EFFICIENCY_RESPONSIBILITY, EFFICIENCY_MAINTENANCE_PRESET, EFFICIENCY_MAINTENANCE_SCOPES } from './team.js'
 import { recordAudit, tracks, labBrief, proof } from './efficiency.js'
 import manifest from './package.json' with {type:'json'}
-import { findLarkCli, getFeishuAuthStatus } from './im-live.js'
+import { findLarkCli, getFeishuAuthStatus, readChatMembersViaCli } from './im-live.js'
 import { createOfficialImRuntime } from './im-routing.js'
 import { createSessionApprovalBridge } from './approval-bridge.js'
 import { detectAction, detectVerifiedAction, hasVerificationArtifact, autoAskFingerprint, priorAutoAsk, actionLabel, localRoute, dispatchDue, pendingFor } from './owner-action.js'
@@ -3623,15 +3623,34 @@ export function apply(ctx, config) {
       }
       const members = []
       if (mentionRoles.length || mentionMembers.length) {
-        if (typeof im.members !== 'function') throw new Error('官方 IM 服务不支持成员查询，无法生成真实的 @ 提及。')
-        let cursor
-        for (let page = 0; ; page++) {
-          if (page >= 50) throw new Error('群成员列表分页过多，无法确认提及对象。')
-          const result = await Promise.resolve(im.members(chat, cursor, 100))
-          if (Array.isArray(result?.data)) members.push(...result.data)
-          if (!result?.next) break
-          if (result.next === cursor) throw new Error('群成员列表分页游标未推进，无法确认提及对象。')
-          cursor = result.next
+        let loaded = false
+        let botError = ''
+        if (typeof im.members === 'function') {
+          try {
+            let cursor
+            for (let page = 0; ; page++) {
+              if (page >= 50) throw new Error('群成员列表分页过多，无法确认提及对象。')
+              const result = await Promise.resolve(im.members(chat, cursor, 100))
+              if (Array.isArray(result?.data)) members.push(...result.data)
+              if (!result?.next) break
+              if (result.next === cursor) throw new Error('群成员列表分页游标未推进，无法确认提及对象。')
+              cursor = result.next
+            }
+            loaded = true
+          } catch (error) {
+            botError = String(error?.message || error).slice(0, 200)
+          }
+        } else {
+          botError = '官方 IM 服务不支持成员查询'
+        }
+        if (!loaded) {
+          const chatId = chat.slice(chat.indexOf('|') + 1)
+          const fallback = await readChatMembersViaCli(chatId)
+          if (!fallback.ok) {
+            throw new Error(`无法读取群成员生成真实 @ 提及：当前机器人缺少群成员读取权限，飞书用户只读查询也不可用（${fallback.error}；机器人：${botError}）。请先在 DSH 飞书插件完成用户授权，或为机器人开通群成员只读权限后重试。`)
+          }
+          members.length = 0
+          members.push(...fallback.members)
         }
       }
       const parts = []

@@ -2327,6 +2327,19 @@ test('role replies use their own bot and the partner can truly mention a role bo
   await assert.rejects(f.call('feishu_reply', { chat: `${partnerBot.satoriId}|oc_group`, text: '不应发送。', mentionMembers: ['ou_quality_bot'] }, 'session-boss', f.dir), /该成员是机器人/)
   await assert.rejects(f.call('feishu_reply', { chat: `${roleBot.satoriId}|oc_group`, text: '岗位不能 @ 真人。', mentionMembers: ['林晓 Alex'] }, 'session-role', f.dir), /只有业务合伙人可以 @/)
   assert.equal(sent.length, sendCount, 'invalid, ambiguous, over-limit or unauthorized member mentions never send a fallback text-only message')
+  const fakeCli = path.join(f.root, 'fake-lark-cli')
+  fs.writeFileSync(fakeCli, `#!/usr/bin/env node\nprocess.stdout.write(JSON.stringify(${JSON.stringify({ ok: true, data: { has_more: false, truncations: [], users: [{ member_id: 'ou_person', name: '林晓 Alex' }], bots: [{ member_id: 'ou_quality_bot', name: 'sample · 质检' }] } })}))\n`)
+  fs.chmodSync(fakeCli, 0o755)
+  const previousCli = process.env.DSH_LARK_CLI
+  process.env.DSH_LARK_CLI = fakeCli
+  t.after(() => { if (previousCli === undefined) delete process.env.DSH_LARK_CLI; else process.env.DSH_LARK_CLI = previousCli })
+  f.services.im.members = async () => { throw new Error('the application lacks a scope required by this request') }
+  await f.call('feishu_reply', { chat: `${partnerBot.satoriId}|oc_group`, text: '权限回退后仍真实提及。', mentionRoles: ['pos-a'], mentionMembers: ['林晓 Alex'] }, 'session-boss', f.dir)
+  assert.equal(sent.at(-1).content.attrs.content, '<at user_id="ou_quality_bot">sample · 质检</at> <at user_id="ou_person">林晓 Alex</at>\n权限回退后仍真实提及。', 'bot-scope failure falls back to the already-authorized user CLI for real role and human mentions')
+  fs.writeFileSync(fakeCli, `#!/usr/bin/env node\nprocess.stdout.write(JSON.stringify(${JSON.stringify({ ok: true, data: { has_more: true, truncations: [], users: [], bots: [] } })}))\n`)
+  const beforeFailure = sent.length
+  await assert.rejects(f.call('feishu_reply', { chat: `${partnerBot.satoriId}|oc_group`, text: '不能发送不完整提及。', mentionMembers: ['林晓 Alex'] }, 'session-boss', f.dir), /无法读取群成员生成真实 @ 提及/)
+  assert.equal(sent.length, beforeFailure, 'incomplete fallback member pages never send a partial or text-only mention')
 })
 
 function twoCompanyFeishuFixture(t, authReady = true) {

@@ -19,7 +19,7 @@
    ```
 
    DSH 会通过 Git 读取仓库根目录的 `index.json`。（备用直接 JSON 地址：`https://cdn.jsdelivr.net/gh/FoldingSpaceIntelligence/dsh-agent-company@main/index.json`；镜像有分支缓存，可能滞后；浏览器访问 raw.githubusercontent.com 在部分网络不可用。）
-3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.59.0`。
+3. 在「发现」里找到 **Agent 公司 / Agent Company** → **安装**。索引里的版本固定到一个完整 Git 提交；安装后打开左侧「智能公司」，确认标题旁显示 `v1.59.1`。
 4. **以后更新**：打开「智能公司」→ 点 **检查更新** → 看到 `发现新版本 vX.Y.Z` 后点 **更新到 vX.Y.Z**。DSH 插件管理器会从 GitHub 拉取固定提交并替换代码，随后 HMR 自动重载插件与面板（页面可能回到会话页，再点一次「智能公司」即可）。不需要下载或传任何压缩包，也不需要到社区目录找插件。
 5. 已是最新时显示 `已是最新 vX.Y.Z`。
 
@@ -35,6 +35,12 @@
 - 关闭或卸载旧插件后，**完全退出并重新打开 DSH**（不是只关窗口或只刷新页面）；旧的 `@local` 宿主进程可能仍在内存中，导致标题下显示 `Host 1.4.1` 且新版客户端报 `agent-company` locale 重复注册。重新打开「智能公司」，应看到新版版本号、没有 Host 旧版本提示，再重试导入。
 
 关闭或卸载旧插件只移除插件包，**不会**删除 `~/Documents/AgentCompanies/` 里的公司目录和台账。
+
+## 群成员读取不因机器人缺 scope 卡死（v1.59.1）
+
+- 实测飞书机器人应用调用 `GET /im/v1/chats/:chat_id/members` 返回 `99991672`：需要 `im:chat:readonly`、`im:chat`、`im:chat.group_info:readonly` 或 `im:chat.members:read` 中任一权限；官方 `requestedItems` 当前默认不含这些 scope。插件不改动应用权限。
+- `company_feishu_reply` 的 `mentionRoles` / `mentionMembers` 仍优先用官方 `im.members`；若机器人读取失败，则回退到 DSH 飞书插件已授权的 `lark-cli` 用户身份只读查询 `im +chat-members-list --member-types user,bot --page-all`，不新增权限、不发消息、不打印 token。
+- 回退成功才生成真实 `<at>`；回退不可用、分页不完整或未登录时抛错且不发送，不会降级成纯文本名字。测试覆盖权限报错后角色+真人真实提及、分页不完整拒绝发送。
 
 ## 回复时真实 @ 群内真人（v1.59.0）
 
