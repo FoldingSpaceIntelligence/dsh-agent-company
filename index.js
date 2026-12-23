@@ -38,6 +38,7 @@ const PARTNER_STALL_PROBE_SECONDS = 60
 const PARTNER_STALL_MAX_SECONDS = 300
 const QUOTA_RETRY_DELAYS = [60, 120, 240, 480, 900, 1800]
 const LEGACY_QUOTA_RETRY_PROBE_SECONDS = 60
+const TURN_RECOVERY_SECONDS = 900
 const EFFICIENCY_FACTOR_KEYS = ['model', 'tools', 'data', 'feedback']
 const FEEDBACK_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
 const FEEDBACK_IMAGE_LIMIT = 9
@@ -618,6 +619,7 @@ export function apply(ctx, config) {
   }
 
   const arming = new Set()
+  const recoveryArming = new Set()
   async function armAutoWake(sessionId, options = {}) {
     if (arming.has(sessionId)) return
     arming.add(sessionId)
@@ -669,17 +671,18 @@ export function apply(ctx, config) {
       // owner sooner: pull this company's plain auto-continue wake forward instead of
       // dropping the request on busy. Never touch ask reminders, alarms, retry prompts,
       // another company's wakes, or a wake already due sooner than requested.
-      const item = explicitSeconds && pending.find(entry => text(entry.title) === autoTitle)
+      const item = (explicitSeconds || options.renew === true) && pending.find(entry => text(entry.title) === autoTitle)
       if (!item) return
       const dueAt = Date.parse(item.scheduledAt || '')
       const alreadySooner = Number.isFinite(dueAt) && dueAt - Date.now() <= seconds * 1000
-      if (alreadySooner && !text(options.prompt)) return
+      if (alreadySooner && !text(options.prompt) && options.renew !== true) return
       try {
         const updated = await schedule.edit({
           id: item.id,
           action: 'update',
           patch: {
-            ...(alreadySooner ? {} : { timing: { kind: 'after', after_seconds: seconds } }),
+            ...(alreadySooner && options.renew !== true ? {} : { timing: { kind: 'after', after_seconds: seconds } }),
+            ...(text(options.title) || options.renew === true ? { title: text(options.title) || autoTitle } : {}),
             prompt: [text(options.prompt) || autoPrompt(company, seconds, sessionId), parallel(company, sessionId)].join('\n'),
           },
         }, sessionId)
@@ -716,6 +719,44 @@ export function apply(ctx, config) {
         pushHistory(fresh, 'error', `自动续跑排程失败：${String(error?.message || error)}`)
         writeCompanyAt(entry.dir, fresh)
       }
+    }
+  }
+
+  async function ensureTurnRecovery(sessionId) {
+    if (!sessionId || recoveryArming.has(sessionId)) return
+    const entry = companyMemberForSession(sessionId)
+    if (!entry) return
+    const company = readCompanyAt(entry.dir) || entry.company
+    if (company.paused || !company.autoContinue || company.needsHandoff) return
+    const schedule = ctx.get('schedule')
+    if (!schedule?.list || !schedule.create) return
+    recoveryArming.add(sessionId)
+    try {
+      const active = (await schedule.list({ active: true, limit: 500 }))?.items ?? []
+      const autoTitle = `${AUTO_TITLE_PREFIX} ${company.name}`
+      const current = Date.now()
+      const future = active.some(item => text(item?.title) === autoTitle
+        && item?.target?.kind === 'session' && item.target.sessionId === sessionId
+        && Date.parse(item.scheduledAt || '') > current + 5000)
+      if (future) return
+      const seconds = Math.max(TURN_RECOVERY_SECONDS, Math.min(1800, Number(company.wakeAfterSeconds) || TURN_RECOVERY_SECONDS))
+      const prompt = [
+        `[公司会话恢复检查]「${company.name}」上一轮开始后没有确认正常收尾，可能是插件热重载失败、进程中断或运行异常。`,
+        '请先只读核对实际状态：company_status（如果公司工具暂不可用，查看运行版本/更新状态及上次落盘的证据），然后从真正的断点继续；不要重复已完成的外部动作。',
+        '若原因是插件更新尚未在当前进程生效，等当前 HMR 事务结束后重试载入或向 owner 说明实际故障；不得只要求用户在聊天里回一句“继续”充当恢复机制。',
+        '如果确实需要本人重启、授权或操作，必须调用 company_ask(humanAction:true, category:critical, scope, question) 并给出具体入口、动作与期限，由系统留待办并通知；不要只发普通聊天消息。',
+        '若上一轮其实已正常完成，按真实状态安排下一项工作或安静结束，不重复汇报。',
+      ].join('\n')
+      await schedule.create({
+        title: autoTitle,
+        prompt,
+        timing: { kind: 'after', after_seconds: seconds },
+        target: { kind: 'session', sessionId },
+      }, sessionId)
+    } catch (error) {
+      ctx.logger?.warn?.('agent-company: could not arm turn recovery safety wake', error)
+    } finally {
+      recoveryArming.delete(sessionId)
     }
   }
 
@@ -1986,12 +2027,12 @@ export function apply(ctx, config) {
 
   registerTool({
     name: 'company_ask',
-    description: '只有真正涉及目标/验收变更、付款、发布/外发、安装/授权、密钥/隐私、不可逆或风险不明，或现行公司规则明确交人判断时，才登记「需要你拍板」。目标内低风险可逆步骤先执行并留证，不要因细小路径选择而提问。扫码、登录、授权等本人操作必须预先登记 humanAction:true。',
+    description: '只有真正涉及目标/验收变更、付款、发布/外发、安装/授权、密钥/隐私、不可逆或风险不明，或现行公司规则明确交人判断时，才登记「需要你拍板」。目标内低风险可逆步骤先执行并留证，不要因细小路径选择而提问。扫码、登录、授权、重启或手动重载等本人操作必须预先登记 humanAction:true；不得只用普通聊天让用户回复“继续”、重新打开或点击来恢复系统，否则没有待办和通知，必然遗漏。系统能自动重试/续跑的要自行安排下一次唤醒并留痕。',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        question: { type: 'string', description: '需要用户决定或操作的具体问题。不要写验证码、二维码、密钥或验证链接。' },
+        question: { type: 'string', description: '需要用户决定或操作的具体问题，写清入口、动作、范围与期限；不要用普通聊天代替登记，不要写验证码、二维码、密钥或验证链接。' },
         humanAction: { type:'boolean', description:'需要本人动手时必须为 true，写清操作入口、动作、期限与卡点。' },
         commissionId: { type: 'string', description: '关联的本公司委托 ID（如有）。' },
         category: { type: 'string', enum: [...Object.keys(scopes), 'critical'], description: '仅对确定低风险、可逆、目标内事项填具体类别；关键或未知填 critical。' },
@@ -2834,6 +2875,7 @@ export function apply(ctx, config) {
     writeCompanyAt(entry.dir, company)
     await armAutoWake(sessionId, {
       seconds,
+      renew: true,
       ...(prompt ? {
         prompt,
         historyNote: `运行纠偏已排程：${Math.round(seconds / 60)} 分钟后要求合伙人执行下一项可核实动作。`,
@@ -2867,6 +2909,7 @@ export function apply(ctx, config) {
     writeCompanyAt(entry.dir, company)
     await armAutoWake(sessionId, {
       seconds,
+      renew: true,
       title: `${AUTO_TITLE_PREFIX} ${company.name} · 配额恢复重试`,
       prompt: `[公司额度恢复探测]「${company.name}」上一轮因模型额度/限流（${code || 'QUOTA'}：${message.slice(0, 160)}）中断，任务仍保留，没有终止或删除。这是第 ${attempts} 次自动恢复探测；请先 company_status 查看上次未完成的工作、委托证据与最近动态，从断点继续，不重复已完成的工作。若额度仍不可用，简短说明后由系统继续自动重试，不要把它写成完成，也不要另问用户是否重试。`,
       historyNote: `额度/限流挂起：${code || 'QUOTA'}（${message.slice(0, 100)}）。未终止；将在 ${seconds} 秒后进行第 ${attempts} 次自动恢复探测（间隔逐次延长至最多30分钟），续费或恢复后从断点继续。`,
@@ -2875,7 +2918,11 @@ export function apply(ctx, config) {
 
   ctx.on('session/event', (session, event) => {
     if (!event) return
-    if (event.type === 'turn/start') { activeTurns.add(session.id); return }
+    if (event.type === 'turn/start') {
+      activeTurns.add(session.id)
+      void ensureTurnRecovery(session.id)
+      return
+    }
     if (event.type !== 'turn/end') return
     activeTurns.delete(session.id)
     const reason = event.data?.reason
@@ -2889,7 +2936,7 @@ export function apply(ctx, config) {
       if (roleIdForSession(entry.company, session.id) === 'partner') void finishPartnerTurn(session.id, entry)
       else {
         clearQuotaWait(session.id, entry)
-        void armAutoWake(session.id)
+        void armAutoWake(session.id, { renew: true })
       }
       return
     }
@@ -2907,6 +2954,7 @@ export function apply(ctx, config) {
     const seconds = Math.max(300, Math.round(Number(entry.company.wakeAfterSeconds) || defaultWakeSeconds))
     void armAutoWake(session.id, {
       seconds,
+      renew: true,
       title: `${AUTO_TITLE_PREFIX} ${entry.company.name} · 异常结束后续跑`,
       prompt: `[公司异常后续跑]「${entry.company.name}」上一轮异常结束（${kind || 'unknown'}${code ? `：${code}` : ''}）。请先 company_status 查看上次未完成的工作与最近动态，从断点继续，不重复已完成的工作；若仍有错误或需要本人操作，按规则 company_ask，不空转。`,
       historyNote: `异常结束（${kind || 'unknown'}${code ? `/${code}` : ''}）：已自动重排下一轮，从断点继续。`,

@@ -783,6 +783,41 @@ test('the continuity watchdog restores every running member after all one-shot w
   assert.equal(untouched.wakes.length, 0)
 })
 
+test('every running turn has a durable recovery wake, even if its normal end handler never runs', async t => {
+  const settle = (ms = 20) => new Promise(resolve => setTimeout(resolve, ms))
+  const f = fixture(t, { paused: false, autoContinue: true, wakeAfterSeconds: 900 })
+  f.emit({ id: 'role' }, { type: 'turn/start', data: { turn: 1 } })
+  await settle()
+  assert.equal(f.wakes.length, 1, 'starting a turn immediately persists a scheduler-owned recovery wake')
+  assert.equal(f.wakes[0].target.sessionId, 'role')
+  assert.equal(f.wakes[0].timing.after_seconds, 900)
+  assert.match(f.wakes[0].prompt, /公司会话恢复检查/)
+  assert.match(f.wakes[0].prompt, /company_ask\(humanAction:true/)
+  assert.match(f.prompt('role'), /绝不要求用户回复“继续”/)
+  const recoveryId = f.wakes[0].id
+  // A normal turn end reuses this same DSH task, not a duplicate.
+  await f.end('role')
+  await settle()
+  assert.equal(f.wakes.length, 1)
+  assert.equal(f.wakes[0].id, recoveryId)
+  assert.doesNotMatch(f.wakes[0].prompt, /公司会话恢复检查/)
+  assert.match(f.wakes[0].prompt, /公司自动续跑/)
+  // A future automatic wake that already exists is the safety wake; don't add another.
+  const future = new Date(Date.now() + 600_000).toISOString()
+  const f2 = fixture(t, { paused: false, autoContinue: true, wakeAfterSeconds: 900 }, false, false, {
+    wakes: [{ id: 'future-auto', title: '[公司续跑] sample', prompt: 'existing', timing: { kind: 'after', after_seconds: 600 }, scheduledAt: future, target: { kind: 'session', sessionId: 'role' } }],
+  })
+  f2.emit({ id: 'role' }, { type: 'turn/start', data: { turn: 1 } })
+  await settle()
+  assert.equal(f2.wakes.length, 1)
+  assert.equal(f2.wakes[0].id, 'future-auto')
+  // A paused company is never armed, and turn-start does not wait for the model.
+  const paused = fixture(t, { paused: true, wakeAfterSeconds: 900 })
+  paused.emit({ id: 'role' }, { type: 'turn/start', data: { turn: 1 } })
+  await settle()
+  assert.equal(paused.wakes.length, 0)
+})
+
 test('partner must deliver a checkpoint and real progress; idle loops trigger corrective wake and stall state', async t => {
   const settle = () => new Promise(resolve => setImmediate(resolve))
   const f = fixture(t, { paused: false, autoContinue: true, plan: { reviewEverySeconds: 1200 } })
