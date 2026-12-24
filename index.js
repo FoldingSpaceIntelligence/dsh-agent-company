@@ -647,6 +647,19 @@ export function apply(ctx, config) {
 
   const arming = new Set()
   const recoveryArming = new Set()
+  // Tracks the in-flight turn/start recovery arming so a fast turn/end can wait for it
+  // before re-arming the normal wake. Without this, both sides list an empty schedule
+  // and each creates an auto wake: the 900s recovery check fires even after a clean end.
+  const recoveryTasks = new Map()
+  function startTurnRecovery(sessionId) {
+    if (!sessionId) return Promise.resolve()
+    if (recoveryTasks.has(sessionId)) return recoveryTasks.get(sessionId)
+    const task = ensureTurnRecovery(sessionId).catch(() => {})
+    recoveryTasks.set(sessionId, task)
+    const done = () => { if (recoveryTasks.get(sessionId) === task) recoveryTasks.delete(sessionId) }
+    task.then(done, done)
+    return task
+  }
   async function armAutoWake(sessionId, options = {}) {
     if (arming.has(sessionId)) return
     arming.add(sessionId)
@@ -707,7 +720,23 @@ export function apply(ctx, config) {
       if (!item) return
       const dueAt = Date.parse(item.scheduledAt || '')
       const alreadySooner = Number.isFinite(dueAt) && dueAt - Date.now() <= seconds * 1000
-      if (alreadySooner && !text(options.prompt) && options.renew !== true) return
+      // Older races/reloads may have left several scheduler-owned auto wakes for the same
+      // session with the same title. Keep exactly the one we just picked/edited.
+      const staleDuplicates = pending.filter(entry => entry !== item && text(entry.title) === autoTitle)
+      const dropDuplicates = async () => {
+        for (const duplicate of staleDuplicates) {
+          try {
+            const removed = await schedule.edit({ id: duplicate.id, action: 'delete' }, sessionId)
+            if (removed?.code) ctx.logger?.warn?.('agent-company: duplicate auto-wake delete rejected', removed.code)
+          } catch (error) {
+            ctx.logger?.warn?.('agent-company: duplicate auto-wake delete failed', error)
+          }
+        }
+      }
+      if (alreadySooner && !text(options.prompt) && options.renew !== true) {
+        await dropDuplicates()
+        return
+      }
       try {
         const updated = await schedule.edit({
           id: item.id,
@@ -722,6 +751,7 @@ export function apply(ctx, config) {
           ctx.logger?.warn?.('agent-company: auto-wake pull-forward rejected', updated.code)
           return
         }
+        await dropDuplicates()
         const fresh = readCompanyAt(entry.dir)
         if (fresh) {
           pushHistory(fresh, 'wake', `自动续跑提前：下一次唤醒已安排在 ${updated?.scheduledAt || new Date(Date.now() + seconds * 1000).toISOString()}`)
@@ -3194,15 +3224,13 @@ export function apply(ctx, config) {
     })
   }
 
-  ctx.on('session/event', (session, event) => {
-    if (!event) return
-    if (event.type === 'turn/start') {
-      activeTurns.add(session.id)
-      void ensureTurnRecovery(session.id)
-      return
-    }
-    if (event.type !== 'turn/end') return
-    activeTurns.delete(session.id)
+  async function handleTurnEnd(session, event) {
+    // If this turn ended before ensureTurnRecovery finished creating its safety wake,
+    // wait for that create first: rearming then reuses/updates the same task instead of
+    // creating a second one. A new turn that started meanwhile keeps its own safety wake.
+    const inFlight = recoveryTasks.get(session.id)
+    if (inFlight) { try { await inFlight } catch { /* ensureTurnRecovery logs its own errors */ } }
+    if (activeTurns.has(session.id)) return
     const reason = event.data?.reason
     const kind = reason?.kind
     const header = session?.header
@@ -3237,6 +3265,18 @@ export function apply(ctx, config) {
       prompt: `[公司异常后续跑]「${entry.company.name}」上一轮异常结束（${kind || 'unknown'}${code ? `：${code}` : ''}）。请先 company_status 查看上次未完成的工作与最近动态，从断点继续，不重复已完成的工作；若仍有错误或需要本人操作，按规则 company_ask，不空转。`,
       historyNote: `异常结束（${kind || 'unknown'}${code ? `/${code}` : ''}）：已自动重排下一轮，从断点继续。`,
     })
+  }
+
+  ctx.on('session/event', (session, event) => {
+    if (!event) return
+    if (event.type === 'turn/start') {
+      activeTurns.add(session.id)
+      void startTurnRecovery(session.id)
+      return
+    }
+    if (event.type !== 'turn/end') return
+    activeTurns.delete(session.id)
+    void handleTurnEnd(session, event)
   })
 
   // --------------------------------------------------------------- web routes

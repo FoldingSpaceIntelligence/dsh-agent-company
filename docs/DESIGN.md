@@ -1,6 +1,13 @@
-# v1.64.0 设计：团队、效率部、Agent Context Hub
+# v1.65.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 恢复唤醒与正常续跑竞态修复（v1.65.0）
+
+- 现象：本地 2026-12-24 复盘副本中，efficiency 会话 turn 88 于 06:09:43 以 `turn/end {"kind":"completed"}` 正常结束、06:10:35 已排下一轮 07:09:43；但 06:24:37（=turn/start+900s）仍触发 `[公司会话恢复检查]`。同机 `schedule.json` 在该时段出现每会话多条 active `[公司续跑]` 任务（partner 2、供给 2 含 1 条恢复检查、产品 2）。
+- 根因：`turn/start` 触发 `ensureTurnRecovery()`（异步 list → create 900s 安全唤醒），`turn/end` 触发 `planWake({renew:true})`（异步 list → create 正常唤醒）；短 turn 下两者并发，list 都看不到对方待创建的任务而各建一条。`planWake` 原逻辑仅更新 `pending.find(...)` 的第一条同标题任务，不删除其余，因此重复项残留、恢复检查额外触发一次完整会话轮次。
+- 改动：`recoveryTasks`（Map<sessionId, Promise>）包住 `ensureTurnRecovery`；`turn/end` 移到 `handleTurnEnd`，在 `activeTurns.delete` 后先 await 该会话在途恢复任务，再检查 `activeTurns.has`（等待期间新 turn 开始则跳过重排），随后走原来的 completed/异常/配额分支。`planWake` 的 pending 分支对同标题 `staleDuplicates` 在更新（或 alreadySooner 早返）后 `schedule.edit(delete)` 清理，保留被选中的一条。不改公司台账、业务规则和外部动作。
+- 验证：`operations.test.js` 新增 `turn end waits for in-flight recovery arming so no duplicate recovery check is left`（阻塞 create → turn/end → 释放后只 1 条且为正常续跑）与 `planWake keeps one scheduler-owned auto wake and removes duplicate auto wakes`（预置 3 条 → 只 1 条）。旧 1.64.0 上分别 actual 2/3、expected 1/1 失败；改后两项通过，全量 176/176 通过（DSH 内置 Node）。
 
 ## 等待核对按时唤醒与重复事件幂等（v1.64.0）
 
