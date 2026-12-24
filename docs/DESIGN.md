@@ -1,6 +1,12 @@
-# v1.65.1 设计：团队、效率部、Agent Context Hub
+# v1.66.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 按本轮安全唤醒 ID 重排（v1.66.0）
+
+- 线上复盘（2026-12-24 16:39–17:37Z，运行 v1.65.1）：efficiency 会话 16:39:32 turn/start、16:39:45 turn/end completed；16:54:33 仍有一条约 900s 的 `[公司会话恢复检查]` 被投递（16:56:22 开始一轮）。DSH 调度记录显示：该 turn 开始时创建的自动唤醒 `schedule-048b…`（createdAt 16:39:33）在 16:56:22 已投递；turn 102 开始时另建了 `schedule-bf6b…`（due 17:11:21，恢复检查）；17:12:22 时 `planWake` 更新的是旧 `schedule-048b…`（变成 18:12:22 正常复盘），新 `schedule-bf6b…` 保持恢复检查并在 17:37:03 被投递。说明 v1.65.0 的顺序化堵住了「创建竞态」，但 `pending.find(title===autoTitle)` 仍可能先选中列表中更早的已投递自动唤醒，导致本轮安全唤醒残留。
+- 改动：`recoveryWakeIds` Map 记录每次 `ensureTurnRecovery` 成功 create 的 wake id；`handleTurnEnd` 把本轮 id（若有）传给 `armAutoWake({renew:true, wakeId})`；`planWake` 的候选改为先按 `wakeId` 精确匹配，再取 `!entry.lastDelivery` 的未投递项，最后回退第一条；同标题其余候选继续删除。不改公司数据、业务规则或外部动作。
+- 验证：新增 `turn end re-arms the current safety wake even when a delivered auto wake is listed first`（预置已投递、过去 scheduledAt 的旧唤醒在前 + turn/start→turn/end）：旧 1.65.1 上失败（actual `old-delivered` / expected `wake-2`），改后通过；全量 179/179 通过（DSH 内置 Node）。
 
 ## 导出公司包：UUID 岗位标识与脱敏后长度（v1.65.1）
 

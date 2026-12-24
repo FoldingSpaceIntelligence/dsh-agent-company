@@ -971,6 +971,22 @@ test('planWake keeps one scheduler-owned auto wake and removes duplicate auto wa
   assert.equal(f.wakes[0].timing.after_seconds, 900)
 })
 
+test('turn end re-arms the current safety wake even when a delivered auto wake is listed first', async t => {
+  const settle = (ms = 20) => new Promise(resolve => setTimeout(resolve, ms))
+  const old = { id: 'old-delivered', title: '[公司续跑] sample', prompt: 'old recovery prompt', timing: { kind: 'after', after_seconds: 900 }, scheduledAt: new Date(Date.now() - 60_000).toISOString(), lastDelivery: { deliveredAt: new Date(Date.now() - 30_000).toISOString() }, target: { kind: 'session', sessionId: 'role' } }
+  const f = fixture(t, { paused: false, autoContinue: true, wakeAfterSeconds: 900 }, false, false, { wakes: [old] })
+  f.emit({ id: 'role' }, { type: 'turn/start', data: { turn: 1 } })
+  await settle()
+  const safety = f.wakes.find(wake => wake.id !== 'old-delivered')
+  assert.ok(safety, 'a fresh safety wake was created for this turn')
+  await f.end('role')
+  await settle(30)
+  assert.equal(f.wakes.length, 1, 'the delivered duplicate is removed, the current safety wake is the only one left')
+  assert.equal(f.wakes[0].id, safety.id)
+  assert.match(f.wakes[0].prompt, /公司自动续跑/)
+  assert.doesNotMatch(f.wakes[0].prompt, /公司会话恢复检查/)
+})
+
 test('partner must deliver a checkpoint and real progress; idle loops trigger corrective wake and stall state', async t => {
   const settle = () => new Promise(resolve => setImmediate(resolve))
   const f = fixture(t, { paused: false, autoContinue: true, plan: { reviewEverySeconds: 1200 } })

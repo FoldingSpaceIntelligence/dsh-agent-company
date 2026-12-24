@@ -651,6 +651,7 @@ export function apply(ctx, config) {
   // before re-arming the normal wake. Without this, both sides list an empty schedule
   // and each creates an auto wake: the 900s recovery check fires even after a clean end.
   const recoveryTasks = new Map()
+  const recoveryWakeIds = new Map()
   function startTurnRecovery(sessionId) {
     if (!sessionId) return Promise.resolve()
     if (recoveryTasks.has(sessionId)) return recoveryTasks.get(sessionId)
@@ -716,13 +717,22 @@ export function apply(ctx, config) {
       // owner sooner: pull this company's plain auto-continue wake forward instead of
       // dropping the request on busy. Never touch ask reminders, alarms, retry prompts,
       // another company's wakes, or a wake already due sooner than requested.
-      const item = (explicitSeconds || options.renew === true) && pending.find(entry => text(entry.title) === autoTitle)
+      const candidates = pending.filter(entry => text(entry.title) === autoTitle)
+      // Prefer the safety wake created by *this* turn (passed as wakeId) so an older
+      // already-delivered auto wake still present in the list can never be re-armed in
+      // its place (which would leave the current 900s recovery check to fire). When no
+      // wakeId is supplied, prefer an auto wake that has never been delivered yet.
+      const item = (explicitSeconds || options.renew === true) && (
+        (options.wakeId ? candidates.find(entry => entry.id === options.wakeId) : undefined)
+        || candidates.find(entry => !entry.lastDelivery)
+        || candidates[0]
+      )
       if (!item) return
       const dueAt = Date.parse(item.scheduledAt || '')
       const alreadySooner = Number.isFinite(dueAt) && dueAt - Date.now() <= seconds * 1000
       // Older races/reloads may have left several scheduler-owned auto wakes for the same
       // session with the same title. Keep exactly the one we just picked/edited.
-      const staleDuplicates = pending.filter(entry => entry !== item && text(entry.title) === autoTitle)
+      const staleDuplicates = candidates.filter(entry => entry !== item)
       const dropDuplicates = async () => {
         for (const duplicate of staleDuplicates) {
           try {
@@ -809,12 +819,13 @@ export function apply(ctx, config) {
         '如果确实需要本人重启、授权或操作，必须调用 company_ask(humanAction:true, category:critical, scope, question) 并给出具体入口、动作与期限，由系统留待办并通知；不要只发普通聊天消息。',
         '若上一轮其实已正常完成，按真实状态安排下一项工作或安静结束，不重复汇报。',
       ].join('\n')
-      await schedule.create({
+      const created = await schedule.create({
         title: autoTitle,
         prompt,
         timing: { kind: 'after', after_seconds: seconds },
         target: { kind: 'session', sessionId },
       }, sessionId)
+      if (created?.id) recoveryWakeIds.set(sessionId, created.id)
     } catch (error) {
       ctx.logger?.warn?.('agent-company: could not arm turn recovery safety wake', error)
     } finally {
@@ -3231,6 +3242,8 @@ export function apply(ctx, config) {
     const inFlight = recoveryTasks.get(session.id)
     if (inFlight) { try { await inFlight } catch { /* ensureTurnRecovery logs its own errors */ } }
     if (activeTurns.has(session.id)) return
+    const safetyWakeId = recoveryWakeIds.get(session.id)
+    recoveryWakeIds.delete(session.id)
     const reason = event.data?.reason
     const kind = reason?.kind
     const header = session?.header
@@ -3242,7 +3255,7 @@ export function apply(ctx, config) {
       if (roleIdForSession(entry.company, session.id) === 'partner') void finishPartnerTurn(session.id, entry)
       else {
         clearQuotaWait(session.id, entry)
-        void armAutoWake(session.id, { renew: true })
+        void armAutoWake(session.id, { renew: true, ...(safetyWakeId ? { wakeId: safetyWakeId } : {}) })
       }
       return
     }
