@@ -139,6 +139,11 @@ function clean(value, stats, limit = 65536) {
   return kept.join('\n')
 }
 const MASK = '[已过滤]'
+function clip(value, limit) {
+  if (value.length <= limit) return value
+  const last = value.charCodeAt(limit - 1)
+  return value.slice(0, last >= 0xd800 && last <= 0xdbff ? limit - 1 : limit)
+}
 const FIELD_REDACTIONS = [
   /-----BEGIN[\s\S]*?-----END[^-]{1,80}-----/g,
   /\b(?:proxy-)?authorization\s*:\s*(?:basic|bearer|digest|negotiate|token)\s+[^\s，。；;]+/gi,
@@ -188,6 +193,9 @@ function field(value, stats, limit = 65536) {
   // as a path. Concrete paths, URLs and long identifiers are already masked.
   const textSensitive = SENSITIVE.filter((_, index) => ![3, 4].includes(index))
   for (const pattern of textSensitive) result = result.replace(new RegExp(pattern.source, pattern.flags.replace('g', '') + 'g'), mask)
+  // One mask replaces a single character, so masking can grow a field past its
+  // limit and make the exported snapshot fail its own restore validation.
+  result = clip(result, limit)
   if (textSensitive.some(pattern => pattern.test(result.normalize('NFKC'))) || stats.exclude?.test(result.normalize('NFKC'))) {
     stats.redactedLines += Math.max(1, masked)
     return ''
@@ -205,10 +213,13 @@ function rows(value) {
   return value
 }
 function id(value, prefix) {
-  // Both host-generated base36 ids and older human-readable slugs exist.
+  // Both host-generated base36 ids, UUID position ids (team.js) and older
+  // human-readable slugs exist. A UUID's random hex tail can contain ten or
+  // more consecutive digits by chance; that is an id, not a phone number.
   check(typeof value === 'string' && value.length <= 96 && value.startsWith(prefix + '-') &&
     /^[a-z]+-[a-z0-9]{1,32}(?:-[a-z0-9]{1,32}){0,7}$/i.test(value) &&
-    !/(?:session|cookie|password|secret|token|bearer|api-?key|(?:^|-)(?:sk|ghp|ask|ou|oc)-|\d{10,})/i.test(value), '记录标识不合法')
+    (/^[a-z]+-[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(value) ||
+      !/(?:session|cookie|password|secret|token|bearer|api-?key|(?:^|-)(?:sk|ghp|ask|ou|oc)-|\d{10,})/i.test(value)), '记录标识不合法')
   return value
 }
 function dates(row, closed = false) {

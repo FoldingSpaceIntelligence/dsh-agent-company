@@ -209,6 +209,36 @@ test('preserves historical microsecond UTC dates, descriptive slugs and host-gen
   assert.equal(restored.commissions[1].owner, data.positions[0].id)
 })
 
+test('accepts UUID position ids whose random hex digits contain a long numeric run', t => {
+  const { data, state, source, target } = fixture(t)
+  const uuidId = 'pos-592b0adb-ef47-4f93-a28f-fd2396791394'
+  assert.match(uuidId, /\d{10}/)
+  data.positions[0].id = uuidId
+  data.commissions[1].owner = uuidId
+  write(state, data)
+  const pack = packCompany(source)
+  const restored = restoreCompany(pack, target)
+  assert.equal(restored.positions[0].id, uuidId)
+  assert.equal(restored.commissions[1].owner, uuidId)
+  // Only the fixed random-UUID shape is exempt; other ids still reject phone-like runs.
+  data.positions[0].id = 'pos-13812345678'
+  write(state, data)
+  assert.throws(() => packCompany(source), /记录标识不合法/)
+})
+
+test('masked fields stay within their size limit so the exported pack restores', t => {
+  const { data, state, source, target } = fixture(t)
+  data.commissions[1].progress = '<'.repeat(800)
+  write(state, data)
+  const pack = packCompany(source)
+  const masked = JSON.parse(pack.files[0].content).commissions[1].progress
+  assert.ok(masked.length <= 800)
+  assert.doesNotMatch(masked, /</)
+  const restored = restoreCompany(JSON.parse(JSON.stringify(pack)), target)
+  assert.ok(restored.commissions[1].progress.length <= 800)
+  assert.deepEqual(packCompany(target).files, pack.files)
+})
+
 test('filters common personal data, credentials, chat, authorization and machine paths in documents and allowed fields', t => {
   const { source, data, state, doc } = fixture(t)
   data.commissions[0].evidence = 'C:\\Users\\hidden\\out.txt'
