@@ -3148,7 +3148,11 @@ export function apply(ctx, config) {
     const progressed = activity.progress > 0
     const idleTurns = progressed ? 0 : Math.min(999, operating.idleTurns + 1)
     const at = nowIso()
-    const correction = !hasCheckpoint || idleTurns > 0
+    // One short corrective probe for a missing checkpoint or the first idle
+    // turn. A partner who keeps submitting review checkpoints while work is
+    // legitimately waiting then returns to the normal review prompt/cadence;
+    // the stalled flag and counts stay visible in company_status.
+    const correction = !hasCheckpoint || idleTurns === 1
     const stalled = idleTurns >= 2
     company.operating = normalizeOperating({
       ...operating,

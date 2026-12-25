@@ -1042,6 +1042,60 @@ test('partner must deliver a checkpoint and real progress; idle loops trigger co
   assert.equal(final.operating.nextAction, '继续推进收款验证')
 })
 
+test('partner review-only checkpoints while waiting get one probe, then normal review cadence', async t => {
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+  const f = fixture(t, { paused: false, autoContinue: true, plan: { reviewEverySeconds: 1200 } })
+  const review = { revision: 0, result: '等待外部回执，无新证据', gap: '外部审核未回复', next: '按等待核对点复核，不重复外发' }
+  await f.call('plan_update', { review, nextCheckSeconds: 1200 }, 'boss')
+  f.end('boss')
+  await settle()
+  let cp = (await f.state()).operating
+  assert.equal(cp.idleTurns, 1)
+  assert.equal(cp.stalled, false)
+  assert.equal(f.wakes[0].timing.after_seconds, 60)
+  assert.match(f.wakes[0].prompt, /公司运行纠偏/)
+
+  for (let i = 2; i <= 4; i++) {
+    f.wakes.length = 0
+    await f.call('plan_update', { review, nextCheckSeconds: 1200 }, 'boss')
+    f.end('boss')
+    await settle()
+    cp = (await f.state()).operating
+    assert.equal(cp.idleTurns, i)
+    assert.equal(cp.stalled, true)
+    assert.equal(f.wakes[0].timing.after_seconds, 1200, 'stalled review-only turns keep the normal review cadence')
+    assert.doesNotMatch(f.wakes[0].prompt, /公司运行纠偏/, 'submitted review checkpoints are not repeatedly labelled as correction')
+    assert.match(f.wakes[0].prompt, /公司合伙人计划复盘/)
+  }
+})
+
+test('missing review checkpoint still triggers corrective prompt even after stalled review-only turns', async t => {
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+  const f = fixture(t, { paused: false, autoContinue: true, plan: { reviewEverySeconds: 1200 } })
+  const review = { revision: 0, result: '等待外部回执，无新证据', gap: '外部审核未回复', next: '按等待核对点复核' }
+  await f.call('plan_update', { review }, 'boss')
+  f.end('boss')
+  await settle()
+  f.wakes.length = 0
+  await f.call('plan_update', { review }, 'boss')
+  f.end('boss')
+  await settle()
+  let cp = (await f.state()).operating
+  assert.equal(cp.idleTurns, 2)
+  assert.equal(cp.stalled, true)
+  assert.equal(f.wakes[0].timing.after_seconds, 1200)
+  assert.doesNotMatch(f.wakes[0].prompt, /公司运行纠偏/)
+
+  // Ending a stalled turn without the required review checkpoint is still corrected.
+  f.wakes.length = 0
+  f.end('boss')
+  await settle()
+  cp = (await f.state()).operating
+  assert.equal(cp.idleTurns, 3)
+  assert.equal(f.wakes[0].timing.after_seconds, 1200)
+  assert.match(f.wakes[0].prompt, /公司运行纠偏/)
+})
+
 test('unrelated schedules do not block work, concurrent hooks coalesce, waiting backs off', async t => {
   const f = fixture(t, { commissions: [{ title: 'test', status: 'blocked', owner: 'pos-a' }] })
   f.wakes.push({ title: '个人提醒', target: { kind: 'session', sessionId: 'role' } })

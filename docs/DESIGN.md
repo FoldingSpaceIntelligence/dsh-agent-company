@@ -1,6 +1,12 @@
-# v1.66.0 设计：团队、效率部、Agent Context Hub
+# v1.67.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## 复盘等待降噪：只纠偏一次，不反复贴标签（v1.67.0）
+
+- 问题：业务合伙人提交了合法的 `review` 检查点但本轮没有其他管理工具调用时，`substantiveCall` 仍判为非进展；`finishPartnerTurn` 的 `correction = !hasCheckpoint || idleTurns > 0` 使每次 30 分钟复盘都生成 `[公司运行纠偏]` 提示。v1.59.3 只把 stalled 后的排程间隔拉回 `reviewEverySeconds`，没有改变提示文案，故夜间/等待期仍被反复纠偏提醒。
+- 改动：`correction = !hasCheckpoint || idleTurns === 1`。缺检查点的轮次继续每轮纠偏；实际进展后首次空闲保留一次 60 秒短探测。连续提交 review 检查点的等待期，从第二轮起回到普通计划复盘提示与正常复盘周期；`idleTurns`、`stalled` 照常记录，状态机、`company_plan_update`、waiting 唤醒与外部回执路径不变。
+- 验证：`operations.test.js` 新增 `partner review-only checkpoints while waiting get one probe, then normal review cadence`（首轮 60 秒纠偏，其后 2–4 轮分别保持 1200 秒复盘周期且不含纠偏文案、stalled 仍为 true）与 `missing review checkpoint still triggers corrective prompt even after stalled review-only turns`（缺检查点仍纠偏）。原 `partner must deliver a checkpoint...` 与全量测试保持通过。
 
 ## 按本轮安全唤醒 ID 重排（v1.66.0）
 
