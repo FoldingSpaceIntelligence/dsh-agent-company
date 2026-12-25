@@ -987,6 +987,36 @@ test('turn end re-arms the current safety wake even when a delivered auto wake i
   assert.doesNotMatch(f.wakes[0].prompt, /公司会话恢复检查/)
 })
 
+test('turn end rearm waits for a concurrent arming pass instead of dropping its safety wake', async t => {
+  const settle = (ms = 20) => new Promise(resolve => setTimeout(resolve, ms))
+  const f = fixture(t, { paused: false, autoContinue: true, wakeAfterSeconds: 900 })
+  f.emit({ id: 'role' }, { type: 'turn/start', data: { turn: 1 } })
+  await settle(20)
+  const safety = f.wakes.find(wake => /公司会话恢复检查/.test(wake.prompt || ''))
+  assert.ok(safety, 'safety wake created on turn start')
+  const originalList = f.services.schedule.list
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  let blocked = 0
+  f.services.schedule.list = async () => { blocked += 1; await gate; return originalList() }
+  // company_resume arms every member with empty options, like the continuity watchdog:
+  // that planWake returns without editing when a pending wake exists, but it holds the
+  // per-session arming slot while its schedule.list is still in flight.
+  await f.call('resume', {}, 'boss')
+  await settle(10)
+  assert.ok(blocked >= 1, 'a concurrent planWake is in flight holding the arming slot')
+  await f.end('role')
+  await settle(10)
+  release()
+  await settle(1500)
+  const roleWakes = f.wakes.filter(wake => wake.target?.sessionId === 'role')
+  assert.equal(roleWakes.length, 1, 'the current safety wake is the only wake for the session')
+  assert.equal(roleWakes[0].id, safety.id)
+  assert.match(roleWakes[0].prompt, /公司自动续跑/)
+  assert.doesNotMatch(roleWakes[0].prompt, /公司会话恢复检查/)
+  f.services.schedule.list = originalList
+})
+
 test('partner must deliver a checkpoint and real progress; idle loops trigger corrective wake and stall state', async t => {
   const settle = () => new Promise(resolve => setImmediate(resolve))
   const f = fixture(t, { paused: false, autoContinue: true, plan: { reviewEverySeconds: 1200 } })

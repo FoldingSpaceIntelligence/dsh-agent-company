@@ -1,6 +1,14 @@
-# v1.67.0 设计：团队、效率部、Agent Context Hub
+# v1.68.0 设计：团队、效率部、Agent Context Hub
 
 版本以 `package.json` 与「公司运行」标题旁的版本号为准。v1.1.0 的安装只恢复目录或旧绑定，不会注册 DSH 工作区；v1.2.0 补齐工作区与独立会话的创建，v1.2.1 按奥卡姆剃刀从效率部移除不属于它的经营命脉呈现，v1.3.0 新增内置飞书 IM 对接与实时事件触发；v1.5.0 加入手动检查版本与站内一键更新；v1.5.1 在 DSH 0.3.0-rc.1 上实测从 v1.5.0 经面板按钮更新到 v1.5.1；v1.5.2 把仓库与索引归属迁到 FoldingSpace Intelligence，并更新默认更新源；v1.5.3 收敛为纯 GitHub 双机同步（仓库 + index.json + 面板更新按钮），不再依赖社区目录或压缩包。
+
+## turn/end 重排等待 arming 槽位（v1.68.0）
+
+- 线上复现（运行 v1.66.0）：efficiency turn 122 于 15:01:27 turn/start、15:01:32 turn/end completed；本轮 15:01:27.315 创建的安全唤醒（due 15:16:27.315、[公司会话恢复检查]、900s）未被改写，16:06:25（机器休眠恢复后）被投递并再次触发恢复检查（turn 123，16:06:25 开始）。turn/end 后 company history 无任何「自动续跑提前」记录，调度记录该条 updatedAt 只在投递时被改写。
+- 根因：`armAutoWake(sessionId, options)` 用 `arming` Set 做单飞锁，忙时直接 `return`；turn/end 分支调 `void armAutoWake(session.id, {renew:true, wakeId})`，当另一次 armAutoWake（如重启/休眠恢复时连续性 watchdog `rearmMissingMemberWakes` 用 options={} 排空缺失唤醒；该调用遇 pending 时 item 为 undefined 直接 return，不改写任务）仍占锁时，重排被静默丢弃，本轮安全唤醒保持 900s 恢复检查并触发。
+- 改动：新增 `armAutoWakeWhenFree(sessionId, options)`：循环检查 `arming.has(sessionId)`，空闲时调用 `armAutoWake`，否则 300ms 后重试，最多 20 次；`handleTurnEnd` 非 partner 的 completed/max-tokens/blocked 分支改用该函数并保留 `{renew:true, wakeId}`。其他调用方（watchdog、resume、工具触发）保持原语义。
+- 验证：新增回归测试 `turn end rearm waits for a concurrent arming pass instead of dropping its safety wake`：turn/start 建安全唤醒 → 阻塞 schedule.list 并用 `company_resume` 触发 empty-options armAutoWake 占锁 → turn/end → 放行后断言只剩本轮安全唤醒且为「公司自动续跑」。旧 1.66.0 上失败（安全唤醒仍是 [公司会话恢复检查]），改后通过；全量 180/180 通过（DSH 内置 Node）。
+- 限制：根因判定来自时间线与代码路径（无插件日志可直证）；本修复覆盖「turn/end 重排因 arming 占用被丢弃」这一路径，线上效果需在安装 1.68.0 后连续观察确认。
 
 ## 复盘等待降噪：只纠偏一次，不反复贴标签（v1.67.0）
 

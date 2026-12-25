@@ -666,6 +666,17 @@ export function apply(ctx, config) {
     arming.add(sessionId)
     try { await planWake(sessionId, options) } finally { arming.delete(sessionId) }
   }
+  // A turn/end rearm must not be lost while another armAutoWake for the same session is
+  // still in flight (e.g. the continuity watchdog arming a just-resumed overdue wake).
+  // armAutoWake drops concurrent callers, and a watchdog call without explicit/renew
+  // options can legitimately return without touching any task. Wait for the slot, then
+  // rearm with this turn's safety wake id so that call cannot strand the 900s recovery.
+  async function armAutoWakeWhenFree(sessionId, options = {}) {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      if (!arming.has(sessionId)) { await armAutoWake(sessionId, options); return }
+      await new Promise(resolve => setTimeout(resolve, 300))
+    }
+  }
 
   async function planWake(sessionId, options) {
     const entry = companyMemberForSession(sessionId)
@@ -3259,7 +3270,7 @@ export function apply(ctx, config) {
       if (roleIdForSession(entry.company, session.id) === 'partner') void finishPartnerTurn(session.id, entry)
       else {
         clearQuotaWait(session.id, entry)
-        void armAutoWake(session.id, { renew: true, ...(safetyWakeId ? { wakeId: safetyWakeId } : {}) })
+        void armAutoWakeWhenFree(session.id, { renew: true, ...(safetyWakeId ? { wakeId: safetyWakeId } : {}) })
       }
       return
     }
